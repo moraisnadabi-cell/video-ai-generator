@@ -16,22 +16,6 @@ def _base_url() -> str:
     return os.getenv("BASE_URL", "http://localhost:8000").rstrip("/")
 
 
-@router.get("/debug-url", include_in_schema=False)
-async def debug_url():
-    """Mostra as URLs que seriam usadas no login — remover em produção."""
-    supabase_url = os.getenv("SUPABASE_URL", "MISSING")
-    base         = _base_url()
-    redirect_to  = f"{base}/auth/callback"
-    from urllib.parse import urlencode
-    params    = urlencode({"provider": "google", "redirect_to": redirect_to})
-    oauth_url = f"{supabase_url.rstrip('/')}/auth/v1/authorize?{params}"
-    return {
-        "SUPABASE_URL": supabase_url,
-        "BASE_URL": base,
-        "redirect_to": redirect_to,
-        "oauth_url": oauth_url,
-    }
-
 
 @router.get("/login", include_in_schema=True, summary="Inicia login com Google via Supabase")
 async def login():

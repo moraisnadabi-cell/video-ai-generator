@@ -15,10 +15,11 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
+from app.auth.dependencies import get_current_user
 from app.models.video_request import VideoRequest, VideoResponse
 from app.services.ai_script import generate_script, analyze_script, generate_scripts_batch, generate_captions, improve_script
 from app.services.background import prepare_video_background
@@ -415,7 +416,7 @@ def analyze_script_route(body: dict) -> dict:
         "cria um vídeo vertical 1080x1920 com texto animado e exporta MP4."
     ),
 )
-def generate_video(request: VideoRequest) -> VideoResponse:
+def generate_video(request: VideoRequest, current_user: dict = Depends(get_current_user)) -> VideoResponse:
     """
     Pipeline completo de geração de vídeo:
       1. Gera roteiro via Replicate API

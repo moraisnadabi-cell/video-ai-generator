@@ -36,6 +36,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.dependencies import get_current_user
 from app.database import get_db
 from app.schemas.social.channel import ChannelResponse, OAuthURLResponse
 from app.schemas.social.video import VideoListResponse, VideoResponse
@@ -444,7 +445,7 @@ async def get_video_metrics(
     "/youtube/upload",
     summary="Faz upload de um vídeo gerado para o YouTube (canal conectado)",
 )
-async def youtube_upload_video(body: dict, db: AsyncSession = Depends(get_db)):
+async def youtube_upload_video(body: dict, db: AsyncSession = Depends(get_db), current_user: dict = Depends(get_current_user)):
     """
     Upload a generated video to a connected YouTube channel.
 
