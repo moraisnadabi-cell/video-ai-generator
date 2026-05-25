@@ -740,45 +740,56 @@ def create_video(
                 raise RuntimeError(f"Erro FFmpeg: {r.stderr[-500:]}")
 
         else:
-            # ── Modo gradiente: image2pipe PNG → FFmpeg stdin ──────────────
-            logger.info("Gerando frames PNG (image2pipe)...")
-            import io as _io
+            # ── Modo gradiente: 1 clip por segmento → concat de vídeos ───
+            logger.info("Gerando clips por segmento...")
+            clip_paths = []
 
-            cmd_v = [
-                ffmpeg, "-y",
-                "-f", "image2pipe", "-vcodec", "png",
-                "-r", str(FPS),
-                "-i", "pipe:0",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                str(video_only),
-            ]
-            proc = subprocess.Popen(
-                cmd_v,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
+            for seg_i, seg in enumerate(segments):
+                palette_idx = seg_i % len(_PALETTES)
+                seg_dur     = max(seg["end"] - seg["start"], 0.1)
+
+                img = _make_frame(
+                    seg["text"], seg_i, len(segments), palette_idx,
+                    0.5, caption_style, seg_i, len(segments), visual_effects,
+                ).convert("RGB")
+
+                img_path  = tmp / f"seg_{seg_i:04d}.jpg"
+                clip_path = tmp / f"clip_{seg_i:04d}.mp4"
+                img.save(str(img_path), "JPEG", quality=85)
+
+                r_clip = subprocess.run([
+                    ffmpeg, "-y",
+                    "-loop", "1", "-i", str(img_path),
+                    "-t", f"{seg_dur:.3f}",
+                    "-r", str(FPS),
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+                    "-pix_fmt", "yuv420p", "-an",
+                    str(clip_path),
+                ], capture_output=True, text=True)
+
+                if r_clip.returncode == 0 and clip_path.exists():
+                    clip_paths.append(clip_path)
+                else:
+                    logger.warning(f"Clip {seg_i} falhou: {r_clip.stderr[-200:]}")
+
+            if not clip_paths:
+                raise RuntimeError("Nenhum clipe de segmento gerado")
+
+            # Concatena todos os clips
+            clips_txt = tmp / "clips.txt"
+            clips_txt.write_text(
+                "\n".join(f"file '{p.as_posix()}'" for p in clip_paths),
+                encoding="utf-8",
             )
-            try:
-                for seg_i, seg in enumerate(segments):
-                    palette_idx = seg_i % len(_PALETTES)
-                    seg_dur     = max(seg["end"] - seg["start"], 0.1)
-                    n_frames    = max(1, round(seg_dur * FPS))
-                    img = _make_frame(
-                        seg["text"], seg_i, len(segments), palette_idx,
-                        0.5, caption_style, seg_i, len(segments), visual_effects,
-                    ).convert("RGB")
-                    buf = _io.BytesIO()
-                    img.save(buf, "PNG", compress_level=1)
-                    png_bytes = buf.getvalue()
-                    for _ in range(n_frames):
-                        proc.stdin.write(png_bytes)
-                proc.stdin.close()
-            except BrokenPipeError:
-                pass
-            _, stderr_b = proc.communicate(timeout=300)
-            if proc.returncode != 0:
-                raise RuntimeError(f"Erro FFmpeg: {stderr_b.decode(errors='replace')[-500:]}")
+            r = subprocess.run([
+                ffmpeg, "-y",
+                "-f", "concat", "-safe", "0", "-i", str(clips_txt),
+                "-c", "copy", "-movflags", "+faststart",
+                str(video_only),
+            ], capture_output=True, text=True)
+
+            if r.returncode != 0:
+                raise RuntimeError(f"Erro FFmpeg: {r.stderr[-500:]}")
 
         # ── 3. Música ─────────────────────────────────────────────────────
         music_path = None
