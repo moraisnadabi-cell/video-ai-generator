@@ -62,9 +62,11 @@ async def login():
 async def callback(request: Request):
     """
     Supabase redireciona aqui após autenticação com Google.
-    Troca o code por sessão usando PKCE e salva tokens em cookies seguros.
+    Troca o code por sessão via chamada direta ao endpoint PKCE do Supabase.
     """
-    code         = request.query_params.get("code")
+    import httpx
+
+    code          = request.query_params.get("code")
     code_verifier = request.cookies.get("pkce_verifier")
 
     if not code:
@@ -73,19 +75,32 @@ async def callback(request: Request):
     if not code_verifier:
         return HTMLResponse(_error_html("Sessão de autenticação expirada. Tente novamente."), status_code=400)
 
-    try:
-        sb = get_supabase()
-        session = sb.auth.exchange_code_for_session(
-            {"auth_code": code, "code_verifier": code_verifier}
-        )
-        access_token  = session.session.access_token
-        refresh_token = session.session.refresh_token
-        user          = session.user
+    supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+    anon_key     = os.getenv("SUPABASE_ANON_KEY", "")
 
-        logger.info("[Auth] Login bem-sucedido | user=%s email=%s", user.id, user.email)
+    try:
+        async with httpx.AsyncClient(http2=False) as client:
+            resp = await client.post(
+                f"{supabase_url}/auth/v1/token?grant_type=pkce",
+                json={"auth_code": code, "code_verifier": code_verifier},
+                headers={"apikey": anon_key, "Content-Type": "application/json"},
+                timeout=15,
+            )
+
+        if resp.status_code != 200:
+            detail = resp.json().get("error_description") or resp.json().get("msg") or resp.text
+            logger.error("[Auth] Token exchange failed %s: %s", resp.status_code, detail)
+            return HTMLResponse(_error_html(detail), status_code=400)
+
+        data          = resp.json()
+        access_token  = data["access_token"]
+        refresh_token = data["refresh_token"]
+        user_data     = data.get("user", {})
+
+        logger.info("[Auth] Login bem-sucedido | user=%s email=%s",
+                    user_data.get("id"), user_data.get("email"))
 
         response = RedirectResponse(url="/", status_code=302)
-        # Remove o verifier usado
         response.delete_cookie("pkce_verifier")
         response.set_cookie(
             key="sb_access_token",
