@@ -19,13 +19,12 @@ def _base_url() -> str:
 @router.get("/login", include_in_schema=True, summary="Inicia login com Google via Supabase")
 async def login():
     """Redireciona o browser para o fluxo OAuth do Google via Supabase."""
-    sb = get_supabase()
-    redirect_to = f"{_base_url()}/auth/callback"
-    result = sb.auth.sign_in_with_oauth({
-        "provider": "google",
-        "options": {"redirect_to": redirect_to},
-    })
-    return RedirectResponse(url=result.url, status_code=302)
+    supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+    redirect_to  = f"{_base_url()}/auth/callback"
+    from urllib.parse import urlencode
+    params = urlencode({"provider": "google", "redirect_to": redirect_to})
+    oauth_url = f"{supabase_url}/auth/v1/authorize?{params}"
+    return RedirectResponse(url=oauth_url, status_code=302)
 
 
 @router.get("/callback", include_in_schema=False)
