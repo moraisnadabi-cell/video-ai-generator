@@ -56,10 +56,10 @@
     }
     #userBar .logout-btn:hover { color: var(--danger); border-color: var(--danger); }
     #loginBanner {
-      display: none; background: rgba(255,107,53,.08);
+      background: rgba(255,107,53,.08);
       border: 1px solid rgba(255,107,53,.25); border-radius: var(--radius);
       padding: 16px 24px; margin-bottom: 20px;
-      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      align-items: center; justify-content: space-between; gap: 16px;
     }
     #loginBanner p { font-size: 14px; color: var(--muted); }
     #loginBanner a {
@@ -841,7 +841,7 @@
 <div class="page">
 
 <!-- ── Login banner (shown when not authenticated) ── -->
-<div id="loginBanner">
+<div id="loginBanner" style="display:none">
   <p>Faça login para gerar vídeos e salvar seu histórico.</p>
   <a href="/auth/login">Entrar com Google</a>
 </div>
