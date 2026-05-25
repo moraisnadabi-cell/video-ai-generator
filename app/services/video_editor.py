@@ -715,14 +715,14 @@ def create_video(
                 else:
                     img = _make_frame(seg["text"], seg_i, len(segments), palette_idx, anim_t,
                                       caption_style, seg_i, len(segments), visual_effects)
-                    p   = tmp / f"f{img_count:06d}.bmp"
-                    img.save(str(p), "BMP")
+                    p   = tmp / f"f{img_count:06d}.jpg"
+                    img.save(str(p), "JPEG", quality=88)
                 list_lines.append(f"file '{p.as_posix()}'")
                 list_lines.append(f"duration {frame_dur}")
                 img_count += 1
 
         # Repete o último frame (necessário para concat demuxer)
-        ext    = ".png" if use_bg_video else ".bmp"
+        ext    = ".png" if use_bg_video else ".jpg"
         last_p = tmp / f"f{img_count-1:06d}{ext}"
         list_lines.append(f"file '{last_p.as_posix()}'")
 
