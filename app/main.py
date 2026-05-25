@@ -1,0 +1,317 @@
+"""
+Video AI Generator — Ponto de entrada da aplicação FastAPI.
+Inicializa o servidor, monta arquivos estáticos e registra as rotas.
+"""
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+# Carrega o .env ANTES de qualquer import de serviço
+load_dotenv()
+
+# ── Configuração de logs ───────────────────────────────────────────────────────
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler("app.log", encoding="utf-8"),
+    ],
+)
+logger = logging.getLogger(__name__)
+
+# ── Caminhos base (sempre relativos a este arquivo, seguro em qualquer OS) ────
+BASE_DIR = Path(__file__).parent          # pasta app/
+STATIC_DIR = BASE_DIR / "static"
+TEMPLATES_DIR = BASE_DIR / "templates"
+OUTPUT_DIR = STATIC_DIR / "outputs"
+
+LOGOS_DIR  = STATIC_DIR / "logos"
+MUSIC_DIR  = STATIC_DIR / "music"
+
+# Garante que os diretórios necessários existam ao iniciar
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+LOGOS_DIR.mkdir(parents=True, exist_ok=True)
+MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# ── Lifespan: código executado no startup/shutdown ────────────────────────────
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # ── Banco de dados ──────────────────────────────────────────────
+    from app.database import init_db
+    await init_db()
+
+    # ── Scheduler de analytics (Phase 1 Engine) ─────────────────────
+    from app.services.analytics.scheduler import start as start_scheduler, stop as stop_scheduler
+    start_scheduler()
+
+    # ── Diagnóstico de configuração OAuth ───────────────────────────
+    from app.integrations.tiktok.config import log_oauth_config
+    log_oauth_config()
+
+    # ── Live Reaction System (Phase 8) ──────────────────────────────
+    from app.services.realtime import live_reactions as _lr
+    _lr.start()
+
+    # ── Execution Queue Engine (Phase 11) ────────────────────────────
+    from app.services.operations import execution_queue as _eq
+    _eq.start()
+
+    logger.info("=" * 60)
+    logger.info("  Video AI Generator iniciado com sucesso!")
+    logger.info(f"  Outputs em: {OUTPUT_DIR.resolve()}")
+    logger.info("=" * 60)
+    yield
+
+    _lr.stop()
+    _eq.stop()
+    stop_scheduler()
+    logger.info("Video AI Generator encerrado.")
+
+
+# ── Instância principal do FastAPI ────────────────────────────────────────────
+app = FastAPI(
+    title="Video AI Generator",
+    description=(
+        "Plataforma de geração automática de vídeos verticais estilo "
+        "TikTok / Instagram Reels / YouTube Shorts com IA."
+    ),
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+# ── CORS (permite chamadas do frontend) ───────────────────────────────────────
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ── Arquivos estáticos ────────────────────────────────────────────────────────
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+# ── Templates Jinja2 ──────────────────────────────────────────────────────────
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+# ── Rotas ─────────────────────────────────────────────────────────────────────
+from app.routes import video as video_routes            # noqa: E402
+from app.routes import social as social_routes          # noqa: E402
+from app.routes import analytics as analytics_routes    # noqa: E402
+from app.routes import intelligence as intelligence_routes      # noqa: E402
+from app.routes import recommendations as recommendations_routes  # noqa: E402
+from app.routes import adaptive as adaptive_routes                # noqa: E402
+from app.routes import autonomous as autonomous_routes            # noqa: E402
+from app.routes import execution as execution_routes              # noqa: E402
+from app.routes import agents as agents_routes                    # noqa: E402
+from app.routes import realtime as realtime_routes                # noqa: E402
+from app.routes import predictive as predictive_routes            # noqa: E402
+from app.routes import strategy as strategy_routes                # noqa: E402
+from app.routes import operations as operations_routes            # noqa: E402
+from app.routes import cognitive as cognitive_routes              # noqa: E402
+from app.routes import evolution as evolution_routes              # noqa: E402
+from app.routes import distributed as distributed_routes          # noqa: E402
+from app.routes import infrastructure as infrastructure_routes    # noqa: E402
+from app.routes import marketplace as marketplace_routes          # noqa: E402
+from app.routes import negotiation as negotiation_routes          # noqa: E402
+from app.routes import budget as budget_routes                    # noqa: E402
+from app.routes import strategic_scoring as strategic_scoring_routes  # noqa: E402
+from app.routes import hypothesis_routes                              # noqa: E402
+from app.routes import experimentation_routes                         # noqa: E402
+from app.routes import discovery_routes                               # noqa: E402
+from app.routes import causal_analysis_routes                         # noqa: E402
+from app.routes import recursive_optimization_routes                  # noqa: E402
+from app.routes import world_model_routes                             # noqa: E402
+from app.routes import business_intel_routes                          # noqa: E402
+from app.routes import enterprise_routes                              # noqa: E402
+from app.routes import global_mesh_routes                             # noqa: E402
+
+app.include_router(video_routes.router, prefix="/video", tags=["video"])
+app.include_router(social_routes.router)
+app.include_router(analytics_routes.router)
+app.include_router(intelligence_routes.router)
+app.include_router(recommendations_routes.router)
+app.include_router(adaptive_routes.router)
+app.include_router(autonomous_routes.router)
+app.include_router(execution_routes.router)
+app.include_router(agents_routes.router)
+app.include_router(realtime_routes.router)
+app.include_router(predictive_routes.router)
+app.include_router(strategy_routes.router)
+app.include_router(operations_routes.router)
+app.include_router(cognitive_routes.router)
+app.include_router(evolution_routes.router)
+app.include_router(distributed_routes.router)
+app.include_router(infrastructure_routes.router)
+app.include_router(marketplace_routes.router)
+app.include_router(negotiation_routes.router)
+app.include_router(budget_routes.router)
+app.include_router(strategic_scoring_routes.router)
+app.include_router(hypothesis_routes.router)
+app.include_router(experimentation_routes.router)
+app.include_router(discovery_routes.router)
+app.include_router(causal_analysis_routes.router)
+app.include_router(recursive_optimization_routes.router)
+app.include_router(world_model_routes.router)
+app.include_router(business_intel_routes.router)
+app.include_router(enterprise_routes.router)
+app.include_router(global_mesh_routes.router)
+
+
+# ── Página inicial (frontend HTML) ────────────────────────────────────────────
+@app.get("/", include_in_schema=False)
+async def index(request: Request):
+    response = templates.TemplateResponse("index.html", {"request": request})
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    response.headers["tiktok-developers-site-verification"] = "m5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn"
+    return response
+
+
+# ── Health check ──────────────────────────────────────────────────────────────
+@app.get("/stream/{filename}", include_in_schema=False)
+async def stream_video(filename: str):
+    """Serve o vídeo com Content-Disposition inline para reprodução no browser."""
+    if "/" in filename or "\\" in filename or ".." in filename or not filename.endswith(".mp4"):
+        from fastapi.responses import PlainTextResponse
+        return PlainTextResponse("Inválido.", status_code=400)
+    path = OUTPUT_DIR / filename
+    if not path.exists():
+        from fastapi.responses import PlainTextResponse
+        return PlainTextResponse("Não encontrado.", status_code=404)
+    return FileResponse(
+        path=str(path),
+        media_type="video/mp4",
+        headers={"Content-Disposition": f"inline; filename={filename}"},
+    )
+
+
+@app.get("/watch/{filename}", include_in_schema=False)
+async def watch_video(request: Request, filename: str):
+    """Página pública de visualização de um vídeo gerado."""
+    from pathlib import Path as _Path
+    import json as _json
+
+    # Proteção contra path traversal
+    if "/" in filename or "\\" in filename or ".." in filename or not filename.endswith(".mp4"):
+        from fastapi.responses import PlainTextResponse
+        return PlainTextResponse("Arquivo inválido.", status_code=400)
+
+    output_dir = OUTPUT_DIR
+    video_path = output_dir / filename
+    logger.info(f"[watch] filename={filename!r} | exists={video_path.exists()}")
+    if not video_path.exists():
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse(content=f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Vídeo não encontrado</title>
+<style>
+  body{{font-family:sans-serif;background:#08080f;color:#e8e8f0;
+    display:flex;flex-direction:column;align-items:center;
+    justify-content:center;min-height:100vh;gap:16px;padding:20px;text-align:center;}}
+  h2{{color:#FFD700;font-size:22px;}}
+  p{{color:#7070a0;font-size:14px;}}
+  a{{display:inline-block;margin-top:12px;padding:12px 28px;
+    background:linear-gradient(135deg,#FFD700,#FF6B35);color:#000;
+    font-weight:700;border-radius:10px;text-decoration:none;}}
+</style></head>
+<body>
+  <div style="font-size:48px">🎬</div>
+  <h2>Vídeo não encontrado</h2>
+  <p>O arquivo <code>{filename}</code> não existe mais no servidor.<br>
+     Pode ter sido apagado ou a geração falhou.</p>
+  <a href="/">Gerar novo vídeo</a>
+  &nbsp;
+  <a href="/video/gallery" style="background:rgba(255,255,255,.1);color:#e8e8f0;">Ver galeria</a>
+</body></html>""", status_code=404)
+
+    # Carrega metadados
+    stem  = video_path.stem
+    parts = stem.split("_")   # video_{id}_{ts}
+    meta  = {}
+    if len(parts) == 3:
+        mp = output_dir / f"meta_{parts[1]}_{parts[2]}.json"
+        if mp.exists():
+            try:
+                meta = _json.loads(mp.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+
+    thumb_name = f"thumb_{stem}.jpg"
+    thumb_url  = f"/static/outputs/{thumb_name}" if (output_dir / thumb_name).exists() else None
+
+    response = templates.TemplateResponse("watch.html", {
+        "request":      request,
+        "filename":     filename,
+        "video_url":    f"/static/outputs/{filename}",
+        "download_url": f"/video/download/{filename}",
+        "thumb_url":    thumb_url,
+        "topic":        meta.get("topic", filename),
+        "style":        meta.get("style", ""),
+        "duration":     meta.get("duration", ""),
+    })
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
+@app.get("/batch", include_in_schema=False)
+async def batch_page(request: Request):
+    response = templates.TemplateResponse("batch.html", {"request": request})
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
+@app.get("/dashboard", include_in_schema=False)
+async def dashboard(request: Request):
+    response = templates.TemplateResponse("dashboard.html", {"request": request})
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
+@app.get("/privacy", include_in_schema=False)
+async def privacy(request: Request):
+    response = templates.TemplateResponse("privacy.html", {"request": request})
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
+@app.get("/terms", include_in_schema=False)
+async def terms(request: Request):
+    response = templates.TemplateResponse("terms.html", {"request": request})
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
+@app.get("/tiktokm5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn.txt", include_in_schema=False)
+@app.get("/tiktokm5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn", include_in_schema=False)
+async def tiktok_domain_verify():
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse("tiktok-developers-site-verification=m5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn")
+
+
+@app.get("/health", tags=["sistema"])
+async def health():
+    return {
+        "status": "ok",
+        "service": "Video AI Generator",
+        "version": "1.0.0",
+    }
+
+
+# ── Handler global de exceções não tratadas ──────────────────────────────────
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.exception(f"Erro não tratado em {request.url}: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Erro interno do servidor: {str(exc)}"},
+    )

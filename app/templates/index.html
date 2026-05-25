@@ -1,0 +1,2764 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="tiktok-developers-site-verification" content="m5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn" />
+  <title>Video AI Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #08080f;
+      --surface: rgba(255,255,255,.05);
+      --border:  rgba(255,255,255,.10);
+      --accent:  #FFD700;
+      --accent2: #FF6B35;
+      --text:    #e8e8f0;
+      --muted:   #7070a0;
+      --danger:  #ff5555;
+      --success: #4ade80;
+      --radius:  16px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse at 20% 20%, rgba(100,60,200,.15) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 80%, rgba(255,100,50,.10) 0%, transparent 60%);
+    }
+
+    .page { max-width: 820px; margin: 0 auto; padding: 48px 20px 80px; }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 40px; }
+    .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #000; font-size: 11px; font-weight: 800;
+      letter-spacing: 2px; text-transform: uppercase;
+      padding: 4px 14px; border-radius: 30px; margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(28px, 5vw, 44px); font-weight: 800;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; line-height: 1.15; margin-bottom: 12px;
+    }
+    header p { color: var(--muted); font-size: 16px; }
+
+    /* ── Progress stepper ── */
+    .stepper {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0; margin-bottom: 36px;
+    }
+    .step-item {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      min-width: 110px;
+    }
+    .step-circle {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; color: var(--muted);
+      background: var(--surface); transition: all .35s;
+    }
+    .step-label { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .5px; text-transform: uppercase; transition: color .35s; }
+    .step-line { flex: 1; height: 2px; background: var(--border); max-width: 80px; transition: background .35s; }
+
+    .step-item.done   .step-circle { background: var(--success); border-color: var(--success); color: #000; }
+    .step-item.done   .step-label  { color: var(--success); }
+    .step-item.active .step-circle { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: var(--accent); color: #000; }
+    .step-item.active .step-label  { color: var(--accent); }
+    .step-line.done { background: var(--success); }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 36px; margin-bottom: 24px;
+      backdrop-filter: blur(12px);
+    }
+    .card-title {
+      font-size: 18px; font-weight: 800; margin-bottom: 24px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .card-title span { font-size: 22px; }
+
+    /* ── Form ── */
+    .form-group { margin-bottom: 20px; }
+    label {
+      display: block; font-size: 12px; font-weight: 700;
+      letter-spacing: .8px; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 8px;
+    }
+    input[type="text"], textarea, select {
+      width: 100%; padding: 13px 16px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border); border-radius: 10px;
+      color: var(--text); font-size: 15px; font-family: inherit;
+      outline: none; transition: border-color .2s, background .2s;
+    }
+    input[type="text"]:focus, textarea:focus, select:focus {
+      border-color: var(--accent); background: rgba(255,215,0,.04);
+    }
+    select option { background: #1a1a2e; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+    /* ── Buttons ── */
+    .btn {
+      width: 100%; padding: 15px 24px; font-size: 15px; font-weight: 700;
+      letter-spacing: .5px; border: none; border-radius: 10px;
+      cursor: pointer; transition: transform .2s, box-shadow .2s, opacity .2s;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-2px); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #0a0a0a; font-size: 16px;
+    }
+    .btn-primary:hover:not(:disabled) { box-shadow: 0 8px 28px rgba(255,215,0,.30); }
+
+    .btn-render {
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: #fff; font-size: 16px;
+    }
+    .btn-render:hover:not(:disabled) { box-shadow: 0 8px 28px rgba(124,58,237,.40); }
+
+    .btn-download {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff; display: block; text-align: center;
+      text-decoration: none; margin-top: 14px;
+    }
+    .btn-download:hover { box-shadow: 0 8px 28px rgba(34,197,94,.30); }
+
+    .btn-ghost {
+      background: rgba(255,255,255,.07); border: 1px solid var(--border);
+      color: var(--text); margin-top: 10px;
+    }
+
+    .btn-row { display: flex; gap: 12px; }
+    .btn-row .btn { width: auto; flex: 1; }
+
+    /* ── Script editor ── */
+    #scriptEditor {
+      width: 100%; min-height: 240px; max-height: 420px;
+      resize: vertical; line-height: 1.8; font-size: 15px;
+      color: var(--text); background: rgba(0,0,0,.35);
+      border: 2px solid var(--border); border-radius: 10px;
+      padding: 18px; font-family: inherit; outline: none;
+      transition: border-color .2s;
+    }
+    #scriptEditor:focus { border-color: var(--accent); }
+
+    .editor-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 8px; font-size: 12px; color: var(--muted);
+    }
+    .editor-meta strong { color: var(--accent); }
+
+    .editor-tip {
+      background: rgba(255,215,0,.07); border: 1px solid rgba(255,215,0,.18);
+      border-radius: 8px; padding: 10px 14px; font-size: 13px;
+      color: rgba(255,215,0,.85); margin-bottom: 16px;
+      display: flex; gap: 8px; align-items: flex-start;
+    }
+    .editor-tip-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Loading ── */
+    .loading-wrap { display: none; text-align: center; padding: 32px 0; }
+    .loading-wrap.active { display: block; }
+    .spinner {
+      width: 44px; height: 44px;
+      border: 3px solid rgba(255,215,0,.15); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .9s linear infinite; margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-msg { color: var(--muted); font-size: 14px; }
+
+    /* ── SSE Progress ── */
+    .sse-panel {
+      display: none; background: rgba(0,0,0,.3);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 28px; margin-bottom: 16px;
+    }
+    .sse-panel.active { display: block; }
+
+    .sse-bar-wrap {
+      height: 6px; background: rgba(255,255,255,.08);
+      border-radius: 3px; margin-bottom: 20px; overflow: hidden;
+    }
+    .sse-bar {
+      height: 100%; border-radius: 3px; width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width .6s ease;
+    }
+
+    .sse-steps { display: flex; flex-direction: column; gap: 10px; }
+    .sse-step {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 14px; color: rgba(255,255,255,.3);
+      transition: color .3s;
+    }
+    .sse-step.active { color: var(--text); }
+    .sse-step.done   { color: var(--success); }
+    .sse-step-icon {
+      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid currentColor;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; transition: all .3s;
+    }
+    .sse-step.active .sse-step-icon {
+      border-color: var(--accent); color: var(--accent);
+      animation: pulse-ring .9s ease infinite;
+    }
+    .sse-step.done .sse-step-icon { background: var(--success); border-color: var(--success); color: #000; }
+    @keyframes pulse-ring {
+      0%   { box-shadow: 0 0 0 0 rgba(255,215,0,.4); }
+      70%  { box-shadow: 0 0 0 6px rgba(255,215,0,0); }
+      100% { box-shadow: 0 0 0 0 rgba(255,215,0,0); }
+    }
+    .sse-step-label { flex: 1; }
+    .sse-step-msg   { font-size: 12px; color: var(--muted); margin-left: 2px; }
+
+    /* ── Result ── */
+    .success-banner {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(74,222,128,.08); border: 1px solid rgba(74,222,128,.25);
+      border-radius: 10px; padding: 12px 18px; font-size: 14px;
+      color: var(--success); margin-bottom: 22px; font-weight: 600;
+    }
+
+    /* ── Error ── */
+    .error-banner {
+      background: rgba(255,85,85,.08); border: 1px solid rgba(255,85,85,.3);
+      border-radius: 10px; padding: 16px 20px;
+      color: var(--danger); font-size: 14px; margin-top: 12px;
+    }
+
+    /* ── Logo upload ── */
+    .logo-upload-area {
+      border: 2px dashed var(--border); border-radius: 10px;
+      padding: 18px; text-align: center; cursor: pointer;
+      transition: border-color .2s, background .2s; position: relative;
+    }
+    .logo-upload-area:hover { border-color: var(--accent); background: rgba(255,215,0,.03); }
+    .logo-upload-area input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .logo-upload-area p { color: var(--muted); font-size: 13px; margin: 0; }
+    .logo-upload-area strong { color: var(--accent); font-size: 14px; display: block; margin-bottom: 4px; }
+    .logo-preview-wrap {
+      display: none; align-items: center; gap: 14px;
+      background: rgba(255,255,255,.04); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px; margin-top: 10px;
+    }
+    .logo-preview-wrap.active { display: flex; }
+    .logo-preview-wrap img { height: 52px; max-width: 120px; object-fit: contain; border-radius: 4px; }
+    .logo-preview-wrap span { font-size: 13px; color: var(--muted); flex: 1; }
+    .logo-clear { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 18px; padding: 2px 6px; }
+    .logo-status { font-size: 12px; margin-top: 6px; }
+    .logo-status.ok  { color: var(--success); }
+    .logo-status.err { color: var(--danger); }
+
+    /* ── Stats ── */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 32px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 12px; text-align: center;
+    }
+    .stat-value {
+      font-size: 20px; font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); margin-top: 5px; letter-spacing: .5px; }
+
+    /* ── Preview rápido ── */
+    .preview-wrap {
+      margin-top: 20px; border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; background: rgba(0,0,0,.25);
+    }
+    .preview-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px;
+    }
+    .preview-label { font-size: 13px; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+    .preview-badge {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px;
+      background: rgba(124,58,237,.25); color: #a78bfa;
+      border: 1px solid rgba(124,58,237,.3); border-radius: 20px; padding: 2px 8px;
+    }
+    .btn-preview {
+      padding: 8px 18px; font-size: 13px; font-weight: 700;
+      border-radius: 8px; border: none; cursor: pointer; font-family: inherit;
+      background: rgba(124,58,237,.2); color: #a78bfa;
+      border: 1px solid rgba(124,58,237,.35);
+      transition: background .2s, transform .15s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .btn-preview:hover:not(:disabled) { background: rgba(124,58,237,.35); transform: translateY(-1px); }
+    .btn-preview:disabled { opacity: .5; cursor: not-allowed; }
+
+    .preview-loading {
+      padding: 14px 18px 18px; display: none;
+      align-items: center; gap: 10px; color: var(--muted); font-size: 13px;
+    }
+    .preview-loading.active { display: flex; }
+
+    .preview-player-wrap {
+      display: none; padding: 0 18px 18px;
+      flex-direction: column; align-items: center; gap: 12px;
+    }
+    .preview-player-wrap.active { display: flex; }
+
+    .preview-player {
+      width: 160px; border-radius: 10px; overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,.6); flex-shrink: 0;
+    }
+    .preview-player video { width: 100%; display: block; border-radius: 10px; }
+    .preview-note {
+      font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6;
+    }
+    .preview-note strong { color: var(--accent); }
+
+    /* ── Multi-platform export ── */
+    .export-card {
+      margin-top: 16px; border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; background: rgba(0,0,0,.2);
+    }
+    .export-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px;
+    }
+    .export-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    .btn-export-trigger {
+      padding: 9px 20px; font-size: 13px; font-weight: 700;
+      border-radius: 8px; border: none; cursor: pointer; font-family: inherit;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: #fff; transition: opacity .2s, transform .15s;
+    }
+    .btn-export-trigger:hover:not(:disabled) { opacity: .88; transform: translateY(-1px); }
+    .btn-export-trigger:disabled { opacity: .5; cursor: not-allowed; }
+
+    .export-loading {
+      padding: 16px 20px 20px; display: none;
+      align-items: center; gap: 10px; color: var(--muted); font-size: 13px;
+    }
+    .export-loading.active { display: flex; }
+
+    .export-formats { display: none; padding: 0 20px 20px; gap: 10px; flex-direction: column; }
+    .export-formats.active { display: flex; }
+
+    .export-row {
+      display: flex; align-items: center; gap: 14px;
+      background: rgba(255,255,255,.04); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px;
+    }
+    .export-icon { font-size: 22px; flex-shrink: 0; }
+    .export-info { flex: 1; }
+    .export-label { font-size: 14px; font-weight: 700; color: var(--text); }
+    .export-spec  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .btn-export-dl {
+      padding: 8px 16px; font-size: 12px; font-weight: 700;
+      border-radius: 8px; border: none; cursor: pointer; font-family: inherit;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff; text-decoration: none; display: inline-block;
+      transition: opacity .2s;
+    }
+    .btn-export-dl:hover { opacity: .85; }
+    .btn-export-dl.unavailable { background: rgba(255,255,255,.1); color: var(--muted); cursor: default; }
+
+    /* ── Captions ── */
+    .caption-card {
+      margin-top: 24px; border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; background: rgba(0,0,0,.2);
+    }
+    .caption-card-title {
+      font-size: 13px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .6px; color: var(--muted);
+      padding: 16px 20px 0; display: flex; align-items: center; gap: 8px;
+    }
+    .caption-loading {
+      padding: 24px 20px; display: flex; align-items: center;
+      gap: 10px; color: var(--muted); font-size: 13px;
+    }
+
+    .platform-tabs {
+      display: flex; border-bottom: 1px solid var(--border);
+      padding: 0 16px; margin-top: 14px; gap: 2px;
+    }
+    .ptab {
+      padding: 9px 16px; font-size: 13px; font-weight: 700;
+      border: none; background: none; cursor: pointer;
+      color: var(--muted); border-bottom: 2px solid transparent;
+      transition: color .2s, border-color .2s; margin-bottom: -1px;
+      font-family: inherit;
+    }
+    .ptab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .ptab:hover:not(.active) { color: var(--text); }
+
+    .platform-content { display: none; padding: 18px 20px; }
+    .platform-content.active { display: block; }
+
+    .caption-text {
+      width: 100%; background: rgba(255,255,255,.04);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px 14px; color: var(--text); font-size: 14px;
+      font-family: inherit; line-height: 1.7; resize: vertical;
+      min-height: 80px; outline: none;
+      transition: border-color .2s;
+    }
+    .caption-text:focus { border-color: var(--accent); }
+
+    .hashtags-wrap { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 7px; }
+    .hashtag {
+      font-size: 12px; font-weight: 600;
+      background: rgba(255,215,0,.1); color: var(--accent);
+      border: 1px solid rgba(255,215,0,.2); border-radius: 20px;
+      padding: 3px 10px; cursor: pointer; transition: background .15s;
+      user-select: none;
+    }
+    .hashtag:hover { background: rgba(255,215,0,.22); }
+    .hashtag.copied { background: rgba(74,222,128,.2); color: #4ade80; border-color: rgba(74,222,128,.3); }
+
+    .caption-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .btn-copy-all {
+      padding: 8px 18px; font-size: 13px; font-weight: 700;
+      border-radius: 8px; border: none; cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #000; font-family: inherit; transition: opacity .2s;
+    }
+    .btn-copy-all:hover { opacity: .85; }
+    .btn-copy-all.ok { background: linear-gradient(135deg, #4ade80, #16a34a); color: #000; }
+
+    .char-count { font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+    /* ── Histórico ── */
+    .history-section { margin-top: 28px; }
+    .history-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .history-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+    .history-link  { font-size: 12px; color: var(--accent); text-decoration: none; }
+    .history-link:hover { text-decoration: underline; }
+
+    .history-strip {
+      display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px;
+      scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.1) transparent;
+    }
+    .history-strip::-webkit-scrollbar { height: 4px; }
+    .history-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 2px; }
+
+    .history-card {
+      flex-shrink: 0; width: 120px; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border); background: var(--surface);
+      transition: border-color .2s, transform .15s;
+    }
+    .history-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    .history-thumb {
+      width: 100%; aspect-ratio: 9/16; background: #111; overflow: hidden;
+      position: relative;
+    }
+    .history-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .history-thumb-placeholder {
+      width: 100%; height: 100%; display: flex; align-items: center;
+      justify-content: center; font-size: 28px;
+      background: linear-gradient(135deg, #0d0d1a, #1a1a3a);
+    }
+
+    .history-info { padding: 8px 9px; }
+    .history-topic {
+      font-size: 11px; color: var(--text); font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+    .history-meta { font-size: 10px; color: var(--muted); margin-bottom: 7px; }
+    .history-actions { display: flex; gap: 5px; }
+    .btn-hist {
+      flex: 1; font-size: 10px; font-weight: 700; padding: 4px 0;
+      border-radius: 6px; border: none; cursor: pointer; text-align: center;
+      text-decoration: none; display: block;
+    }
+    .btn-hist-dl  { background: rgba(34,197,94,.2); color: #4ade80; }
+    .btn-hist-use { background: rgba(255,215,0,.15); color: var(--accent); }
+    .btn-hist-dl:hover  { background: rgba(34,197,94,.35); }
+    .btn-hist-use:hover { background: rgba(255,215,0,.28); }
+
+    /* ── Variant cards ── */
+    .variants-wrap { margin-top: 4px; }
+    .variants-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .variants-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+    .variants-hint  { font-size: 12px; color: var(--muted); }
+
+    .variant-card {
+      border: 2px solid var(--border); border-radius: 14px;
+      padding: 20px; margin-bottom: 12px; cursor: pointer;
+      transition: border-color .2s, background .2s, transform .15s;
+      position: relative;
+    }
+    .variant-card:hover { border-color: rgba(255,215,0,.45); transform: translateY(-1px); }
+    .variant-card.selected { border-color: var(--accent); background: rgba(255,215,0,.05); }
+
+    .variant-top {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+    }
+    .variant-label {
+      font-size: 12px; font-weight: 800; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--muted);
+      background: rgba(255,255,255,.07); border-radius: 6px;
+      padding: 3px 9px;
+    }
+    .variant-card.selected .variant-label { background: rgba(255,215,0,.15); color: var(--accent); }
+    .variant-score-badge {
+      font-size: 13px; font-weight: 800; padding: 3px 10px;
+      border-radius: 20px; margin-left: auto;
+    }
+    .score-good { background: rgba(74,222,128,.15); color: #4ade80; }
+    .score-ok   { background: rgba(255,215,0,.15);  color: #FFD700; }
+    .score-weak { background: rgba(255,85,85,.12);  color: #ff5555; }
+
+    .variant-recommended {
+      font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #000; padding: 2px 8px; border-radius: 20px;
+    }
+    .variant-preview {
+      font-size: 13px; color: #9090b8; line-height: 1.65;
+      display: -webkit-box; -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .variant-subscores {
+      display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap;
+    }
+    .vsub { font-size: 11px; color: var(--muted); }
+    .vsub strong { color: var(--text); }
+
+    .variants-actions {
+      display: flex; gap: 12px; margin-top: 4px;
+    }
+
+    /* ── Viral Score panel ── */
+    .viral-panel {
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 24px; margin-top: 20px;
+      background: rgba(0,0,0,.25);
+      transition: border-color .4s;
+    }
+    .viral-panel.good  { border-color: rgba(74,222,128,.4); }
+    .viral-panel.ok    { border-color: rgba(255,215,0,.4); }
+    .viral-panel.weak  { border-color: rgba(255,85,85,.35); }
+
+    .viral-header {
+      display: flex; align-items: center; gap: 18px; margin-bottom: 20px;
+    }
+    .viral-score-circle {
+      width: 76px; height: 76px; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-weight: 800; flex-shrink: 0;
+      border: 3px solid currentColor;
+      transition: color .5s;
+    }
+    .viral-score-circle .score-num { font-size: 26px; line-height: 1; }
+    .viral-score-circle .score-den { font-size: 11px; opacity: .7; }
+    .viral-score-circle.good  { color: var(--success); background: rgba(74,222,128,.08); }
+    .viral-score-circle.ok    { color: var(--accent);  background: rgba(255,215,0,.08); }
+    .viral-score-circle.weak  { color: var(--danger);  background: rgba(255,85,85,.08); }
+
+    .viral-summary { font-size: 14px; color: var(--text); line-height: 1.6; flex: 1; }
+    .viral-summary strong { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; letter-spacing: .5px; text-transform: uppercase; }
+
+    .viral-subscores {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px;
+    }
+    .subscore {
+      background: rgba(255,255,255,.04); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 10px; text-align: center;
+    }
+    .subscore-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+    .subscore-bar-wrap { height: 5px; background: rgba(255,255,255,.08); border-radius: 3px; margin-bottom: 6px; overflow: hidden; }
+    .subscore-bar { height: 100%; border-radius: 3px; transition: width .8s ease; }
+    .subscore-val { font-size: 15px; font-weight: 800; }
+
+    .viral-suggestions { margin-top: 4px; }
+    .viral-suggestions-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 10px; }
+    .suggestion-item {
+      display: flex; gap: 10px; align-items: flex-start;
+      font-size: 13px; color: #c0c0d8; line-height: 1.5;
+      margin-bottom: 8px; padding: 8px 10px;
+      background: rgba(255,255,255,.03); border-radius: 8px;
+    }
+    .suggestion-icon { color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+
+    .viral-loading {
+      text-align: center; padding: 20px 0; color: var(--muted); font-size: 13px;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .mini-spinner {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid rgba(255,215,0,.2); border-top-color: var(--accent);
+      animation: spin .8s linear infinite; flex-shrink: 0;
+    }
+
+    .btn-reanalyze {
+      background: none; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; padding: 7px 14px; font-size: 12px; cursor: pointer;
+      font-family: inherit; transition: color .2s, border-color .2s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .btn-reanalyze:hover { color: var(--accent); border-color: var(--accent); }
+
+    /* ── Music upload ── */
+    .music-modes { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .music-mode-btn {
+      padding: 7px 16px; font-size: 13px; font-weight: 600;
+      border-radius: 20px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted);
+      cursor: pointer; font-family: inherit; transition: all .2s;
+    }
+    .music-mode-btn.active { background: rgba(255,215,0,.12); border-color: var(--accent); color: var(--accent); }
+
+    .music-upload-area {
+      border: 2px dashed var(--border); border-radius: 10px;
+      padding: 16px; text-align: center; cursor: pointer;
+      transition: border-color .2s; position: relative;
+    }
+    .music-upload-area:hover { border-color: var(--accent); }
+    .music-upload-area input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .music-upload-area p { color: var(--muted); font-size: 13px; margin: 0; }
+    .music-upload-area strong { color: var(--accent); font-size: 14px; display: block; margin-bottom: 3px; }
+
+    .music-player-wrap {
+      display: none; background: rgba(255,255,255,.04);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; margin-top: 10px; gap: 12px;
+      align-items: center;
+    }
+    .music-player-wrap.active { display: flex; }
+    .music-player-wrap audio { flex: 1; height: 32px; }
+    .music-clear { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 18px; padding: 2px 6px; }
+
+    .volume-row { display: flex; align-items: center; gap:10px; margin-top: 10px; }
+    .volume-row label { font-size: 12px; color: var(--muted); white-space: nowrap; margin: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .volume-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .volume-val { font-size: 12px; color: var(--accent); font-weight: 700; min-width: 32px; text-align: right; }
+
+    .music-status { font-size: 12px; margin-top: 6px; }
+    .music-status.ok  { color: var(--success); }
+    .music-status.err { color: var(--danger); }
+
+    /* ── Auto mode toggle ── */
+    .auto-toggle-wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(124,58,237,.08); border: 1px solid rgba(124,58,237,.25);
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 20px;
+      cursor: pointer; transition: background .2s;
+    }
+    .auto-toggle-wrap:hover { background: rgba(124,58,237,.14); }
+    .auto-toggle-wrap.active { background: rgba(124,58,237,.16); border-color: rgba(124,58,237,.5); }
+    .auto-toggle-info { flex: 1; }
+    .auto-toggle-title { font-size: 14px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .auto-toggle-desc  { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .toggle-switch {
+      width: 44px; height: 24px; background: rgba(255,255,255,.15);
+      border-radius: 12px; position: relative; flex-shrink: 0;
+      transition: background .25s;
+    }
+    .toggle-switch::after {
+      content: ''; position: absolute; top: 3px; left: 3px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #fff; transition: transform .25s;
+    }
+    .auto-toggle-wrap.active .toggle-switch { background: #7c3aed; }
+    .auto-toggle-wrap.active .toggle-switch::after { transform: translateX(20px); }
+
+    /* ── Caption style picker ── */
+    .caption-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .caption-style-card {
+      border: 2px solid var(--border); border-radius: 12px;
+      padding: 14px 14px 12px; cursor: pointer;
+      transition: border-color .2s, background .2s;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .caption-style-card:hover { border-color: rgba(255,215,0,.4); background: rgba(255,215,0,.03); }
+    .caption-style-card.selected { border-color: var(--accent); background: rgba(255,215,0,.06); }
+    .cs-preview {
+      height: 52px; border-radius: 8px; display: flex;
+      align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800; overflow: hidden;
+    }
+    /* CapCut */
+    .cs-capcut { background: #06060f; border: 1px solid rgba(255,210,0,.4); }
+    .cs-capcut span { color: #FFD700; text-shadow: 0 0 8px #FFD700; }
+    /* Minimal */
+    .cs-minimal { background: linear-gradient(135deg, #1a1a3a, #0d0d1a); }
+    .cs-minimal span { color: #fff; font-weight: 600; letter-spacing: 1px; text-shadow: 2px 2px 4px #000; }
+    /* Neon */
+    .cs-neon { background: #000012; border: 1px solid rgba(0,255,220,.3); }
+    .cs-neon span { color: #00FFDC; text-shadow: 0 0 12px #00FFDC, 0 0 24px #00FFDC; }
+    /* Cinema */
+    .cs-cinema { background: #000; position: relative; }
+    .cs-cinema::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, #111, #222); }
+    .cs-cinema span { color: #FFFDE7; letter-spacing: 2px; font-size: 11px; z-index: 1; border-top: 1px solid rgba(255,255,230,.2); padding-top: 4px; }
+
+    .cs-name { font-size: 12px; font-weight: 700; color: var(--text); }
+    .cs-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+    /* ── Narrator picker ── */
+    .narrator-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .narrator-card {
+      border: 2px solid var(--border); border-radius: 12px;
+      padding: 13px 14px; cursor: pointer; transition: all .2s;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .narrator-card:hover { border-color: rgba(255,215,0,.4); background: rgba(255,215,0,.03); }
+    .narrator-card.selected { border-color: var(--accent); background: rgba(255,215,0,.06); }
+    .narrator-emoji { font-size: 20px; }
+    .narrator-name { font-size: 13px; font-weight: 700; color: var(--text); }
+    .narrator-desc { font-size: 11px; color: var(--muted); }
+
+    /* ── Language picker ── */
+    .lang-picker { display: flex; gap: 10px; }
+    .lang-btn {
+      flex: 1; padding: 12px 10px; border: 2px solid var(--border);
+      border-radius: 10px; background: var(--surface); cursor: pointer;
+      font-family: inherit; font-size: 13px; font-weight: 700;
+      color: var(--muted); transition: all .2s;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .lang-btn:hover { border-color: rgba(255,215,0,.4); color: var(--text); }
+    .lang-btn.selected { border-color: var(--accent); background: rgba(255,215,0,.06); color: var(--accent); }
+    .lang-flag { font-size: 22px; }
+    .lang-label { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; }
+
+    /* ── Background picker ── */
+    .bg-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .bg-card {
+      border: 2px solid var(--border); border-radius: 12px;
+      padding: 18px 16px; cursor: pointer;
+      transition: border-color .2s, background .2s;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .bg-card:hover { border-color: rgba(255,215,0,.4); background: rgba(255,215,0,.03); }
+    .bg-card.selected { border-color: var(--accent); background: rgba(255,215,0,.06); }
+    .bg-card-icon { font-size: 28px; }
+    .bg-card-title { font-size: 14px; font-weight: 700; color: var(--text); }
+    .bg-card-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .bg-card-badge {
+      display: inline-block; font-size: 10px; font-weight: 700;
+      letter-spacing: .8px; text-transform: uppercase;
+      padding: 2px 8px; border-radius: 20px; margin-top: 4px;
+      background: rgba(255,215,0,.15); color: var(--accent);
+    }
+    .bg-card.selected .bg-card-badge { background: var(--accent); color: #000; }
+
+    /* ── Collapsible advanced options ── */
+    .advanced-toggle {
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer; font-size: 13px; color: var(--muted);
+      user-select: none; margin-bottom: 16px;
+      transition: color .2s;
+    }
+    .advanced-toggle:hover { color: var(--accent); }
+    .advanced-toggle .chevron { transition: transform .25s; display: inline-block; }
+    .advanced-toggle.open .chevron { transform: rotate(180deg); }
+    .advanced-body { display: none; }
+    .advanced-body.open { display: block; }
+
+    /* ── Footer ── */
+    footer { text-align: center; padding: 40px 0 0; color: var(--muted); font-size: 13px; }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ── Hidden ── */
+    .hidden { display: none !important; }
+
+    @media (max-width: 560px) {
+      .row, .row3 { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .card { padding: 22px; }
+      .stepper { gap: 0; }
+      .step-item { min-width: 80px; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="badge">Powered by Groq AI</div>
+    <h1>Video AI Generator</h1>
+    <p>Crie vídeos virais verticais automaticamente com inteligência artificial</p>
+  </header>
+
+  <!-- Stepper -->
+  <div class="stepper" id="stepper">
+    <div class="step-item active" id="stp1">
+      <div class="step-circle">1</div>
+      <div class="step-label" data-i18n="step.config">Configurar</div>
+    </div>
+    <div class="step-line" id="sln1"></div>
+    <div class="step-item" id="stp2">
+      <div class="step-circle">2</div>
+      <div class="step-label" data-i18n="step.edit">Editar Roteiro</div>
+    </div>
+    <div class="step-line" id="sln2"></div>
+    <div class="step-item" id="stp3">
+      <div class="step-circle">3</div>
+      <div class="step-label" data-i18n="step.done">Vídeo Pronto</div>
+    </div>
+  </div>
+
+  <!-- ══ FASE 1: Formulário ══════════════════════════════════════════════ -->
+  <div id="phase1">
+    <div class="card">
+      <div class="card-title"><span>✍️</span> Tema e Configurações</div>
+
+      <div class="form-group">
+        <label data-i18n="label.topic">Tema do Vídeo</label>
+        <input type="text" id="topic" data-i18n-ph="ph.topic"
+          placeholder="Ex: Como fazer R$1000 por dia no TikTok" maxlength="500" />
+      </div>
+
+      <div class="row">
+        <div class="form-group">
+          <label data-i18n="label.duration">Duração</label>
+          <select id="duration">
+            <option value="15" data-i18n="opt.15s">15 segundos</option>
+            <option value="30" selected data-i18n="opt.30s">30 segundos</option>
+            <option value="60" data-i18n="opt.60s">60 segundos</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label data-i18n="label.style">Estilo</label>
+          <select id="style">
+            <option value="viral" data-i18n="opt.viral">Viral</option>
+            <option value="educativo" data-i18n="opt.educativo">Educativo</option>
+            <option value="motivacional" data-i18n="opt.motivacional">Motivacional</option>
+            <option value="misterioso" data-i18n="opt.misterioso">🌑 Misterioso (Dark)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Idioma -->
+      <div class="form-group">
+        <label data-i18n="label.language">Idioma do Vídeo</label>
+        <div class="lang-picker">
+          <button class="lang-btn selected" id="langPtBR" onclick="selectLang('pt-BR')">
+            <span class="lang-flag">🇧🇷</span>
+            <span class="lang-label">PT-BR</span>
+          </button>
+          <button class="lang-btn" id="langEn" onclick="selectLang('en')">
+            <span class="lang-flag">🇺🇸</span>
+            <span class="lang-label">English</span>
+          </button>
+          <button class="lang-btn" id="langEs" onclick="selectLang('es')">
+            <span class="lang-flag">🇪🇸</span>
+            <span class="lang-label">Español</span>
+          </button>
+        </div>
+        <input type="hidden" id="language" value="pt-BR" />
+      </div>
+
+      <!-- Fundo do vídeo (destaque visual) -->
+      <div class="form-group">
+        <label data-i18n="label.background">Fundo do Vídeo</label>
+        <div class="bg-picker">
+          <div class="bg-card selected" id="bgCardGradient" onclick="selectBg('gradient')">
+            <div class="bg-card-icon">🎨</div>
+            <div class="bg-card-title" data-i18n="bg.gradient.title">Gradiente Animado</div>
+            <div class="bg-card-desc" data-i18n="bg.gradient.desc">Fundo colorido gerado localmente. Mais rápido, sem API externa.</div>
+            <span class="bg-card-badge" data-i18n="bg.gradient.badge">Padrão · Rápido</span>
+          </div>
+          <div class="bg-card" id="bgCardReal" onclick="selectBg('real')">
+            <div class="bg-card-icon">🎬</div>
+            <div class="bg-card-title" data-i18n="bg.real.title">Vídeo Real (Pexels)</div>
+            <div class="bg-card-desc" data-i18n="bg.real.desc">Clipes reais de alta qualidade como fundo. Requer PEXELS_API_KEY no .env.</div>
+            <span class="bg-card-badge" data-i18n="bg.real.badge">Profissional · Pexels API</span>
+          </div>
+        </div>
+        <input type="hidden" id="background" value="gradient" />
+      </div>
+
+      <!-- Estilo de legenda -->
+      <div class="form-group">
+        <label>Estilo de Legenda</label>
+        <div class="caption-picker">
+          <div class="caption-style-card selected" id="csCapcut" onclick="selectCaptionStyle('capcut')">
+            <div class="cs-preview cs-capcut"><span>PALAVRA destaque</span></div>
+            <div class="cs-name">CapCut Bold</div>
+            <div class="cs-desc">1ª palavra dourada grande, estilo viral</div>
+          </div>
+          <div class="caption-style-card" id="csMinimal" onclick="selectCaptionStyle('minimal')">
+            <div class="cs-preview cs-minimal"><span>Texto limpo</span></div>
+            <div class="cs-name">Minimalista</div>
+            <div class="cs-desc">Texto branco simples, sem caixa</div>
+          </div>
+          <div class="caption-style-card" id="csNeon" onclick="selectCaptionStyle('neon')">
+            <div class="cs-preview cs-neon"><span>NEON GLOW</span></div>
+            <div class="cs-name">Neon</div>
+            <div class="cs-desc">Brilho cyan, efeito glow colorido</div>
+          </div>
+          <div class="caption-style-card" id="csCinema" onclick="selectCaptionStyle('cinema')">
+            <div class="cs-preview cs-cinema"><span>CINEMA STYLE</span></div>
+            <div class="cs-name">Cinema</div>
+            <div class="cs-desc">Barra preta na base, estilo filme</div>
+          </div>
+        </div>
+        <input type="hidden" id="caption_style" value="capcut" />
+      </div>
+
+      <!-- Opções avançadas -->
+      <div class="advanced-toggle" id="advToggle" onclick="toggleAdvanced()">
+        <span class="chevron">▾</span> Opções avançadas (voz, fundo, intro, logo)
+      </div>
+      <div class="advanced-body" id="advBody">
+        <!-- Persona do narrador -->
+        <div class="form-group">
+          <label>Persona do Narrador</label>
+          <div class="narrator-grid">
+            <div class="narrator-card selected" id="nrApresentador" onclick="selectNarrator('apresentador')">
+              <span class="narrator-emoji">🎤</span>
+              <span class="narrator-name">Apresentador</span>
+              <span class="narrator-desc">Neutro e profissional</span>
+            </div>
+            <div class="narrator-card" id="nrCinematico" onclick="selectNarrator('cinematico')">
+              <span class="narrator-emoji">🎬</span>
+              <span class="narrator-name">Cinematográfico</span>
+              <span class="narrator-desc">Dramático, profundo, pausado</span>
+            </div>
+            <div class="narrator-card" id="nrSuspense" onclick="selectNarrator('suspense')">
+              <span class="narrator-emoji">🌑</span>
+              <span class="narrator-name">Suspense</span>
+              <span class="narrator-desc">Lento, grave, perturbador</span>
+            </div>
+            <div class="narrator-card" id="nrVendedor" onclick="selectNarrator('vendedor')">
+              <span class="narrator-emoji">💰</span>
+              <span class="narrator-name">Vendedor</span>
+              <span class="narrator-desc">Persuasivo, comercial</span>
+            </div>
+            <div class="narrator-card" id="nrComediante" onclick="selectNarrator('comediante')">
+              <span class="narrator-emoji">😂</span>
+              <span class="narrator-name">Comediante</span>
+              <span class="narrator-desc">Timing + pausas nas punchlines</span>
+            </div>
+            <div class="narrator-card" id="nrDramatico" onclick="selectNarrator('dramatico')">
+              <span class="narrator-emoji">🎭</span>
+              <span class="narrator-name">Dramático</span>
+              <span class="narrator-desc">Intenso, emocional</span>
+            </div>
+            <div class="narrator-card" id="nrDocumentario" onclick="selectNarrator('documentario')">
+              <span class="narrator-emoji">📰</span>
+              <span class="narrator-name">Documentário</span>
+              <span class="narrator-desc">Neutro, autoritativo</span>
+            </div>
+            <div class="narrator-card" id="nrMotivacional" onclick="selectNarrator('motivacional')">
+              <span class="narrator-emoji">⚡</span>
+              <span class="narrator-name">Motivacional</span>
+              <span class="narrator-desc">Alta energia, inspirador</span>
+            </div>
+            <div class="narrator-card" id="nrCasual" onclick="selectNarrator('casual')">
+              <span class="narrator-emoji">😎</span>
+              <span class="narrator-name">Amigo Casual</span>
+              <span class="narrator-desc">Descontraído, gírias</span>
+            </div>
+          </div>
+          <input type="hidden" id="narrator" value="apresentador" />
+          <div style="font-size:11px;color:var(--muted);margin-top:6px;" id="narratorNote"></div>
+        </div>
+
+        <div class="row">
+          <div class="form-group">
+            <label>Voz</label>
+            <select id="voice">
+              <option value="feminina">Feminina (Francisca)</option>
+              <option value="masculina">Masculina (Antonio)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Velocidade da Voz</label>
+            <select id="speed">
+              <option value="lento">Lento (-25%)</option>
+              <option value="normal" selected>Normal</option>
+              <option value="rapido">Rápido (+25%)</option>
+              <option value="muito_rapido">Muito Rápido (+50%)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Música de Fundo</label>
+          <div class="music-modes">
+            <button class="music-mode-btn active" id="mmAmbient" onclick="setMusicMode('ambient')">🎵 Música ambient</button>
+            <button class="music-mode-btn" id="mmCustom"  onclick="setMusicMode('custom')">📂 Minha música</button>
+            <button class="music-mode-btn" id="mmNone"    onclick="setMusicMode('none')">🔇 Sem música</button>
+          </div>
+
+          <div id="musicUploadArea" style="display:none;">
+            <div class="music-upload-area">
+              <input type="file" id="musicFile" accept="audio/mp3,audio/mpeg,audio/wav,audio/ogg" onchange="handleMusicSelect(event)" />
+              <strong>Clique para enviar MP3 / WAV</strong>
+              <p>Máx. 20 MB · será mixada com a narração</p>
+            </div>
+            <div class="music-player-wrap" id="musicPlayerWrap">
+              <audio id="musicAudio" controls preload="metadata"></audio>
+              <button class="music-clear" onclick="clearMusic()" title="Remover">×</button>
+            </div>
+            <div class="music-status" id="musicStatus"></div>
+          </div>
+
+          <div class="volume-row" id="volumeRow">
+            <label>Volume da música</label>
+            <input type="range" id="musicVolume" min="0" max="100" value="18" oninput="updateVolume(this.value)" />
+            <span class="volume-val" id="volumeVal">18%</span>
+          </div>
+
+          <input type="hidden" id="music" value="true" />
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label>Nome do Canal (Intro)</label>
+            <input type="text" id="channel_name" value="Video AI" maxlength="40" />
+          </div>
+          <div class="form-group">
+            <label>CTA (Outro)</label>
+            <input type="text" id="cta_text" value="Curtiu? Segue o canal!" maxlength="40" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label>Intro Animado</label>
+            <select id="add_intro">
+              <option value="true" selected>Com intro</option>
+              <option value="false">Sem intro</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Outro com CTA</label>
+            <select id="add_outro">
+              <option value="true" selected>Com outro</option>
+              <option value="false">Sem outro</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Efeitos visuais -->
+        <div class="form-group">
+          <label>Efeitos Visuais de Âncora</label>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">
+            <label style="display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:var(--text);cursor:pointer;">
+              <input type="checkbox" id="fx_countdown" style="accent-color:var(--accent);width:16px;height:16px;" />
+              <span>⏱ <strong>Countdown 3-2-1</strong> — contador nos 3 primeiros segmentos</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:var(--text);cursor:pointer;">
+              <input type="checkbox" id="fx_like" style="accent-color:var(--accent);width:16px;height:16px;" />
+              <span>❤ <strong>Curtiu? Salva!</strong> — badge desliza em ~70% do vídeo</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:var(--text);cursor:pointer;">
+              <input type="checkbox" id="fx_follow" style="accent-color:var(--accent);width:16px;height:16px;" />
+              <span>⭐ <strong>Segue o Canal!</strong> — badge no último segmento</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Logo -->
+        <div class="form-group">
+          <label>Logo / Watermark (opcional)</label>
+          <div class="logo-upload-area" id="logoDropZone">
+            <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" onchange="handleLogoSelect(event)" />
+            <strong>Clique para enviar logo</strong>
+            <p>PNG, JPG ou WEBP &middot; máx. 5 MB &middot; fundo transparente recomendado</p>
+          </div>
+          <div class="logo-preview-wrap" id="logoPreviewWrap">
+            <img id="logoPreviewImg" src="" alt="logo" />
+            <span id="logoPreviewName"></span>
+            <button class="logo-clear" onclick="clearLogo()" title="Remover">&times;</button>
+          </div>
+          <div class="logo-status" id="logoStatus"></div>
+        </div>
+        <div class="row hidden" id="logoOptions">
+          <div class="form-group">
+            <label>Posição do Logo</label>
+            <select id="logo_position">
+              <option value="bottomright">Inferior direito</option>
+              <option value="bottomleft">Inferior esquerdo</option>
+              <option value="topright">Superior direito</option>
+              <option value="topleft">Superior esquerdo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tamanho do Logo</label>
+            <select id="logo_size">
+              <option value="small">Pequeno (100px)</option>
+              <option value="medium" selected>Médio (180px)</option>
+              <option value="large">Grande (260px)</option>
+            </select>
+          </div>
+        </div>
+      </div><!-- /advBody -->
+
+      <!-- Loading fase 1 -->
+      <div class="loading-wrap" id="loadingScript">
+        <div class="spinner"></div>
+        <div class="loading-msg">Gerando 3 variações de roteiro em paralelo...</div>
+      </div>
+
+      <!-- Cards de variações A/B/C -->
+      <div class="variants-wrap hidden" id="variantsWrap">
+        <div class="variants-header">
+          <span class="variants-title">Escolha a melhor variação</span>
+          <span class="variants-hint">Clique para selecionar · ordenadas por score viral</span>
+        </div>
+        <div id="variantsList"></div>
+        <div class="variants-actions">
+          <button class="btn btn-ghost" style="margin-top:0;" onclick="regenVariants()" id="btnRegenVariants">
+            🔄 Gerar Novas Variações
+          </button>
+          <button class="btn btn-primary" style="margin-top:0;" onclick="useVariant()" id="btnUseVariant">
+            Editar e Renderizar →
+          </button>
+        </div>
+      </div>
+
+      <div id="errorPhase1"></div>
+
+      <!-- Modo automático -->
+      <div class="auto-toggle-wrap" id="autoToggleWrap" onclick="toggleAutoMode()">
+        <div class="auto-toggle-info">
+          <div class="auto-toggle-title">⚡ Modo Automático</div>
+          <div class="auto-toggle-desc">Gera e renderiza sem revisar — usa o melhor roteiro automaticamente</div>
+        </div>
+        <div class="toggle-switch" id="autoToggleSwitch"></div>
+      </div>
+
+      <button class="btn btn-primary" id="btnScript" onclick="fetchVariants()">
+        <span data-i18n="btn.generate">Gerar 3 Variações de Roteiro →</span>
+      </button>
+    </div>
+    <!-- Histórico de vídeos -->
+    <div class="history-section hidden" id="historySection">
+      <div class="history-header">
+        <span class="history-title">Seus últimos vídeos</span>
+        <a href="/video/gallery" class="history-link">Ver galeria completa →</a>
+      </div>
+      <div class="history-strip" id="historyStrip"></div>
+    </div>
+  </div><!-- /phase1 -->
+
+  <!-- ══ FASE 2: Editor de roteiro ══════════════════════════════════════ -->
+  <div id="phase2" class="hidden">
+    <div class="card">
+      <div class="card-title"><span>✏️</span> <span data-i18n="phase2.title">Revisar e Editar Roteiro</span></div>
+
+      <div class="editor-tip">
+        <span class="editor-tip-icon">💡</span>
+        <div>
+          Leia o roteiro gerado pela IA e edite livremente antes de renderizar.
+          Cada palavra conta — um hook forte nos primeiros 3 segundos retém até 3× mais espectadores.
+        </div>
+      </div>
+
+      <textarea id="scriptEditor" placeholder="Roteiro aparecerá aqui..." oninput="updateWordCount()"></textarea>
+
+      <div class="editor-meta">
+        <span id="wordCountLabel">0 palavras</span>
+        <span id="durationEstLabel"></span>
+      </div>
+
+      <!-- Viral Score panel -->
+      <div id="viralPanel" class="viral-panel" style="display:none;">
+
+        <!-- Loading state -->
+        <div id="viralLoading" class="viral-loading">
+          <div class="mini-spinner"></div>
+          Analisando potencial viral com IA...
+        </div>
+
+        <!-- Result state -->
+        <div id="viralResult" style="display:none;">
+          <div class="viral-header">
+            <div class="viral-score-circle" id="viralCircle">
+              <span class="score-num" id="viralNum">–</span>
+              <span class="score-den">/10</span>
+            </div>
+            <div class="viral-summary">
+              <strong>Score Viral</strong>
+              <span id="viralSummary"></span>
+            </div>
+            <button class="btn-reanalyze" onclick="runAnalysis()" title="Re-analisar">
+              ↻ Analisar
+            </button>
+          </div>
+
+          <div class="viral-subscores">
+            <div class="subscore">
+              <div class="subscore-label">🎣 Hook</div>
+              <div class="subscore-bar-wrap"><div class="subscore-bar" id="barHook"></div></div>
+              <div class="subscore-val" id="valHook">–</div>
+            </div>
+            <div class="subscore">
+              <div class="subscore-label">⏱ Ritmo</div>
+              <div class="subscore-bar-wrap"><div class="subscore-bar" id="barPacing"></div></div>
+              <div class="subscore-val" id="valPacing">–</div>
+            </div>
+            <div class="subscore">
+              <div class="subscore-label">📣 CTA</div>
+              <div class="subscore-bar-wrap"><div class="subscore-bar" id="barCta"></div></div>
+              <div class="subscore-val" id="valCta">–</div>
+            </div>
+          </div>
+
+          <div class="viral-suggestions">
+            <div class="viral-suggestions-title">💡 Dicas para melhorar</div>
+            <div id="suggestionsList"></div>
+          </div>
+
+          <!-- Botões de melhoria com IA -->
+          <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+            <button id="btnImproveHook" onclick="improveScript('hook')" style="
+              flex:1;padding:9px 14px;font-size:12px;font-weight:700;
+              border-radius:8px;border:1px solid rgba(255,215,0,.3);
+              background:rgba(255,215,0,.08);color:var(--accent);
+              cursor:pointer;font-family:inherit;transition:background .2s;
+            " onmouseover="this.style.background='rgba(255,215,0,.18)'"
+               onmouseout="this.style.background='rgba(255,215,0,.08)'">
+              🎣 Melhorar Hook
+            </button>
+            <button id="btnImproveCta" onclick="improveScript('cta')" style="
+              flex:1;padding:9px 14px;font-size:12px;font-weight:700;
+              border-radius:8px;border:1px solid rgba(0,255,220,.25);
+              background:rgba(0,255,220,.06);color:#00FFDC;
+              cursor:pointer;font-family:inherit;transition:background .2s;
+            " onmouseover="this.style.background='rgba(0,255,220,.16)'"
+               onmouseout="this.style.background='rgba(0,255,220,.06)'">
+              📣 Melhorar CTA
+            </button>
+          </div>
+          <div id="improveStatus" style="font-size:12px;color:var(--muted);margin-top:8px;min-height:18px;"></div>
+        </div>
+
+      </div><!-- /viralPanel -->
+    </div>
+
+    <!-- Preview rápido -->
+    <div class="preview-wrap" id="previewWrap">
+      <div class="preview-header">
+        <div class="preview-label">
+          <span>👁</span> Preview Rápido
+          <span class="preview-badge">5s · baixa res</span>
+        </div>
+        <button class="btn-preview" id="btnPreview" onclick="generatePreview()">
+          ▶ Gerar Preview
+        </button>
+      </div>
+      <div class="preview-loading" id="previewLoading">
+        <div class="mini-spinner"></div>
+        Renderizando preview em baixa resolução (~8s)...
+      </div>
+      <div id="previewError" style="display:none; padding:10px 18px 16px; color:var(--danger); font-size:13px;"></div>
+      <div class="preview-player-wrap" id="previewPlayer">
+        <div class="preview-player">
+          <video id="previewVideo" autoplay loop muted playsinline controls></video>
+        </div>
+        <div class="preview-note">
+          <strong>Preview visual</strong> — sem áudio, baixa resolução, 5 segundos.<br>
+          O vídeo final terá <strong>narração completa</strong>, música, 1080×1920 e qualidade total.<br>
+          Ajuste o roteiro se quiser e clique em <strong>🎬 Renderizar Vídeo</strong>.
+        </div>
+      </div>
+    </div>
+
+    <!-- SSE Progress panel -->
+    <div class="sse-panel" id="ssePanel">
+      <div class="sse-bar-wrap"><div class="sse-bar" id="sseBar"></div></div>
+      <div class="sse-steps">
+        <div class="sse-step" id="sseScript">
+          <div class="sse-step-icon">✍️</div>
+          <div class="sse-step-label">Roteiro<span class="sse-step-msg" id="msgScript"></span></div>
+        </div>
+        <div class="sse-step" id="sseTts">
+          <div class="sse-step-icon">🎙️</div>
+          <div class="sse-step-label">Narração<span class="sse-step-msg" id="msgTts"></span></div>
+        </div>
+        <div class="sse-step" id="sseBg">
+          <div class="sse-step-icon">🎬</div>
+          <div class="sse-step-label">Fundo do vídeo<span class="sse-step-msg" id="msgBg"></span></div>
+        </div>
+        <div class="sse-step" id="sseRender">
+          <div class="sse-step-icon">⚙️</div>
+          <div class="sse-step-label">Renderização<span class="sse-step-msg" id="msgRender"></span></div>
+        </div>
+        <div class="sse-step" id="sseFinish">
+          <div class="sse-step-icon">📦</div>
+          <div class="sse-step-label">Finalização<span class="sse-step-msg" id="msgFinish"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Botão cancelar (visível durante render) -->
+    <div id="cancelWrap" style="display:none;text-align:center;margin-top:12px;">
+      <button onclick="cancelRender()" style="
+        padding:10px 28px;font-size:13px;font-weight:700;font-family:inherit;
+        background:rgba(255,85,85,.12);border:1px solid rgba(255,85,85,.35);
+        color:#ff5555;border-radius:10px;cursor:pointer;transition:background .2s;
+      " onmouseover="this.style.background='rgba(255,85,85,.25)'"
+         onmouseout="this.style.background='rgba(255,85,85,.12)'">
+        ⛔ Cancelar geração
+      </button>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;">
+        O roteiro ficará preservado no editor para você ajustar e tentar novamente.
+      </div>
+    </div>
+
+    <div id="errorPhase2"></div>
+
+    <div class="btn-row" id="phase2Buttons">
+      <button class="btn btn-ghost" onclick="backToPhase1()" style="width:auto;flex:0 0 auto;padding:15px 22px;">
+        ← Voltar
+      </button>
+      <button class="btn btn-ghost" onclick="regenScript()" id="btnRegen">
+        🔄 Novo Roteiro
+      </button>
+      <button class="btn btn-render" id="btnRender" onclick="renderVideo()">
+        🎬 Renderizar Vídeo
+      </button>
+    </div>
+  </div><!-- /phase2 -->
+
+  <!-- ══ FASE 3: Resultado ═══════════════════════════════════════════════ -->
+  <div id="phase3" class="hidden">
+    <div class="card">
+      <div class="card-title"><span>🎉</span> <span data-i18n="phase3.title">Vídeo Pronto!</span></div>
+
+      <div class="success-banner">
+        <span>✓</span><span>Vídeo gerado e pronto para download!</span>
+      </div>
+
+      <a class="btn btn-download" id="downloadBtn" href="#" download>
+        <span data-i18n="btn.download">Baixar Vídeo MP4 (1080×1920)</span>
+      </a>
+      <div style="display:flex;gap:10px;margin-top:12px;">
+        <a class="btn btn-ghost" id="watchLink" href="#" target="_blank" rel="noopener"
+           style="margin-top:0;flex:1;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px;">
+          🌐 Abrir página
+        </a>
+        <button class="btn btn-ghost" id="shareBtn3" onclick="shareVideo()" style="margin-top:0;flex:1;">
+          🔗 Copiar link
+        </button>
+      </div>
+      <button class="btn btn-ghost" onclick="startOver()" style="margin-top:10px;">
+        + Gerar Novo Vídeo
+      </button>
+
+      <!-- Exportação multi-plataforma -->
+      <div class="export-card">
+        <div class="export-header">
+          <div class="export-title"><span>📱</span> Exportar para Todas as Plataformas</div>
+          <button class="btn-export-trigger" id="btnExport" onclick="triggerExport()">
+            Gerar versões →
+          </button>
+        </div>
+        <div class="export-loading" id="exportLoading">
+          <div class="mini-spinner"></div>
+          Gerando versões 1:1 e 16:9 com FFmpeg...
+        </div>
+        <div class="export-formats" id="exportFormats">
+          <div class="export-row">
+            <div class="export-icon">🎵</div>
+            <div class="export-info">
+              <div class="export-label">TikTok / Reels</div>
+              <div class="export-spec">9:16 · 1080×1920 · Original</div>
+            </div>
+            <a class="btn-export-dl" id="dlOriginal" href="#" download>Baixar</a>
+          </div>
+          <div class="export-row">
+            <div class="export-icon">📸</div>
+            <div class="export-info">
+              <div class="export-label">Instagram Feed</div>
+              <div class="export-spec">1:1 · 1080×1080 · Crop central</div>
+            </div>
+            <a class="btn-export-dl" id="dlSquare" href="#">Baixar</a>
+          </div>
+          <div class="export-row">
+            <div class="export-icon">▶️</div>
+            <div class="export-info">
+              <div class="export-label">YouTube</div>
+              <div class="export-spec">16:9 · 1920×1080 · Fundo desfocado</div>
+            </div>
+            <a class="btn-export-dl" id="dlWide" href="#">Baixar</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Captions & Hashtags -->
+      <div class="caption-card" id="captionCard">
+        <div class="caption-card-title">
+          <span>🏷️</span> Captions & Hashtags para Redes Sociais
+        </div>
+        <div class="caption-loading" id="captionLoading">
+          <div class="mini-spinner"></div>
+          Gerando captions otimizadas com IA...
+        </div>
+        <div id="captionContent" style="display:none;">
+          <div class="platform-tabs">
+            <button class="ptab active" onclick="switchPlatform('tiktok',this)">🎵 TikTok</button>
+            <button class="ptab" onclick="switchPlatform('instagram',this)">📸 Instagram</button>
+            <button class="ptab" onclick="switchPlatform('youtube',this)">▶️ YouTube</button>
+          </div>
+          <!-- TikTok -->
+          <div class="platform-content active" id="pane-tiktok">
+            <textarea class="caption-text" id="cap-tiktok" rows="3"></textarea>
+            <div class="char-count" id="cc-tiktok"></div>
+            <div class="hashtags-wrap" id="tags-tiktok"></div>
+            <div class="caption-actions">
+              <button class="btn-copy-all" onclick="copyAll('tiktok')">📋 Copiar legenda + hashtags</button>
+            </div>
+          </div>
+          <!-- Instagram -->
+          <div class="platform-content" id="pane-instagram">
+            <textarea class="caption-text" id="cap-instagram" rows="4"></textarea>
+            <div class="char-count" id="cc-instagram"></div>
+            <div class="hashtags-wrap" id="tags-instagram"></div>
+            <div class="caption-actions">
+              <button class="btn-copy-all" onclick="copyAll('instagram')">📋 Copiar legenda + hashtags</button>
+            </div>
+          </div>
+          <!-- YouTube -->
+          <div class="platform-content" id="pane-youtube">
+            <textarea class="caption-text" id="cap-youtube" rows="2"></textarea>
+            <div class="char-count" id="cc-youtube"></div>
+            <div class="hashtags-wrap" id="tags-youtube"></div>
+            <div class="caption-actions">
+              <button class="btn-copy-all" onclick="copyAll('youtube')">📋 Copiar legenda + hashtags</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Histórico inline na phase 3 -->
+      <div class="history-section hidden" id="historySectionP3" style="margin-top:28px;">
+        <div class="history-header">
+          <span class="history-title">Vídeos anteriores</span>
+          <a href="/video/gallery" class="history-link">Ver todos →</a>
+        </div>
+        <div class="history-strip" id="historyStripP3"></div>
+      </div>
+    </div>
+  </div><!-- /phase3 -->
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat"><div class="stat-value">1080x1920</div><div class="stat-label">Resolução</div></div>
+    <div class="stat"><div class="stat-value">30 fps</div><div class="stat-label">Qualidade</div></div>
+    <div class="stat"><div class="stat-value">Llama 3</div><div class="stat-label">Modelo de IA</div></div>
+    <div class="stat"><div class="stat-value">MP4</div><div class="stat-label">Formato</div></div>
+  </div>
+
+  <footer>
+    <p>Video AI Generator &mdash; Groq AI + Edge TTS + FFmpeg + FastAPI</p>
+    <p style="margin-top:10px">
+      <a href="/docs">Documentação API</a> &nbsp;&middot;&nbsp;
+      <a href="/video/gallery">Galeria</a> &nbsp;&middot;&nbsp;
+      <a href="/batch">Fila em Lote</a> &nbsp;&middot;&nbsp;
+      <a href="/dashboard">Dashboard</a> &nbsp;&middot;&nbsp;
+      <a href="/health">Status</a>
+    </p>
+  </footer>
+</div><!-- /page -->
+
+<script>
+  // ── Estado global ──────────────────────────────────────────────────────────
+  let busy   = false;
+  let logoId = '';
+  let cachedParams = {};   // guarda os params do formulário entre fases
+
+  // ── Stepper ────────────────────────────────────────────────────────────────
+  function setStep(n) {
+    [1, 2, 3].forEach(i => {
+      const s = document.getElementById('stp' + i);
+      s.classList.remove('active', 'done');
+      if (i < n)  s.classList.add('done');
+      if (i === n) s.classList.add('active');
+    });
+    [1, 2].forEach(i => {
+      const l = document.getElementById('sln' + i);
+      l.classList.toggle('done', i < n);
+    });
+  }
+
+  // ── Música personalizada ───────────────────────────────────────────────────
+  let _musicId   = '';
+  let _musicMode = 'ambient';  // 'ambient' | 'custom' | 'none'
+
+  function setMusicMode(mode) {
+    _musicMode = mode;
+    ['ambient','custom','none'].forEach(m => {
+      const id = 'mm' + m.charAt(0).toUpperCase() + m.slice(1);
+      document.getElementById(id)?.classList.toggle('active', m === mode);
+    });
+    document.getElementById('musicUploadArea').style.display = mode === 'custom' ? '' : 'none';
+    document.getElementById('volumeRow').style.display = mode === 'none' ? 'none' : '';
+    document.getElementById('music').value = mode !== 'none' ? 'true' : 'false';
+  }
+
+  async function handleMusicSelect(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const status = document.getElementById('musicStatus');
+    status.textContent = 'Enviando música...';
+    status.className   = 'music-status';
+
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const r = await fetch('/video/upload-music', { method: 'POST', body: form });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro no upload');
+      _musicId = d.music_id;
+      document.getElementById('musicAudio').src = d.preview_url;
+      document.getElementById('musicPlayerWrap').classList.add('active');
+      status.textContent = `✓ ${file.name} (${d.size_kb} KB) — pronto para usar`;
+      status.className   = 'music-status ok';
+    } catch (err) {
+      status.textContent = '⚠ ' + err.message;
+      status.className   = 'music-status err';
+      document.getElementById('musicFile').value = '';
+    }
+  }
+
+  function clearMusic() {
+    _musicId = '';
+    document.getElementById('musicFile').value = '';
+    const aud = document.getElementById('musicAudio');
+    aud.pause(); aud.src = '';
+    document.getElementById('musicPlayerWrap').classList.remove('active');
+    document.getElementById('musicStatus').textContent = '';
+  }
+
+  function updateVolume(val) {
+    document.getElementById('volumeVal').textContent = val + '%';
+  }
+
+  // ── Sistema de tradução (i18n) ─────────────────────────────────────────────
+  const _i18n = {
+    'pt-BR': {
+      'step.config': 'Configurar', 'step.edit': 'Editar Roteiro', 'step.done': 'Vídeo Pronto',
+      'label.topic': 'Tema do Vídeo', 'ph.topic': 'Ex: Como fazer R$1000 por dia no TikTok',
+      'label.duration': 'Duração', 'label.style': 'Estilo', 'label.language': 'Idioma do Vídeo',
+      'label.background': 'Fundo do Vídeo',
+      'opt.15s': '15 segundos', 'opt.30s': '30 segundos', 'opt.60s': '60 segundos',
+      'opt.viral': 'Viral', 'opt.educativo': 'Educativo', 'opt.motivacional': 'Motivacional', 'opt.misterioso': '🌑 Misterioso (Dark)',
+      'bg.gradient.title': 'Gradiente Animado',
+      'bg.gradient.desc': 'Fundo colorido gerado localmente. Mais rápido, sem API externa.',
+      'bg.gradient.badge': 'Padrão · Rápido',
+      'bg.real.title': 'Vídeo Real (Pexels)',
+      'bg.real.desc': 'Clipes reais de alta qualidade como fundo. Requer PEXELS_API_KEY no .env.',
+      'bg.real.badge': 'Profissional · Pexels API',
+      'btn.generate': 'Gerar 3 Variações de Roteiro →',
+      'btn.generate.auto': '⚡ Gerar e Renderizar Automaticamente →',
+      'btn.use.variant': 'Editar e Renderizar →',
+      'btn.regen.variants': '🔄 Gerar Novas Variações',
+      'phase2.title': 'Revisar e Editar Roteiro',
+      'btn.back': '← Voltar', 'btn.regen': '🔄 Novo Roteiro', 'btn.render': '🎬 Renderizar Vídeo',
+      'phase3.title': 'Vídeo Pronto!',
+      'btn.download': 'Baixar Vídeo MP4 (1080×1920)',
+      'btn.watch': '🌐 Abrir página', 'btn.share': '🔗 Copiar link', 'btn.new': '+ Gerar Novo Vídeo',
+      'variants.title': 'Escolha a melhor variação',
+      'variants.hint': 'Clique para selecionar · ordenadas por score viral',
+    },
+    'en': {
+      'step.config': 'Configure', 'step.edit': 'Edit Script', 'step.done': 'Video Ready',
+      'label.topic': 'Video Topic', 'ph.topic': 'e.g.: How to make $1000/day on TikTok',
+      'label.duration': 'Duration', 'label.style': 'Style', 'label.language': 'Video Language',
+      'label.background': 'Video Background',
+      'opt.15s': '15 seconds', 'opt.30s': '30 seconds', 'opt.60s': '60 seconds',
+      'opt.viral': 'Viral', 'opt.educativo': 'Educational', 'opt.motivacional': 'Motivational', 'opt.misterioso': '🌑 Mysterious (Dark)',
+      'bg.gradient.title': 'Animated Gradient',
+      'bg.gradient.desc': 'Colorful background generated locally. Faster, no external API.',
+      'bg.gradient.badge': 'Default · Fast',
+      'bg.real.title': 'Real Video (Pexels)',
+      'bg.real.desc': 'High quality real clips as background. Requires PEXELS_API_KEY in .env.',
+      'bg.real.badge': 'Professional · Pexels API',
+      'btn.generate': 'Generate 3 Script Variations →',
+      'btn.generate.auto': '⚡ Generate and Render Automatically →',
+      'btn.use.variant': 'Edit and Render →',
+      'btn.regen.variants': '🔄 Generate New Variations',
+      'phase2.title': 'Review and Edit Script',
+      'btn.back': '← Back', 'btn.regen': '🔄 New Script', 'btn.render': '🎬 Render Video',
+      'phase3.title': 'Video Ready!',
+      'btn.download': 'Download MP4 (1080×1920)',
+      'btn.watch': '🌐 Open page', 'btn.share': '🔗 Copy link', 'btn.new': '+ Generate New Video',
+      'variants.title': 'Choose the best variation',
+      'variants.hint': 'Click to select · sorted by viral score',
+    },
+    'es': {
+      'step.config': 'Configurar', 'step.edit': 'Editar Guión', 'step.done': '¡Video Listo!',
+      'label.topic': 'Tema del Video', 'ph.topic': 'Ej: Cómo ganar $1000/día en TikTok',
+      'label.duration': 'Duración', 'label.style': 'Estilo', 'label.language': 'Idioma del Video',
+      'label.background': 'Fondo del Video',
+      'opt.15s': '15 segundos', 'opt.30s': '30 segundos', 'opt.60s': '60 segundos',
+      'opt.viral': 'Viral', 'opt.educativo': 'Educativo', 'opt.motivacional': 'Motivacional', 'opt.misterioso': '🌑 Misterioso (Dark)',
+      'bg.gradient.title': 'Degradado Animado',
+      'bg.gradient.desc': 'Fondo colorido generado localmente. Más rápido, sin API externa.',
+      'bg.gradient.badge': 'Predeterminado · Rápido',
+      'bg.real.title': 'Video Real (Pexels)',
+      'bg.real.desc': 'Clips reales de alta calidad como fondo. Requiere PEXELS_API_KEY en .env.',
+      'bg.real.badge': 'Profesional · Pexels API',
+      'btn.generate': 'Generar 3 Variaciones →',
+      'btn.generate.auto': '⚡ Generar y Renderizar Automáticamente →',
+      'btn.use.variant': 'Editar y Renderizar →',
+      'btn.regen.variants': '🔄 Generar Nuevas Variaciones',
+      'phase2.title': 'Revisar y Editar Guión',
+      'btn.back': '← Volver', 'btn.regen': '🔄 Nuevo Guión', 'btn.render': '🎬 Renderizar Video',
+      'phase3.title': '¡Video Listo!',
+      'btn.download': 'Descargar MP4 (1080×1920)',
+      'btn.watch': '🌐 Abrir página', 'btn.share': '🔗 Copiar enlace', 'btn.new': '+ Generar Nuevo Video',
+      'variants.title': 'Elige la mejor variación',
+      'variants.hint': 'Haz clic para seleccionar · ordenadas por puntuación viral',
+    },
+  };
+
+  function applyTranslations(lang) {
+    const t = _i18n[lang] || _i18n['pt-BR'];
+    // Atualiza elementos com data-i18n (textContent)
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (t[key]) el.textContent = t[key];
+    });
+    // Atualiza placeholders com data-i18n-ph
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+      const key = el.getAttribute('data-i18n-ph');
+      if (t[key]) el.placeholder = t[key];
+    });
+    // Botões com IDs específicos
+    const btnMap = {
+      'btnScript':       _autoMode ? 'btn.generate.auto' : 'btn.generate',
+      'btnUseVariant':   'btn.use.variant',
+      'btnRegenVariants':'btn.regen.variants',
+    };
+    Object.entries(btnMap).forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (el && t[key]) {
+        const span = el.querySelector('[data-i18n]');
+        if (span) span.textContent = t[key];
+        else el.textContent = t[key];
+      }
+    });
+    // Botão render e back (fase 2)
+    const btnRender = document.getElementById('btnRender');
+    if (btnRender && t['btn.render']) btnRender.textContent = t['btn.render'];
+    // Download/share/new (fase 3)
+    const dlSpan = document.querySelector('#downloadBtn [data-i18n="btn.download"]');
+    if (dlSpan && t['btn.download']) dlSpan.textContent = t['btn.download'];
+  }
+
+  // ── Narrator picker ───────────────────────────────────────────────────────
+  const _narratorMap = {
+    'apresentador':  { el: 'nrApresentador',  note: '' },
+    'cinematico':    { el: 'nrCinematico',    note: '🎬 SSML emocional + EQ cinematográfico + respirações naturais' },
+    'suspense':      { el: 'nrSuspense',      note: '🌑 Voz ultra-grave + pausas longas + EQ sombrio — ideal para canal dark' },
+    'vendedor':      { el: 'nrVendedor',      note: '💰 Ênfase em palavras-chave + ritmo persuasivo + EQ comercial' },
+    'comediante':    { el: 'nrComediante',    note: '😂 Timing real de stand-up: setup → PAUSA 750ms → punchline' },
+    'dramatico':     { el: 'nrDramatico',     note: '🎭 Curva emocional por frase + variação de intensidade progressiva' },
+    'documentario':  { el: 'nrDocumentario',  note: '📰 Tom jornalístico, EQ neutro, autoridade vocal' },
+    'motivacional':  { el: 'nrMotivacional',  note: '⚡ Alta energia + ênfase nas palavras de ação + EQ brilhante' },
+    'casual':        { el: 'nrCasual',        note: '😎 Gírias no roteiro + voz descontraída + micro-variações naturais' },
+  };
+
+  function selectNarrator(value) {
+    document.getElementById('narrator').value = value;
+    Object.keys(_narratorMap).forEach(k => {
+      const el = document.getElementById(_narratorMap[k].el);
+      if (el) el.classList.toggle('selected', k === value);
+    });
+    const note = document.getElementById('narratorNote');
+    if (note) note.textContent = _narratorMap[value]?.note || '';
+  }
+
+  // ── Language picker ────────────────────────────────────────────────────────
+  function selectLang(value) {
+    document.getElementById('language').value = value;
+    const map = { 'pt-BR': 'PtBR', 'en': 'En', 'es': 'Es' };
+    Object.keys(map).forEach(k => {
+      document.getElementById('lang' + map[k])?.classList.toggle('selected', k === value);
+    });
+    applyTranslations(value);
+    // Atualiza voz conforme idioma
+    const voiceEl = document.getElementById('voice');
+    if (voiceEl) {
+      if (value === 'en') {
+        voiceEl.innerHTML = '<option value="feminina">Feminine (Jenny)</option><option value="masculina">Masculine (Guy)</option>';
+      } else if (value === 'es') {
+        voiceEl.innerHTML = '<option value="feminina">Femenina (Elvira)</option><option value="masculina">Masculino (Álvaro)</option>';
+      } else {
+        voiceEl.innerHTML = '<option value="feminina">Feminina (Francisca)</option><option value="masculina">Masculina (Antonio)</option>';
+      }
+    }
+  }
+
+  // ── Caption style picker ───────────────────────────────────────────────────
+  function selectCaptionStyle(value) {
+    document.getElementById('caption_style').value = value;
+    ['capcut','minimal','neon','cinema'].forEach(s => {
+      const el = document.getElementById('cs' + s.charAt(0).toUpperCase() + s.slice(1));
+      if (el) el.classList.toggle('selected', s === value);
+    });
+  }
+
+  // ── Background picker ──────────────────────────────────────────────────────
+  function selectBg(value) {
+    document.getElementById('background').value = value;
+    document.getElementById('bgCardGradient').classList.toggle('selected', value === 'gradient');
+    document.getElementById('bgCardReal').classList.toggle('selected', value === 'real');
+  }
+
+  // ── Advanced options toggle ────────────────────────────────────────────────
+  function toggleAdvanced() {
+    const t = document.getElementById('advToggle');
+    const b = document.getElementById('advBody');
+    t.classList.toggle('open');
+    b.classList.toggle('open');
+  }
+
+  // ── Logo upload ────────────────────────────────────────────────────────────
+  async function handleLogoSelect(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setLogoStatus('Enviando logo...', '');
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const r = await fetch('/video/upload-logo', { method: 'POST', body: form });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro no upload');
+      logoId = d.logo_id;
+      document.getElementById('logoPreviewImg').src = d.preview_url;
+      document.getElementById('logoPreviewName').textContent = file.name + ' (' + d.size_kb + ' KB)';
+      document.getElementById('logoPreviewWrap').classList.add('active');
+      document.getElementById('logoOptions').classList.remove('hidden');
+      setLogoStatus('Logo pronto! Será aplicado como watermark.', 'ok');
+    } catch (err) {
+      setLogoStatus('Erro: ' + err.message, 'err');
+      document.getElementById('logoFile').value = '';
+    }
+  }
+
+  function clearLogo() {
+    logoId = '';
+    document.getElementById('logoFile').value = '';
+    document.getElementById('logoPreviewWrap').classList.remove('active');
+    document.getElementById('logoOptions').classList.add('hidden');
+    document.getElementById('logoStatus').textContent = '';
+    document.getElementById('logoStatus').className = 'logo-status';
+  }
+
+  function setLogoStatus(msg, type) {
+    const el = document.getElementById('logoStatus');
+    el.textContent = msg;
+    el.className = 'logo-status' + (type ? ' ' + type : '');
+  }
+
+  // ── Lê os params do formulário ─────────────────────────────────────────────
+  function collectParams() {
+    return {
+      topic:        document.getElementById('topic').value.trim(),
+      duration:     parseInt(document.getElementById('duration').value),
+      style:        document.getElementById('style').value,
+      language:     document.getElementById('language').value,
+      voice:        document.getElementById('voice').value,
+      speed:        document.getElementById('speed').value,
+      music:        document.getElementById('music').value === 'true',
+      background:   document.getElementById('background').value,
+      channel_name: document.getElementById('channel_name').value || 'Video AI',
+      cta_text:     document.getElementById('cta_text').value || 'Curtiu? Segue o canal!',
+      cta_sub:      'Ativa o sino para nao perder!',
+      add_intro:    document.getElementById('add_intro').value === 'true',
+      add_outro:    document.getElementById('add_outro').value === 'true',
+      narrator:      document.getElementById('narrator').value,
+      visual_effects: [
+        ...(document.getElementById('fx_countdown')?.checked ? ['countdown'] : []),
+        ...(document.getElementById('fx_like')?.checked      ? ['like']      : []),
+        ...(document.getElementById('fx_follow')?.checked    ? ['follow']    : []),
+      ],
+      music_id:      _musicMode === 'custom' ? _musicId : '',
+      music_volume:  parseFloat(document.getElementById('musicVolume').value) / 100,
+      caption_style: document.getElementById('caption_style').value,
+      logo_id:      logoId,
+      logo_position: document.getElementById('logo_position').value,
+      logo_size:    document.getElementById('logo_size').value,
+    };
+  }
+
+  // ── Compartilhar vídeo ────────────────────────────────────────────────────
+  async function shareVideo() {
+    if (!_currentFilename) return;
+    const url  = window.location.origin + '/watch/' + _currentFilename;
+    const btn  = document.getElementById('shareBtn3');
+    try {
+      await navigator.clipboard.writeText(url);
+      btn.textContent = '✓ Link copiado!';
+      btn.style.color = 'var(--success)';
+      btn.style.borderColor = 'var(--success)';
+      setTimeout(() => {
+        btn.textContent = '🔗 Compartilhar link';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+      }, 2500);
+    } catch (_) {
+      prompt('Copie o link:', url);
+    }
+  }
+
+  // ── Modo automático ────────────────────────────────────────────────────────
+  let _autoMode = false;
+
+  function toggleAutoMode() {
+    _autoMode = !_autoMode;
+    const wrap = document.getElementById('autoToggleWrap');
+    wrap.classList.toggle('active', _autoMode);
+    document.getElementById('btnScript').textContent = _autoMode
+      ? '⚡ Gerar e Renderizar Automaticamente →'
+      : 'Gerar 3 Variações de Roteiro →';
+  }
+
+  // ── Variações A/B/C ────────────────────────────────────────────────────────
+  let _variants    = [];   // lista de {script, analysis}
+  let _selectedVar = 0;    // índice selecionado
+
+  function _scoreClass(n) {
+    return n >= 7.5 ? 'score-good' : n >= 5 ? 'score-ok' : 'score-weak';
+  }
+
+  function renderVariants(variants) {
+    _variants    = variants;
+    _selectedVar = 0;   // melhor score (já vem ordenado)
+
+    const labels = ['A', 'B', 'C'];
+    const html   = variants.map((v, i) => {
+      const a   = v.analysis;
+      const cls = _scoreClass(a.viral_score);
+      const isSelected = i === 0;
+      const preview = v.script.slice(0, 200) + (v.script.length > 200 ? '...' : '');
+
+      return `
+        <div class="variant-card ${isSelected ? 'selected' : ''}" id="vc${i}" onclick="selectVariant(${i})">
+          <div class="variant-top">
+            <span class="variant-label">Variação ${labels[i]}</span>
+            ${i === 0 ? '<span class="variant-recommended">⭐ Recomendada</span>' : ''}
+            <span class="variant-score-badge ${cls}">${a.viral_score.toFixed(1)} / 10</span>
+          </div>
+          <div class="variant-preview">${preview}</div>
+          <div class="variant-subscores">
+            <span class="vsub">🎣 Hook <strong>${a.hook_score.toFixed(1)}</strong></span>
+            <span class="vsub">⏱ Ritmo <strong>${a.pacing_score.toFixed(1)}</strong></span>
+            <span class="vsub">📣 CTA <strong>${a.cta_score.toFixed(1)}</strong></span>
+          </div>
+        </div>`;
+    }).join('');
+
+    document.getElementById('variantsList').innerHTML = html;
+    document.getElementById('variantsWrap').classList.remove('hidden');
+    document.getElementById('btnScript').classList.add('hidden');
+  }
+
+  function selectVariant(i) {
+    _selectedVar = i;
+    [0, 1, 2].forEach(j => {
+      const el = document.getElementById('vc' + j);
+      if (el) el.classList.toggle('selected', j === i);
+    });
+  }
+
+  function useVariant() {
+    const v = _variants[_selectedVar];
+    if (!v) return;
+    document.getElementById('scriptEditor').value = v.script;
+    updateWordCount();
+    goToPhase2();
+  }
+
+  async function regenVariants() {
+    document.getElementById('variantsWrap').classList.add('hidden');
+    document.getElementById('btnScript').classList.remove('hidden');
+    await fetchVariants();
+  }
+
+  // ── Fase 1 → gerar 3 variações ────────────────────────────────────────────
+  async function fetchVariants() {
+    if (busy) return;
+    const topic = document.getElementById('topic').value.trim();
+    if (!topic) { alert('Informe um tema para o vídeo!'); return; }
+
+    cachedParams = collectParams();
+    busy = true;
+    setPhase1Busy(true);
+    clearError('errorPhase1');
+    document.getElementById('variantsWrap').classList.add('hidden');
+
+    try {
+      const r = await fetch('/video/scripts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cachedParams),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro ao gerar variações');
+
+      if (_autoMode) {
+        // Pega o melhor roteiro e renderiza direto
+        const best = d.variants[0];
+        document.getElementById('scriptEditor').value = best.script;
+        updateWordCount();
+        busy = false;
+        setPhase1Busy(false);
+        goToPhase2();
+        // Esconde editor/análise/preview para não distrair
+        document.getElementById('variantsWrap').classList.add('hidden');
+        await renderVideo();
+      } else {
+        renderVariants(d.variants);
+      }
+    } catch (err) {
+      showError('errorPhase1', err.message);
+      document.getElementById('btnScript').classList.remove('hidden');
+    } finally {
+      if (!_autoMode) {
+        busy = false;
+        setPhase1Busy(false);
+      }
+    }
+  }
+
+  // mantém compatibilidade com regenScript da fase 2
+  async function fetchScript() {
+    if (busy) return;
+    cachedParams = collectParams();
+    busy = true;
+    clearError('errorPhase2');
+    document.getElementById('btnRegen').disabled = true;
+    document.getElementById('btnRender').disabled = true;
+    document.getElementById('loadingRender') && document.getElementById('loadingRender').classList.add('active');
+
+    try {
+      const r = await fetch('/video/script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cachedParams),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro ao gerar roteiro');
+      document.getElementById('scriptEditor').value = d.script;
+      updateWordCount();
+      runAnalysis();
+    } catch (err) {
+      showError('errorPhase2', err.message);
+    } finally {
+      busy = false;
+      document.getElementById('btnRegen').disabled = false;
+      document.getElementById('btnRender').disabled = false;
+      document.getElementById('loadingRender') && document.getElementById('loadingRender').classList.remove('active');
+    }
+  }
+
+  // ── Regerar roteiro (sem sair da fase 2) ──────────────────────────────────
+  async function regenScript() {
+    if (busy) return;
+    busy = true;
+    document.getElementById('btnRegen').disabled = true;
+    document.getElementById('btnRender').disabled = true;
+    document.getElementById('loadingRender').classList.add('active');
+    document.getElementById('renderMsg').textContent = 'Gerando novo roteiro...';
+    clearError('errorPhase2');
+
+    try {
+      const r = await fetch('/video/script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cachedParams),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro ao gerar roteiro');
+      document.getElementById('scriptEditor').value = d.script;
+      updateWordCount();
+      runAnalysis();
+    } catch (err) {
+      showError('errorPhase2', err.message);
+    } finally {
+      busy = false;
+      document.getElementById('btnRegen').disabled = false;
+      document.getElementById('btnRender').disabled = false;
+      document.getElementById('loadingRender').classList.remove('active');
+    }
+  }
+
+  // ── SSE: mapa de step → elemento da UI ────────────────────────────────────
+  const _sseMap = {
+    script:      { el: 'sseScript',  msg: 'msgScript' },
+    tts:         { el: 'sseTts',     msg: 'msgTts'    },
+    background:  { el: 'sseBg',      msg: 'msgBg'     },
+    render:      { el: 'sseRender',  msg: 'msgRender' },
+    subtitle:    { el: 'sseFinish',  msg: 'msgFinish' },
+    intro_outro: { el: 'sseFinish',  msg: 'msgFinish' },
+    logo:        { el: 'sseFinish',  msg: 'msgFinish' },
+    done:        { el: 'sseFinish',  msg: 'msgFinish' },
+  };
+  let _activeStep = null;
+
+  function sseSetStep(step, msg, pct) {
+    // Barra de progresso
+    document.getElementById('sseBar').style.width = pct + '%';
+
+    const info = _sseMap[step];
+    if (!info) return;
+
+    // Marca o step anterior como done
+    if (_activeStep && _activeStep !== info.el) {
+      const prev = document.getElementById(_activeStep);
+      if (prev) { prev.classList.remove('active'); prev.classList.add('done'); }
+    }
+    _activeStep = info.el;
+
+    const el = document.getElementById(info.el);
+    if (el) {
+      el.classList.remove('done');
+      el.classList.add('active');
+    }
+    const msgEl = document.getElementById(info.msg);
+    if (msgEl) msgEl.textContent = ' — ' + msg;
+  }
+
+  function sseReset() {
+    ['sseScript','sseTts','sseBg','sseRender','sseFinish'].forEach(id => {
+      const el = document.getElementById(id);
+      el.classList.remove('active','done');
+    });
+    ['msgScript','msgTts','msgBg','msgRender','msgFinish'].forEach(id => {
+      document.getElementById(id).textContent = '';
+    });
+    document.getElementById('sseBar').style.width = '0%';
+    _activeStep = null;
+  }
+
+  // ── Cancelar render ────────────────────────────────────────────────────────
+  let _renderAbort = null;
+  let _renderEs    = null;
+
+  function cancelRender() {
+    if (!confirm('Cancelar a geração? O roteiro ficará preservado no editor.')) return;
+
+    // Aborta o fetch e fecha o SSE
+    if (_renderAbort) { _renderAbort.abort(); _renderAbort = null; }
+    if (_renderEs)    { _renderEs.close();    _renderEs    = null; }
+
+    // Reseta UI
+    busy = false;
+    sseReset();
+    document.getElementById('ssePanel').classList.remove('active');
+    document.getElementById('cancelWrap').style.display = 'none';
+    document.getElementById('phase2Buttons').style.opacity = '';
+    document.getElementById('phase2Buttons').style.pointerEvents = '';
+    clearError('errorPhase2');
+
+    // Mostra mensagem de cancelamento
+    showError('errorPhase2',
+      'Geração cancelada. Edite o roteiro e clique em Renderizar Vídeo para tentar novamente.');
+  }
+
+  // ── Fase 2 → renderizar com SSE ───────────────────────────────────────────
+  async function renderVideo() {
+    if (busy) return;
+    const script = document.getElementById('scriptEditor').value.trim();
+    if (!script) { alert('O roteiro está vazio!'); return; }
+
+    const jobId = Math.random().toString(36).slice(2, 14);
+
+    busy = true;
+    clearError('errorPhase2');
+    sseReset();
+    document.getElementById('ssePanel').classList.add('active');
+    document.getElementById('cancelWrap').style.display = '';
+    document.getElementById('phase2Buttons').style.opacity = '.4';
+    document.getElementById('phase2Buttons').style.pointerEvents = 'none';
+    _renderAbort = new AbortController();
+
+    // Abre SSE antes do POST para garantir que a queue existe no servidor
+    let es = null;
+    let sseResolved = false;
+
+    const ssePromise = new Promise((resolve) => {
+      es = new EventSource('/video/progress/' + jobId);
+      _renderEs = es;
+
+      es.onmessage = (e) => {
+        try {
+          const ev = JSON.parse(e.data);
+          if (!ev.step || ev.step === 'ping') return;
+
+          sseSetStep(ev.step, ev.msg, ev.pct);
+
+          if (ev.step === 'done') {
+            // Marca todos como done e vai para fase 3
+            ['sseScript','sseTts','sseBg','sseRender','sseFinish'].forEach(id => {
+              const el = document.getElementById(id);
+              el.classList.remove('active'); el.classList.add('done');
+            });
+            document.getElementById('sseBar').style.width = '100%';
+            if (!sseResolved) {
+              sseResolved = true;
+              resolve({ ok: true, download_url: ev.download_url });
+            }
+          }
+
+          if (ev.step === 'error') {
+            if (!sseResolved) { sseResolved = true; resolve({ ok: false, msg: ev.msg }); }
+          }
+        } catch (_) {}
+      };
+
+      es.onerror = () => {
+        if (!sseResolved) { sseResolved = true; resolve({ ok: null }); }
+      };
+    });
+
+    try {
+      // Pequeno delay para o EventSource conectar antes do POST
+      await new Promise(r => setTimeout(r, 80));
+
+      const payload = { ...cachedParams, script, job_id: jobId };
+      const fetchPromise = fetch('/video/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: _renderAbort?.signal,
+      });
+
+      // Aguarda SSE (principal) ou POST (fallback)
+      const [sseResult, fetchResp] = await Promise.all([ssePromise, fetchPromise]);
+
+      const postData = await fetchResp.json();
+      const finalScript = postData.script || document.getElementById('scriptEditor').value.trim();
+
+      let downloadUrl;
+      if (sseResult.ok === true && sseResult.download_url) {
+        downloadUrl = sseResult.download_url;
+      } else {
+        if (!fetchResp.ok) throw new Error(postData.detail || 'Erro na renderização');
+        downloadUrl = postData.download_url;
+      }
+
+      document.getElementById('downloadBtn').href = downloadUrl;
+      // Extrai filename da URL (/video/download/video_xxx.mp4 → video_xxx.mp4)
+      _currentFilename = downloadUrl.split('/').pop();
+      const watchUrl = '/watch/' + _currentFilename;
+      const wl = document.getElementById('watchLink');
+      wl.href = watchUrl;
+      wl.style.display = '';   // garante visível
+      // Reseta painel de exportação
+      const btnExp = document.getElementById('btnExport');
+      btnExp.disabled    = false;
+      btnExp.textContent = 'Gerar versões →';
+      btnExp.style.background = '';
+      document.getElementById('exportFormats').classList.remove('active');
+      document.getElementById('exportLoading').classList.remove('active');
+
+      goToPhase3(finalScript);
+
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        showError('errorPhase2', err.message);
+      }
+      document.getElementById('ssePanel').classList.remove('active');
+    } finally {
+      if (es) { es.close(); _renderEs = null; }
+      _renderAbort = null;
+      busy = false;
+      document.getElementById('cancelWrap').style.display = 'none';
+      document.getElementById('phase2Buttons').style.opacity = '';
+      document.getElementById('phase2Buttons').style.pointerEvents = '';
+    }
+  }
+
+  // ── Navegação entre fases ──────────────────────────────────────────────────
+  function goToPhase2() {
+    document.getElementById('phase1').classList.add('hidden');
+    document.getElementById('phase2').classList.remove('hidden');
+    document.getElementById('phase3').classList.add('hidden');
+    setStep(2);
+    document.getElementById('scriptEditor').focus();
+    // Dispara análise automaticamente
+    runAnalysis();
+  }
+
+  function backToPhase1() {
+    document.getElementById('phase1').classList.remove('hidden');
+    document.getElementById('phase2').classList.add('hidden');
+    document.getElementById('phase3').classList.add('hidden');
+    setStep(1);
+    // Mostra cards se já gerados, senão mostra botão
+    if (_variants.length > 0) {
+      document.getElementById('variantsWrap').classList.remove('hidden');
+      document.getElementById('btnScript').classList.add('hidden');
+    } else {
+      document.getElementById('btnScript').classList.remove('hidden');
+    }
+  }
+
+  function goToPhase3(script) {
+    document.getElementById('phase1').classList.add('hidden');
+    document.getElementById('phase2').classList.add('hidden');
+    document.getElementById('phase3').classList.remove('hidden');
+    setStep(3);
+    loadHistory();
+    // Dispara geração de captions
+    const s = script || document.getElementById('scriptEditor').value.trim();
+    loadCaptions(s, cachedParams.topic, cachedParams.language, cachedParams.style);
+  }
+
+  function startOver() {
+    document.getElementById('topic').value = '';
+    document.getElementById('scriptEditor').value = '';
+    // Reseta preview
+    const vid = document.getElementById('previewVideo');
+    vid.pause(); vid.src = '';
+    document.getElementById('previewPlayer').classList.remove('active');
+    document.getElementById('btnPreview').textContent = '▶ Gerar Preview';
+    clearLogo();
+    clearError('errorPhase1');
+    clearError('errorPhase2');
+    // Reseta variações
+    _variants    = [];
+    _selectedVar = 0;
+    document.getElementById('variantsWrap').classList.add('hidden');
+    document.getElementById('btnScript').classList.remove('hidden');
+    backToPhase1();
+    document.getElementById('topic').focus();
+  }
+
+  // ── Contagem de palavras / duração estimada ────────────────────────────────
+  function updateWordCount() {
+    const text  = document.getElementById('scriptEditor').value.trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    const secs  = Math.round(words / 2.5);
+    document.getElementById('wordCountLabel').innerHTML = '<strong>' + words + '</strong> palavras';
+    document.getElementById('durationEstLabel').textContent = 'Duração estimada: ~' + secs + 's';
+  }
+
+  // ── Helpers de UI ──────────────────────────────────────────────────────────
+  function setPhase1Busy(on) {
+    document.getElementById('btnScript').disabled = on;
+    document.getElementById('loadingScript').classList.toggle('active', on);
+  }
+
+  function showError(containerId, msg) {
+    document.getElementById(containerId).innerHTML =
+      '<div class="error-banner"><strong>Erro:</strong> ' + msg + '</div>';
+  }
+
+  function clearError(containerId) {
+    document.getElementById(containerId).innerHTML = '';
+  }
+
+  // ── Preview rápido ─────────────────────────────────────────────────────────
+
+  async function generatePreview() {
+    const script = document.getElementById('scriptEditor').value.trim();
+    if (!script) { alert('Escreva o roteiro antes de gerar o preview.'); return; }
+
+    const btn      = document.getElementById('btnPreview');
+    const loading  = document.getElementById('previewLoading');
+    const errDiv   = document.getElementById('previewError');
+    const player   = document.getElementById('previewPlayer');
+
+    btn.disabled = true;
+    loading.classList.add('active');
+    player.classList.remove('active');
+    errDiv.style.display = 'none';
+    errDiv.textContent   = '';
+
+    try {
+      const r = await fetch('/video/quick-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ script }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro ao gerar preview');
+
+      const vid = document.getElementById('previewVideo');
+      vid.src = d.preview_url + '?t=' + Date.now();
+      vid.load();
+      vid.play().catch(() => {});
+      player.classList.add('active');
+      btn.textContent = '▶ Atualizar Preview';
+    } catch (err) {
+      errDiv.textContent   = '⚠ Preview indisponível: ' + err.message;
+      errDiv.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      loading.classList.remove('active');
+    }
+  }
+
+  // ── Multi-platform export ──────────────────────────────────────────────────
+
+  let _currentFilename = '';
+
+  async function triggerExport() {
+    if (!_currentFilename) return;
+    const btn = document.getElementById('btnExport');
+    btn.disabled = true;
+    document.getElementById('exportLoading').classList.add('active');
+    document.getElementById('exportFormats').classList.remove('active');
+
+    try {
+      const r = await fetch('/video/export-platforms/' + _currentFilename, { method: 'POST' });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro na exportação');
+
+      // Original (já existe)
+      const dlOrig = document.getElementById('dlOriginal');
+      dlOrig.href     = d.original.url;
+      dlOrig.download = _currentFilename;
+
+      // Square 1:1
+      const dlSq = document.getElementById('dlSquare');
+      if (d.square.url) {
+        dlSq.href     = d.square.url;
+        dlSq.download = d.square.filename || 'video_sq.mp4';
+        dlSq.classList.remove('unavailable');
+      } else {
+        dlSq.classList.add('unavailable');
+        dlSq.textContent = 'Indisponível';
+      }
+
+      // Wide 16:9
+      const dlWide = document.getElementById('dlWide');
+      if (d.wide.url) {
+        dlWide.href     = d.wide.url;
+        dlWide.download = d.wide.filename || 'video_16x9.mp4';
+        dlWide.classList.remove('unavailable');
+      } else {
+        dlWide.classList.add('unavailable');
+        dlWide.textContent = 'Indisponível';
+      }
+
+      document.getElementById('exportFormats').classList.add('active');
+      btn.textContent = '✓ Versões prontas';
+      btn.style.background = 'linear-gradient(135deg,#4ade80,#16a34a)';
+    } catch (err) {
+      btn.disabled  = false;
+      btn.textContent = 'Tentar novamente';
+      document.getElementById('exportLoading').innerHTML =
+        '<span style="color:var(--danger);font-size:13px;">Erro: ' + err.message + '</span>';
+    } finally {
+      document.getElementById('exportLoading').classList.remove('active');
+    }
+  }
+
+  // ── Captions & Hashtags ────────────────────────────────────────────────────
+
+  let _lastScript = '';   // script do vídeo gerado mais recente
+
+  function switchPlatform(platform, btn) {
+    document.querySelectorAll('.ptab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.platform-content').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('pane-' + platform).classList.add('active');
+  }
+
+  function _updateCharCount(platform, text) {
+    const el = document.getElementById('cc-' + platform);
+    if (el) el.textContent = text.length + ' caracteres';
+  }
+
+  function _renderHashtags(platform, tags) {
+    const wrap = document.getElementById('tags-' + platform);
+    if (!wrap) return;
+    wrap.innerHTML = tags.map(t =>
+      `<span class="hashtag" onclick="copyTag(this,'#${t}')">#${t}</span>`
+    ).join('');
+  }
+
+  async function copyTag(el, text) {
+    await navigator.clipboard.writeText(text).catch(() => {});
+    el.classList.add('copied');
+    setTimeout(() => el.classList.remove('copied'), 1200);
+  }
+
+  async function copyAll(platform) {
+    const cap  = document.getElementById('cap-' + platform)?.value || '';
+    const tags = [...document.querySelectorAll(`#tags-${platform} .hashtag`)]
+                   .map(el => el.textContent).join(' ');
+    const full = cap + '\n\n' + tags;
+    try {
+      await navigator.clipboard.writeText(full.trim());
+      const btn = event.target;
+      const orig = btn.textContent;
+      btn.textContent = '✓ Copiado!';
+      btn.classList.add('ok');
+      setTimeout(() => { btn.textContent = orig; btn.classList.remove('ok'); }, 2000);
+    } catch (_) {}
+  }
+
+  function _fillCaptions(data) {
+    ['tiktok', 'instagram', 'youtube'].forEach(p => {
+      const pData = data[p] || {};
+      const cap   = document.getElementById('cap-' + p);
+      if (cap) {
+        cap.value = pData.caption || '';
+        _updateCharCount(p, cap.value);
+        cap.addEventListener('input', () => _updateCharCount(p, cap.value));
+      }
+      _renderHashtags(p, pData.hashtags || []);
+    });
+    document.getElementById('captionLoading').style.display = 'none';
+    document.getElementById('captionContent').style.display = '';
+  }
+
+  async function loadCaptions(script, topic, language, style) {
+    if (!script || !topic) return;
+    _lastScript = script;
+    document.getElementById('captionLoading').style.display = '';
+    document.getElementById('captionContent').style.display = 'none';
+
+    try {
+      const r = await fetch('/video/caption', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ script, topic, language, style }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail);
+      _fillCaptions(d);
+    } catch (err) {
+      document.getElementById('captionLoading').innerHTML =
+        '<span style="color:var(--danger);font-size:13px;">Captions indisponíveis: ' + err.message + '</span>';
+    }
+  }
+
+  // ── Histórico ─────────────────────────────────────────────────────────────
+
+  function _fmtDate(ts) {
+    if (!ts) return '';
+    const d = new Date(ts * 1000);
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+         + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function _buildHistoryCard(v, i) {
+    const topic   = v.topic || v.filename;
+    const topicSh = topic.length > 22 ? topic.slice(0, 22) + '…' : topic;
+    const dur     = v.duration ? v.duration + 's' : '';
+    const date    = _fmtDate(v.created_at);
+
+    const thumb = v.thumbnail_url
+      ? `<img src="${v.thumbnail_url}" alt="thumb" loading="lazy" />`
+      : `<div class="history-thumb-placeholder">🎬</div>`;
+
+    return `
+      <div class="history-card">
+        <div class="history-thumb">${thumb}</div>
+        <div class="history-info">
+          <div class="history-topic" title="${topic}">${topicSh}</div>
+          <div class="history-meta">${dur}${dur && date ? ' · ' : ''}${date}</div>
+          <div class="history-actions">
+            <a class="btn-hist btn-hist-dl" href="${v.download_url}" download title="Baixar">↓</a>
+            <button class="btn-hist btn-hist-use" onclick="reuseVideo(${i})" title="Re-usar tema">↻</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  let _historyVideos = [];
+
+  async function loadHistory() {
+    try {
+      const r = await fetch('/video/list');
+      const d = await r.json();
+      _historyVideos = (d.videos || []).slice(0, 8);
+
+      const html = _historyVideos.map((v, i) => _buildHistoryCard(v, i)).join('');
+
+      if (_historyVideos.length > 0) {
+        ['historyStrip', 'historyStripP3'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = html;
+        });
+        document.getElementById('historySection')?.classList.remove('hidden');
+        document.getElementById('historySectionP3')?.classList.remove('hidden');
+      }
+    } catch (_) {}
+  }
+
+  function reuseVideo(i) {
+    const v = _historyVideos[i];
+    if (!v) return;
+    if (v.topic) document.getElementById('topic').value = v.topic;
+    if (v.duration) document.getElementById('duration').value = v.duration;
+    if (v.style) document.getElementById('style').value = v.style;
+    backToPhase1();
+    document.getElementById('topic').focus();
+    // Scroll ao topo
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ── Melhorar Hook / CTA ────────────────────────────────────────────────────
+  let _lastAnalysis = {};   // guarda scores da última análise
+
+  async function improveScript(type) {
+    const script = document.getElementById('scriptEditor').value.trim();
+    if (!script) return;
+
+    const btnId  = type === 'hook' ? 'btnImproveHook' : 'btnImproveCta';
+    const btn    = document.getElementById(btnId);
+    const status = document.getElementById('improveStatus');
+    const score  = type === 'hook'
+      ? (_lastAnalysis.hook_score ?? 5)
+      : (_lastAnalysis.cta_score ?? 5);
+
+    btn.disabled = true;
+    status.innerHTML = `<span class="mini-spin" style="display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,215,0,.2);border-top-color:var(--accent);animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px;"></span>
+      ${type === 'hook' ? '🎣 Reescrevendo as primeiras frases...' : '📣 Reescrevendo o CTA...'}`;
+
+    try {
+      const r = await fetch('/video/improve-script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          script,
+          improve_type: type,
+          language: document.getElementById('language').value,
+          score,
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro na melhoria');
+
+      // Atualiza o editor com o roteiro melhorado
+      document.getElementById('scriptEditor').value = d.improved_script;
+      updateWordCount();
+
+      const label = type === 'hook' ? 'Hook' : 'CTA';
+      status.innerHTML = `<span style="color:var(--success)">✓ ${label} reescrito! Re-analisando...</span>`;
+
+      // Re-analisa automaticamente
+      await runAnalysis();
+      status.textContent = '';
+    } catch (err) {
+      status.innerHTML = `<span style="color:var(--danger)">Erro: ${err.message}</span>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ── Viral Score ────────────────────────────────────────────────────────────
+
+  function scoreClass(n) {
+    if (n >= 7.5) return 'good';
+    if (n >= 5)   return 'ok';
+    return 'weak';
+  }
+
+  function scoreColor(n) {
+    if (n >= 7.5) return '#4ade80';
+    if (n >= 5)   return '#FFD700';
+    return '#ff5555';
+  }
+
+  async function runAnalysis() {
+    const script = document.getElementById('scriptEditor').value.trim();
+    if (!script || script.split(/\s+/).length < 5) return;
+
+    const panel = document.getElementById('viralPanel');
+    panel.style.display = '';
+    panel.className = 'viral-panel';
+    document.getElementById('viralLoading').style.display = '';
+    document.getElementById('viralResult').style.display = 'none';
+
+    try {
+      const r = await fetch('/video/analyze-script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          script,
+          duration: parseInt(document.getElementById('duration').value),
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Erro na análise');
+      renderAnalysis(d);
+    } catch (err) {
+      document.getElementById('viralLoading').innerHTML =
+        '<span style="color:var(--danger)">Análise indisponível: ' + err.message + '</span>';
+    }
+  }
+
+  function renderAnalysis(d) {
+    _lastAnalysis = d;   // guarda para os botões Melhorar Hook/CTA
+    const cls   = scoreClass(d.viral_score);
+    const color = scoreColor(d.viral_score);
+
+    // Painel
+    const panel = document.getElementById('viralPanel');
+    panel.className = 'viral-panel ' + cls;
+
+    // Círculo
+    const circle = document.getElementById('viralCircle');
+    circle.className = 'viral-score-circle ' + cls;
+    document.getElementById('viralNum').textContent = d.viral_score.toFixed(1);
+
+    // Resumo
+    document.getElementById('viralSummary').textContent = d.summary;
+
+    // Sub-scores
+    function setBar(barId, valId, val) {
+      const pct = (val / 10 * 100).toFixed(0) + '%';
+      const c   = scoreColor(val);
+      document.getElementById(barId).style.width = pct;
+      document.getElementById(barId).style.background = c;
+      document.getElementById(valId).textContent = val.toFixed(1);
+      document.getElementById(valId).style.color = c;
+    }
+    setBar('barHook',   'valHook',   d.hook_score);
+    setBar('barPacing', 'valPacing', d.pacing_score);
+    setBar('barCta',    'valCta',    d.cta_score);
+
+    // Sugestões
+    const icons = ['🎯', '✂️', '🔥'];
+    document.getElementById('suggestionsList').innerHTML =
+      (d.suggestions || []).map((s, i) =>
+        '<div class="suggestion-item"><span class="suggestion-icon">' + icons[i] + '</span>' + s + '</div>'
+      ).join('');
+
+    document.getElementById('viralLoading').style.display = 'none';
+    document.getElementById('viralResult').style.display = '';
+  }
+
+  // ── Enter no campo de tema dispara geração ─────────────────────────────────
+  document.getElementById('topic').addEventListener('keydown', e => {
+    if (e.key === 'Enter') fetchVariants();
+  });
+
+  // ── Configurações persistentes ────────────────────────────────────────────
+  const SETTINGS_KEY = 'vag_settings_v1';
+
+  const SETTINGS_FIELDS = [
+    'duration', 'style', 'voice', 'speed',
+    'add_intro', 'add_outro', 'channel_name', 'cta_text',
+    'logo_position', 'logo_size',
+  ];
+
+  function saveSettings() {
+    const s = {};
+    SETTINGS_FIELDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) s[id] = el.value;
+    });
+    s.language       = document.getElementById('language').value;
+    s.background     = document.getElementById('background').value;
+    s.caption_style  = document.getElementById('caption_style').value;
+    s.music_mode     = _musicMode;
+    s.music_volume   = document.getElementById('musicVolume').value;
+    s.auto_mode      = _autoMode;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+    showSavedToast();
+  }
+
+  function loadSettings() {
+    let s;
+    try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); } catch (_) {}
+    if (!s) return;
+
+    SETTINGS_FIELDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && s[id] !== undefined) el.value = s[id];
+    });
+    if (s.background)    selectBg(s.background);
+    if (s.caption_style) selectCaptionStyle(s.caption_style);
+    if (s.language)      selectLang(s.language);
+    if (s.music_mode)    setMusicMode(s.music_mode);
+    if (s.auto_mode)     { _autoMode = false; toggleAutoMode(); }
+    if (s.music_volume)  {
+      document.getElementById('musicVolume').value = s.music_volume;
+      updateVolume(s.music_volume);
+    }
+  }
+
+  function showSavedToast() {
+    let t = document.getElementById('settingsToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'settingsToast';
+      t.style.cssText = [
+        'position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(60px)',
+        'background:#1a1a2e;border:1px solid rgba(255,215,0,.3);border-radius:10px',
+        'padding:10px 20px;font-size:13px;color:#FFD700;font-family:inherit',
+        'transition:transform .3s,opacity .3s;opacity:0;z-index:9999;pointer-events:none',
+      ].join(';');
+      document.body.appendChild(t);
+    }
+    t.textContent = '✓ Configurações salvas';
+    t.style.transform = 'translateX(-50%) translateY(0)';
+    t.style.opacity   = '1';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => {
+      t.style.transform = 'translateX(-50%) translateY(60px)';
+      t.style.opacity   = '0';
+    }, 2000);
+  }
+
+  // Salva automaticamente ao gerar variações
+  const _origFetchVariants = fetchVariants;
+  fetchVariants = async function() {
+    saveSettings();
+    return _origFetchVariants.apply(this, arguments);
+  };
+
+  // Carrega configurações e histórico ao abrir a página
+  loadSettings();
+  loadHistory();
+</script>
+
+<!-- ── Footer ── -->
+<footer style="
+  margin-top: 60px;
+  padding: 28px 24px;
+  border-top: 1px solid rgba(255,255,255,.08);
+  text-align: center;
+  font-family: 'Inter', sans-serif;
+">
+  <div style="display:flex; justify-content:center; gap:24px; margin-bottom:10px; flex-wrap:wrap;">
+    <a href="/privacy" target="_blank" style="color:#7070a0; font-size:13px; text-decoration:none; transition:color .2s;"
+       onmouseover="this.style.color='#FFD700'" onmouseout="this.style.color='#7070a0'">
+      Política de Privacidade
+    </a>
+    <a href="/terms" target="_blank" style="color:#7070a0; font-size:13px; text-decoration:none; transition:color .2s;"
+       onmouseover="this.style.color='#FFD700'" onmouseout="this.style.color='#7070a0'">
+      Termos de Serviço
+    </a>
+    <a href="/video/gallery" style="color:#7070a0; font-size:13px; text-decoration:none; transition:color .2s;"
+       onmouseover="this.style.color='#FFD700'" onmouseout="this.style.color='#7070a0'">
+      Galeria
+    </a>
+    <a href="/dashboard" style="color:#7070a0; font-size:13px; text-decoration:none; transition:color .2s;"
+       onmouseover="this.style.color='#FFD700'" onmouseout="this.style.color='#7070a0'">
+      Dashboard
+    </a>
+  </div>
+  <p style="color:#7070a0; font-size:12px; opacity:.5;">© 2025 Video AI Generator. Plataforma em desenvolvimento.</p>
+</footer>
+
+</body>
+</html>

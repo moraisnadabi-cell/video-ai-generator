@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Video AI Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #08080f; --surface: rgba(255,255,255,.05);
+      --border: rgba(255,255,255,.10); --accent: #FFD700;
+      --accent2: #FF6B35; --text: #e8e8f0; --muted: #7070a0;
+      --success: #4ade80; --radius: 14px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      background-image: radial-gradient(ellipse at 15% 15%, rgba(100,60,200,.12) 0%, transparent 55%),
+                        radial-gradient(ellipse at 85% 85%, rgba(255,100,50,.08) 0%, transparent 55%);
+    }
+    .page { max-width: 1100px; margin: 0 auto; padding: 40px 20px 80px; }
+
+    /* Header */
+    .dash-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 36px; flex-wrap: wrap; gap: 16px; }
+    .dash-title { font-size: 28px; font-weight: 800;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .dash-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .btn-back { padding: 10px 22px; background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #000; font-weight: 700; font-size: 13px; border-radius: 10px;
+      text-decoration: none; border: none; cursor: pointer;
+    }
+    .btn-back:hover { opacity: .88; }
+
+    /* KPI cards */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 22px 18px; text-align: center;
+    }
+    .kpi-icon { font-size: 26px; margin-bottom: 8px; }
+    .kpi-value { font-size: 28px; font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-top: 5px; letter-spacing: .4px; }
+
+    /* Charts row */
+    .charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .chart-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px;
+    }
+    .chart-title { font-size: 13px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .6px; margin-bottom: 18px;
+    }
+    .chart-wrap { position: relative; }
+
+    /* Bottom row */
+    .bottom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    /* Topics list */
+    .topic-item { display: flex; align-items: center; gap: 12px; padding: 10px 0;
+      border-bottom: 1px solid var(--border); font-size: 14px;
+    }
+    .topic-item:last-child { border-bottom: none; }
+    .topic-rank { font-size: 18px; width: 28px; text-align: center; flex-shrink: 0; }
+    .topic-text { flex: 1; color: var(--text); }
+    .empty-msg { color: var(--muted); font-size: 14px; padding: 20px 0; text-align: center; }
+
+    /* Caption styles */
+    .style-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .style-name { font-size: 13px; color: var(--text); width: 100px; flex-shrink: 0; }
+    .style-bar-wrap { flex: 1; height: 8px; background: rgba(255,255,255,.08); border-radius: 4px; overflow: hidden; }
+    .style-bar { height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+    .style-count { font-size: 12px; color: var(--muted); min-width: 24px; text-align: right; }
+
+    /* Loading */
+    .loading { text-align: center; padding: 60px; color: var(--muted); font-size: 15px; }
+    .spinner { width: 36px; height: 36px; border: 3px solid rgba(255,215,0,.15);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin .9s linear infinite; margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Footer nav */
+    footer { text-align: center; padding: 40px 0 0; color: var(--muted); font-size: 13px; }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    @media (max-width: 700px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-row, .bottom-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="dash-header">
+    <div>
+      <div class="dash-title">📊 Dashboard</div>
+      <div class="dash-sub">Estatísticas dos vídeos gerados</div>
+    </div>
+    <a href="/" class="btn-back">+ Gerar Vídeo</a>
+  </div>
+
+  <!-- Loading state -->
+  <div id="loadingState">
+    <div class="loading">
+      <div class="spinner"></div>
+      Carregando estatísticas...
+    </div>
+  </div>
+
+  <!-- Dashboard content -->
+  <div id="dashContent" style="display:none;">
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-icon">🎬</div>
+        <div class="kpi-value" id="kTotal">–</div>
+        <div class="kpi-label">Vídeos Gerados</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-icon">💾</div>
+        <div class="kpi-value" id="kSize">–</div>
+        <div class="kpi-label">MB no Disco</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-icon">⭐</div>
+        <div class="kpi-value" id="kScore">–</div>
+        <div class="kpi-label">Score Viral Médio</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-icon">🏆</div>
+        <div class="kpi-value" id="kStyle">–</div>
+        <div class="kpi-label">Estilo Mais Usado</div>
+      </div>
+    </div>
+
+    <!-- Gráfico de atividade + distribuição de estilos -->
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">📅 Atividade — Últimos 30 dias</div>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="activityChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">🎨 Estilos de Conteúdo</div>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="stylesChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top temas + Estilos de legenda -->
+    <div class="bottom-row">
+      <div class="chart-card">
+        <div class="chart-title">🔥 Top Temas Gerados</div>
+        <div id="topicsList"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">✍️ Estilos de Legenda</div>
+        <div id="captionStylesList"></div>
+      </div>
+    </div>
+
+  </div><!-- /dashContent -->
+
+  <footer>
+    <p>
+      <a href="/">Gerador</a> &nbsp;·&nbsp;
+      <a href="/video/gallery">Galeria</a> &nbsp;·&nbsp;
+      <a href="/health">Status</a>
+    </p>
+  </footer>
+</div>
+
+<script>
+const STYLE_LABELS = { viral: 'Viral', educativo: 'Educativo', motivacional: 'Motivacional' };
+const CAP_LABELS   = { capcut: 'CapCut Bold', minimal: 'Minimalista', neon: 'Neon', cinema: 'Cinema' };
+const RANK_ICONS   = ['🥇','🥈','🥉','4️⃣','5️⃣'];
+
+async function loadDashboard() {
+  try {
+    const r = await fetch('/video/stats');
+    const d = await r.json();
+    render(d);
+  } catch (e) {
+    document.getElementById('loadingState').innerHTML =
+      '<div class="loading" style="color:#ff5555">Erro ao carregar estatísticas: ' + e.message + '</div>';
+  }
+}
+
+function render(d) {
+  document.getElementById('loadingState').style.display = 'none';
+  document.getElementById('dashContent').style.display  = '';
+
+  // KPIs
+  document.getElementById('kTotal').textContent = d.total_videos ?? 0;
+  document.getElementById('kSize').textContent  = d.total_size_mb ?? 0;
+  document.getElementById('kScore').textContent = d.viral_score_avg != null ? d.viral_score_avg + '/10' : 'N/A';
+  document.getElementById('kStyle').textContent = STYLE_LABELS[d.most_used_style] || d.most_used_style || 'N/A';
+
+  // Gráfico de atividade (barras)
+  const actCtx = document.getElementById('activityChart').getContext('2d');
+  new Chart(actCtx, {
+    type: 'bar',
+    data: {
+      labels: (d.activity || []).map(a => a.date),
+      datasets: [{
+        data:            (d.activity || []).map(a => a.count),
+        backgroundColor: 'rgba(255,215,0,.5)',
+        borderColor:     '#FFD700',
+        borderWidth:     1,
+        borderRadius:    4,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#7070a0', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.05)' } },
+        y: { ticks: { color: '#7070a0', stepSize: 1, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.07)' }, beginAtZero: true },
+      },
+    },
+  });
+
+  // Gráfico de estilos (donut)
+  const styles     = d.styles || {};
+  const styleKeys  = Object.keys(styles);
+  const styleCtx   = document.getElementById('stylesChart').getContext('2d');
+  const COLORS = ['#FFD700','#FF6B35','#7c3aed','#4ade80','#00FFDC'];
+  if (styleKeys.length > 0) {
+    new Chart(styleCtx, {
+      type: 'doughnut',
+      data: {
+        labels:   styleKeys.map(k => STYLE_LABELS[k] || k),
+        datasets: [{ data: styleKeys.map(k => styles[k]), backgroundColor: COLORS, borderWidth: 0 }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#9090b8', font: { size: 11 }, padding: 12 } },
+        },
+        cutout: '62%',
+      },
+    });
+  } else {
+    styleCtx.canvas.parentElement.innerHTML = '<div class="empty-msg">Nenhum dado ainda</div>';
+  }
+
+  // Top temas
+  const topics = d.top_topics || [];
+  document.getElementById('topicsList').innerHTML = topics.length
+    ? topics.map((t, i) => `
+        <div class="topic-item">
+          <span class="topic-rank">${RANK_ICONS[i]}</span>
+          <span class="topic-text">${t}</span>
+        </div>`).join('')
+    : '<div class="empty-msg">Nenhum tema ainda</div>';
+
+  // Estilos de legenda
+  const cs     = d.caption_styles || {};
+  const csKeys = Object.keys(cs);
+  const csMax  = csKeys.length ? Math.max(...csKeys.map(k => cs[k])) : 1;
+  document.getElementById('captionStylesList').innerHTML = csKeys.length
+    ? csKeys.sort((a,b) => cs[b]-cs[a]).map(k => `
+        <div class="style-row">
+          <span class="style-name">${CAP_LABELS[k] || k}</span>
+          <div class="style-bar-wrap">
+            <div class="style-bar" style="width:${Math.round(cs[k]/csMax*100)}%"></div>
+          </div>
+          <span class="style-count">${cs[k]}</span>
+        </div>`).join('')
+    : '<div class="empty-msg">Nenhum dado ainda</div>';
+}
+
+loadDashboard();
+</script>
+</body>
+</html>

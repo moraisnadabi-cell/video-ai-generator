@@ -1,0 +1,216 @@
+"""
+Serviço de Text-to-Speech usando Microsoft Edge TTS.
+Suporta múltiplas personas com voz, velocidade e pitch personalizados.
+"""
+import logging
+import subprocess
+import sys
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+# ── Personas de narrador ──────────────────────────────────────────────────────
+# Cada persona define: voice (feminina/masculina), rate, pitch, script_style
+NARRATOR_PROFILES = {
+    "comediante": {
+        "label": "😂 Comediante",
+        "desc":  "Humor, timing e punchlines com pausas",
+        "voice": "feminina",
+        "rate":  "+8%",
+        "pitch": "+4Hz",
+        "script_hint": "comedia",
+        "use_ssml":   True,
+    },
+    "apresentador": {
+        "label": "🎤 Apresentador",
+        "desc":  "Voz neutra e profissional",
+        "voice": "feminina",
+        "rate":  "+0%",
+        "pitch": "+0Hz",
+        "script_hint": "",          # usa o estilo padrão
+    },
+    "dark": {
+        "label": "🌑 Narrador Dark",
+        "desc":  "Grave, lento e sombrio",
+        "voice": "masculina",
+        "rate":  "-20%",
+        "pitch": "-10Hz",
+        "script_hint": "misterioso",
+    },
+    "coach": {
+        "label": "⚡ Coach Energético",
+        "desc":  "Animado, rápido e motivador",
+        "voice": "feminina",
+        "rate":  "+20%",
+        "pitch": "+8Hz",
+        "script_hint": "motivacional",
+    },
+    "casual": {
+        "label": "😎 Amigo Casual",
+        "desc":  "Descontraído, com gírias",
+        "voice": "feminina",
+        "rate":  "+5%",
+        "pitch": "+0Hz",
+        "script_hint": "casual",
+    },
+    "epico": {
+        "label": "🎭 Narrador Épico",
+        "desc":  "Grandioso, dramático, profundo",
+        "voice": "masculina",
+        "rate":  "-30%",
+        "pitch": "-18Hz",
+        "script_hint": "epico",
+    },
+}
+
+_VOICES = {
+    "pt-BR": {
+        "feminina":  "pt-BR-FranciscaNeural",
+        "masculina": "pt-BR-AntonioNeural",
+    },
+    "en": {
+        "feminina":  "en-US-JennyNeural",
+        "masculina": "en-US-GuyNeural",
+    },
+    "es": {
+        "feminina":  "es-ES-ElviraNeural",
+        "masculina": "es-ES-AlvaroNeural",
+    },
+}
+
+# Mantém compatibilidade com código legado (speed string)
+_SPEED_MAP = {
+    "lento":        "-25%",
+    "normal":       "+0%",
+    "rapido":       "+25%",
+    "muito_rapido": "+50%",
+}
+
+
+def _text_to_comedy_ssml(text: str, voice_name: str, rate: str, pitch: str) -> str:
+    """
+    Converte roteiro de comédia para SSML, transformando '...' em pausas
+    e aplicando prosody para a punchline após cada pausa.
+    """
+    import html as _html
+    parts = text.split("...")
+    ssml_parts = []
+    for i, part in enumerate(parts):
+        safe = _html.escape(part.strip())
+        if not safe:
+            continue
+        if i > 0:
+            # Pausa antes da punchline + destaque na entrega
+            ssml_parts.append('<break time="750ms"/>')
+            ssml_parts.append(f'<prosody pitch="+1st" rate="-5%">{safe}</prosody>')
+        else:
+            ssml_parts.append(safe)
+
+    inner = " ".join(ssml_parts)
+    return (
+        f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
+        f'xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="pt-BR">'
+        f'<voice name="{voice_name}">'
+        f'<prosody rate="{rate}" pitch="{pitch}">'
+        f'{inner}'
+        f'</prosody></voice></speak>'
+    )
+
+
+def _find_ffprobe() -> str:
+    import shutil, os
+    probe = shutil.which("ffprobe")
+    if probe:
+        return probe
+    winget_base = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
+    if winget_base.exists():
+        for p in winget_base.glob("Gyan.FFmpeg*/**/ffprobe.exe"):
+            return str(p)
+    raise FileNotFoundError("ffprobe não encontrado.")
+
+
+def generate_audio(
+    text: str,
+    output_path: Path,
+    language: str = "pt-BR",
+    voice: str = "feminina",
+    speed: str = "normal",
+    narrator: str = "",
+    pitch: str = "+0Hz",
+) -> Path:
+    """
+    Gera narração MP3 usando edge-tts.
+
+    Se `narrator` for passado, usa o perfil de persona correspondente
+    (sobrescreve voice, speed e pitch do perfil).
+    """
+    output_path = Path(output_path).with_suffix(".mp3")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Resolve perfil de narrador
+    profile = NARRATOR_PROFILES.get(narrator)
+    if profile:
+        voice_gender = profile["voice"]
+        rate_str     = profile["rate"]
+        pitch_str    = profile["pitch"]
+        logger.info(f"Narrador persona: {narrator} ({profile['label']})")
+    else:
+        voice_gender = voice
+        rate_str     = _SPEED_MAP.get(speed, "+0%")
+        pitch_str    = pitch
+
+    voices_for_lang = _VOICES.get(language, _VOICES["pt-BR"])
+    voice_name = voices_for_lang.get(voice_gender, voices_for_lang["feminina"])
+
+    logger.info(f"TTS | voz={voice_name} | rate={rate_str} | pitch={pitch_str} | {len(text.split())} palavras")
+
+    use_ssml = profile.get("use_ssml", False) if profile else False
+
+    if use_ssml:
+        # Usa a API Python do edge-tts para suporte a SSML (timing de comédia)
+        ssml = _text_to_comedy_ssml(text, voice_name, rate_str, pitch_str)
+        cmd = [
+            sys.executable, "-m", "edge_tts",
+            "--ssml", ssml,
+            "--write-media", str(output_path),
+        ]
+    else:
+        cmd = [
+            sys.executable, "-m", "edge_tts",
+            "--text",  text,
+            "--voice", voice_name,
+            f"--rate={rate_str}",
+            f"--pitch={pitch_str}",
+            "--write-media", str(output_path),
+        ]
+
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+
+    if result.returncode != 0:
+        raise RuntimeError(f"edge-tts falhou: {result.stderr}")
+
+    if not output_path.exists() or output_path.stat().st_size < 1000:
+        raise RuntimeError("Arquivo de áudio gerado está vazio ou corrompido.")
+
+    logger.info(f"Áudio gerado: {output_path.name} ({output_path.stat().st_size // 1024} KB)")
+    return output_path
+
+
+def get_audio_duration(audio_path: Path) -> float:
+    try:
+        ffprobe = _find_ffprobe()
+    except FileNotFoundError:
+        return 30.0
+
+    result = subprocess.run(
+        [ffprobe, "-v", "quiet",
+         "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1",
+         str(audio_path)],
+        capture_output=True, text=True,
+    )
+    try:
+        d = float(result.stdout.strip())
+        return d if d > 0 else 30.0
+    except ValueError:
+        return 30.0

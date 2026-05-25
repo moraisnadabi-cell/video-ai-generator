@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galeria — Video AI Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #08080f;
+      color: #e8e8f0;
+      min-height: 100vh;
+    }
+    .page { max-width: 1100px; margin: 0 auto; padding: 36px 20px 80px; }
+
+    .header {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px; gap: 16px; flex-wrap: wrap;
+    }
+    .header h1 { font-size: 26px; font-weight: 800; color: #FFD700; }
+    .header p  { font-size: 13px; color: #7070a0; margin-top: 4px; }
+
+    .btn-new {
+      padding: 11px 22px;
+      background: linear-gradient(135deg, #FFD700, #FF6B35);
+      color: #0a0a0a; font-weight: 700; font-size: 14px;
+      border: none; border-radius: 10px; cursor: pointer;
+      text-decoration: none; display: inline-block;
+    }
+    .btn-new:hover { opacity: .88; }
+
+    .stats { display: flex; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+    .stat {
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 12px; padding: 14px 22px; text-align: center;
+    }
+    .stat-n { font-size: 26px; font-weight: 800; color: #FFD700; }
+    .stat-l { font-size: 11px; color: #7070a0; margin-top: 3px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 14px; overflow: hidden;
+      transition: border-color .2s, transform .2s;
+    }
+    .card:hover { border-color: #FFD700; transform: translateY(-3px); }
+
+    .vwrap {
+      position: relative; aspect-ratio: 9/16;
+      background: #000; cursor: pointer; overflow: hidden;
+    }
+    .vwrap video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .play-icon {
+      position: absolute; inset: 0; display: flex;
+      align-items: center; justify-content: center;
+      background: rgba(0,0,0,.45); font-size: 44px;
+      opacity: 0; transition: opacity .2s;
+    }
+    .vwrap:hover .play-icon { opacity: 1; }
+    .vwrap.playing .play-icon { opacity: 0; }
+
+    .cbody { padding: 14px; }
+    .cname {
+      font-size: 12px; font-weight: 600; color: #e8e8f0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: 5px;
+    }
+    .cmeta { font-size: 11px; color: #7070a0; display: flex; gap: 10px; margin-bottom: 12px; }
+    .cactions { display: flex; gap: 8px; }
+
+    .btn-dl {
+      flex: 1; padding: 9px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff; font-weight: 700; font-size: 12px;
+      border: none; border-radius: 8px; cursor: pointer;
+      text-decoration: none; text-align: center;
+    }
+    .btn-del {
+      padding: 9px 12px;
+      background: rgba(255,85,85,.12);
+      border: 1px solid rgba(255,85,85,.3);
+      color: #ff5555; font-size: 13px;
+      border-radius: 8px; cursor: pointer;
+    }
+    .btn-del:hover { background: rgba(255,85,85,.25); }
+    .btn-share {
+      padding: 9px 12px;
+      background: rgba(255,215,0,.10);
+      border: 1px solid rgba(255,215,0,.25);
+      color: #FFD700; font-size: 13px;
+      border-radius: 8px; cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-share:hover { background: rgba(255,215,0,.22); }
+
+    .empty { text-align: center; padding: 80px 20px; color: #7070a0; }
+    .empty h2 { font-size: 20px; color: #e8e8f0; margin-bottom: 10px; }
+
+    .toast {
+      position: fixed; bottom: 28px; right: 28px;
+      background: #1a1a2e; border: 1px solid rgba(255,255,255,.15);
+      border-radius: 10px; padding: 12px 18px; font-size: 13px;
+      transform: translateY(80px); opacity: 0;
+      transition: all .3s; z-index: 999;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.ok  { border-color: #4ade80; color: #4ade80; }
+    .toast.err { border-color: #ff5555; color: #ff5555; }
+
+    @media (max-width: 480px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div>
+      <h1>Galeria de Videos</h1>
+      <p>Seus videos gerados — clique para assistir</p>
+    </div>
+    <a href="/" class="btn-new">+ Gerar Novo Video</a>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat"><div class="stat-n">...</div><div class="stat-l">Carregando</div></div>
+  </div>
+
+  <div class="grid" id="grid">
+    <div class="empty"><h2>Carregando...</h2></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var videos = [];
+
+function fmt(ts) {
+  if (!ts) return '';
+  var d = new Date(ts * 1000);
+  return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+}
+
+function shareVid(filename) {
+  var url = window.location.origin + '/watch/' + filename;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(function(){
+      toast('Link copiado!', 'ok');
+    }).catch(function(){ prompt('Copie o link:', url); });
+  } else {
+    prompt('Copie o link:', url);
+  }
+}
+
+function toast(msg, type) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + (type || 'ok');
+  setTimeout(function(){ el.classList.remove('show'); }, 3000);
+}
+
+function togglePlay(i) {
+  var vid  = document.getElementById('v' + i);
+  var wrap = document.getElementById('w' + i);
+  document.querySelectorAll('video').forEach(function(v){
+    if (v !== vid) { v.pause(); v.currentTime = 0; }
+  });
+  document.querySelectorAll('.vwrap').forEach(function(w){
+    if (w !== wrap) w.classList.remove('playing');
+  });
+  if (vid.paused) { vid.play(); wrap.classList.add('playing'); }
+  else            { vid.pause(); wrap.classList.remove('playing'); }
+}
+
+function del(filename, i) {
+  if (!confirm('Apagar este video permanentemente?')) return;
+  fetch('/video/delete/' + filename, {method:'DELETE'})
+    .then(function(r){ return r.json(); })
+    .then(function(){
+      document.getElementById('card' + i).remove();
+      toast('Video apagado.', 'ok');
+      updateStats();
+    })
+    .catch(function(){ toast('Erro ao apagar.', 'err'); });
+}
+
+function updateStats() {
+  var cards = document.querySelectorAll('.card');
+  var sizes = 0;
+  videos.forEach(function(v){ sizes += v.size_mb || 0; });
+  document.getElementById('stats').innerHTML =
+    '<div class="stat"><div class="stat-n">' + cards.length + '</div><div class="stat-l">Videos</div></div>' +
+    '<div class="stat"><div class="stat-n">' + sizes.toFixed(1) + '</div><div class="stat-l">MB no disco</div></div>';
+}
+
+fetch('/video/list')
+  .then(function(r){ return r.json(); })
+  .then(function(data){
+    videos = data.videos || [];
+    updateStats();
+    var grid = document.getElementById('grid');
+    if (!videos.length) {
+      grid.innerHTML = '<div class="empty"><h2>Nenhum video ainda</h2><p>Gere seu primeiro video na pagina inicial.</p></div>';
+      return;
+    }
+    grid.innerHTML = videos.map(function(v, i){
+      return '<div class="card" id="card' + i + '">' +
+        '<div class="vwrap" id="w' + i + '" onclick="togglePlay(' + i + ')">' +
+          '<video id="v' + i + '" src="' + v.download_url + '" preload="metadata" muted playsinline></video>' +
+          '<div class="play-icon">&#9654;</div>' +
+        '</div>' +
+        '<div class="cbody">' +
+          '<div class="cname">' + v.filename + '</div>' +
+          '<div class="cmeta"><span>' + v.size_mb + ' MB</span><span>' + fmt(v.created_at) + '</span></div>' +
+          '<div class="cactions">' +
+            '<a class="btn-dl" href="' + v.download_url + '" download="' + v.filename + '">Baixar</a>' +
+            '<button class="btn-share" onclick="shareVid(\'' + v.filename + '\')" title="Compartilhar link">&#128279;</button>' +
+            '<button class="btn-del" onclick="del(\'' + v.filename + '\',' + i + ')" title="Apagar">&#128465;</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  })
+  .catch(function(e){
+    document.getElementById('grid').innerHTML = '<div class="empty"><h2>Erro ao carregar</h2><p>' + e + '</p></div>';
+  });
+</script>
+</body>
+</html>

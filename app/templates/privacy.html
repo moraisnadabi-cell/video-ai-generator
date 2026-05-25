@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidade — Video AI Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #08080f;
+      --surface: rgba(255,255,255,.05);
+      --border:  rgba(255,255,255,.10);
+      --accent:  #FFD700;
+      --accent2: #FF6B35;
+      --text:    #e8e8f0;
+      --muted:   #7070a0;
+      --radius:  16px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse at 15% 10%, rgba(100,60,200,.12) 0%, transparent 55%),
+        radial-gradient(ellipse at 85% 90%, rgba(255,100,50,.08) 0%, transparent 55%);
+      line-height: 1.7;
+    }
+
+    /* ── Layout ── */
+    .page {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 60px 24px 100px;
+    }
+
+    /* ── Nav ── */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(8,8,15,.85);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+    }
+    .nav-brand {
+      font-size: 15px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-decoration: none;
+    }
+    .nav-links { display: flex; gap: 24px; }
+    .nav-links a {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: color .2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-links a.active { color: var(--accent); }
+
+    /* ── Header ── */
+    .doc-header {
+      margin-bottom: 48px;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #000;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 3px 12px;
+      border-radius: 30px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 40%, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.2;
+      margin-bottom: 14px;
+    }
+    .doc-meta {
+      color: var(--muted);
+      font-size: 13px;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .doc-meta span { display: flex; align-items: center; gap: 6px; }
+    .doc-meta svg { opacity: .5; }
+
+    /* ── Table of contents ── */
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      margin-bottom: 48px;
+    }
+    .toc-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .toc ol {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toc a {
+      color: var(--muted);
+      font-size: 14px;
+      text-decoration: none;
+      transition: color .2s;
+    }
+    .toc a:hover { color: var(--accent); }
+
+    /* ── Content sections ── */
+    .section {
+      margin-bottom: 48px;
+      scroll-margin-top: 80px;
+    }
+    h2 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h2::before {
+      content: '';
+      display: inline-block;
+      width: 4px;
+      height: 20px;
+      background: linear-gradient(180deg, var(--accent), var(--accent2));
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 20px 0 8px;
+    }
+    p {
+      color: rgba(232,232,240,.8);
+      font-size: 14.5px;
+      margin-bottom: 14px;
+    }
+    ul, ol {
+      padding-left: 20px;
+      margin-bottom: 14px;
+    }
+    li {
+      color: rgba(232,232,240,.8);
+      font-size: 14.5px;
+      margin-bottom: 6px;
+    }
+
+    /* ── Highlight boxes ── */
+    .info-box {
+      background: rgba(255,215,0,.06);
+      border: 1px solid rgba(255,215,0,.2);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 20px 0;
+    }
+    .info-box p { margin: 0; color: rgba(255,215,0,.9); font-size: 13.5px; }
+
+    .warning-box {
+      background: rgba(255,107,53,.06);
+      border: 1px solid rgba(255,107,53,.2);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 20px 0;
+    }
+    .warning-box p { margin: 0; color: rgba(255,107,53,.9); font-size: 13.5px; }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 80px;
+      padding-top: 32px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .footer-links a {
+      color: var(--muted);
+      font-size: 13px;
+      text-decoration: none;
+      transition: color .2s;
+    }
+    .footer-links a:hover { color: var(--accent); }
+    .footer-links a.active { color: var(--accent); }
+    .footer-copy {
+      color: var(--muted);
+      font-size: 12px;
+      opacity: .6;
+    }
+
+    @media (max-width: 600px) {
+      .page { padding: 40px 16px 80px; }
+      .doc-meta { gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ── -->
+<nav>
+  <a href="/" class="nav-brand">Video AI Generator</a>
+  <div class="nav-links">
+    <a href="/">Início</a>
+    <a href="/privacy" class="active">Privacidade</a>
+    <a href="/terms">Termos</a>
+  </div>
+</nav>
+
+<!-- ── Conteúdo ── -->
+<div class="page">
+
+  <div class="doc-header">
+    <div class="badge">Documento Legal</div>
+    <h1>Política de Privacidade</h1>
+    <div class="doc-meta">
+      <span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Última atualização: maio de 2025
+      </span>
+      <span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Versão 1.0
+      </span>
+    </div>
+  </div>
+
+  <!-- TOC -->
+  <div class="toc">
+    <div class="toc-title">Sumário</div>
+    <ol>
+      <li><a href="#introducao">Introdução e Escopo</a></li>
+      <li><a href="#coleta">Dados que Coletamos</a></li>
+      <li><a href="#oauth">Integração OAuth e APIs Sociais</a></li>
+      <li><a href="#analytics">Coleta de Analytics</a></li>
+      <li><a href="#armazenamento">Armazenamento e Segurança</a></li>
+      <li><a href="#uso">Como Usamos Seus Dados</a></li>
+      <li><a href="#terceiros">Serviços de Terceiros</a></li>
+      <li><a href="#direitos">Seus Direitos</a></li>
+      <li><a href="#retencao">Retenção de Dados</a></li>
+      <li><a href="#contato">Contato</a></li>
+    </ol>
+  </div>
+
+  <!-- 1 -->
+  <section class="section" id="introducao">
+    <h2>1. Introdução e Escopo</h2>
+    <p>
+      A <strong>Video AI Generator</strong> ("Plataforma", "nós", "nosso") é uma ferramenta de geração automatizada de vídeos curtos utilizando inteligência artificial. Esta Política de Privacidade descreve como coletamos, usamos, armazenamos e protegemos as informações dos usuários que acessam ou utilizam nossa Plataforma.
+    </p>
+    <p>
+      Ao utilizar a Plataforma — incluindo funcionalidades de geração de vídeo, integração com plataformas sociais e coleta de analytics — você concorda com as práticas descritas neste documento.
+    </p>
+    <div class="info-box">
+      <p>Esta plataforma está em desenvolvimento ativo. A política é atualizada conforme novos recursos são adicionados. Recomendamos revisão periódica.</p>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="section" id="coleta">
+    <h2>2. Dados que Coletamos</h2>
+    <h3>2.1 Dados fornecidos diretamente</h3>
+    <ul>
+      <li>Tópicos e configurações de vídeos submetidos pelo usuário</li>
+      <li>Roteiros e textos inseridos manualmente</li>
+      <li>Arquivos de logo e música enviados para personalização</li>
+      <li>Preferências de configuração (estilo, voz, idioma)</li>
+    </ul>
+
+    <h3>2.2 Dados coletados automaticamente</h3>
+    <ul>
+      <li>Logs de acesso (endereço IP, user-agent, horário das requisições)</li>
+      <li>Metadados dos vídeos gerados (duração, estilo, timestamp)</li>
+      <li>Informações de desempenho e erros para fins de diagnóstico</li>
+    </ul>
+
+    <h3>2.3 Dados de plataformas sociais (mediante autorização OAuth)</h3>
+    <ul>
+      <li>Identificador do canal ou perfil (ID público)</li>
+      <li>Nome do canal, handle e imagem de perfil</li>
+      <li>Lista de vídeos publicados e seus metadados</li>
+      <li>Métricas de desempenho (views, likes, comentários, compartilhamentos)</li>
+      <li>Tokens de acesso e atualização OAuth (armazenados de forma segura)</li>
+    </ul>
+  </section>
+
+  <!-- 3 -->
+  <section class="section" id="oauth">
+    <h2>3. Integração OAuth e APIs Sociais</h2>
+    <p>
+      A Plataforma oferece integração opcional com plataformas de mídia social, atualmente YouTube e TikTok, por meio do protocolo OAuth 2.0. A conexão é sempre iniciada pelo usuário e requer autorização explícita na plataforma de destino.
+    </p>
+
+    <h3>3.1 YouTube (Google)</h3>
+    <p>Ao conectar uma conta do YouTube, solicitamos as seguintes permissões:</p>
+    <ul>
+      <li><code>youtube.readonly</code> — visualização de informações do canal e vídeos</li>
+      <li><code>yt-analytics.readonly</code> — leitura de dados de analytics</li>
+    </ul>
+    <p>
+      Não solicitamos permissões de escrita, upload ou gerenciamento de conteúdo. Utilizamos apenas a <strong>YouTube Data API v3</strong> e a <strong>YouTube Analytics API v2</strong> para leitura de dados.
+    </p>
+
+    <h3>3.2 TikTok</h3>
+    <p>Ao conectar uma conta do TikTok, solicitamos:</p>
+    <ul>
+      <li><code>user.info.basic</code> — informações básicas do perfil</li>
+      <li><code>user.info.stats</code> — estatísticas da conta</li>
+      <li><code>video.list</code> — listagem de vídeos publicados</li>
+    </ul>
+
+    <h3>3.3 Tokens de acesso</h3>
+    <p>
+      Os tokens OAuth são armazenados em banco de dados local para permitir coleta automática de analytics. O usuário pode revogar o acesso a qualquer momento diretamente nas configurações da plataforma social ou desconectando o canal pela Plataforma.
+    </p>
+
+    <div class="warning-box">
+      <p><strong>Importante:</strong> Nunca compartilhamos tokens de acesso com terceiros. O acesso é utilizado exclusivamente para buscar dados analíticos em nome do usuário.</p>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="section" id="analytics">
+    <h2>4. Coleta de Analytics</h2>
+    <p>
+      A funcionalidade de Social Integration coletamos periodicamente as seguintes métricas para os vídeos dos canais conectados:
+    </p>
+
+    <h3>4.1 Métricas de engajamento</h3>
+    <ul>
+      <li>Número de visualizações, curtidas, comentários e compartilhamentos</li>
+      <li>Tempo total de exibição (watch time)</li>
+      <li>Duração média das visualizações</li>
+      <li>Percentual médio de retenção de audiência</li>
+    </ul>
+
+    <h3>4.2 Métricas de alcance</h3>
+    <ul>
+      <li>Impressões (número de vezes que o vídeo apareceu para usuários)</li>
+      <li>Taxa de cliques (Click-Through Rate — CTR)</li>
+    </ul>
+
+    <h3>4.3 Curva de retenção</h3>
+    <p>
+      Para vídeos do YouTube, coletamos a curva de audiência por segmento de tempo, permitindo identificar momentos de abandono. Esses dados são usados exclusivamente para otimização de conteúdo pelo próprio usuário.
+    </p>
+
+    <p>
+      A coleta é realizada automaticamente em intervalos configuráveis (padrão: a cada 6 horas) enquanto o canal estiver conectado.
+    </p>
+  </section>
+
+  <!-- 5 -->
+  <section class="section" id="armazenamento">
+    <h2>5. Armazenamento e Segurança</h2>
+    <p>
+      Todos os dados coletados são armazenados localmente na infraestrutura do usuário ou em servidor controlado pelo usuário. A Plataforma não possui servidores centrais de armazenamento de dados de terceiros.
+    </p>
+
+    <h3>5.1 Banco de dados</h3>
+    <ul>
+      <li>Por padrão, utilizamos SQLite armazenado localmente</li>
+      <li>Em produção, suporte a PostgreSQL via variável de ambiente <code>DATABASE_URL</code></li>
+      <li>Tokens OAuth são armazenados em texto no banco — recomendamos criptografia em nível de aplicação para ambientes de produção</li>
+    </ul>
+
+    <h3>5.2 Vídeos gerados</h3>
+    <ul>
+      <li>Vídeos são armazenados localmente na pasta <code>static/outputs/</code></li>
+      <li>Não fazemos upload de vídeos para servidores externos sem autorização explícita</li>
+    </ul>
+
+    <h3>5.3 Medidas de segurança</h3>
+    <ul>
+      <li>Comunicação com APIs externas via HTTPS/TLS</li>
+      <li>Validação de parâmetros de entrada em todos os endpoints</li>
+      <li>Proteção contra path traversal em endpoints de arquivo</li>
+      <li>Estado OAuth com token CSRF aleatório de 32 bytes</li>
+    </ul>
+  </section>
+
+  <!-- 6 -->
+  <section class="section" id="uso">
+    <h2>6. Como Usamos Seus Dados</h2>
+    <p>Os dados coletados são utilizados exclusivamente para:</p>
+    <ul>
+      <li><strong>Geração de conteúdo:</strong> tópicos e preferências são enviados às APIs de IA para gerar roteiros e configurar a renderização dos vídeos</li>
+      <li><strong>Análise de desempenho:</strong> métricas de vídeos são exibidas em dashboards para o próprio usuário</li>
+      <li><strong>Otimização de conteúdo:</strong> dados de retenção e CTR auxiliam na criação de vídeos mais eficazes</li>
+      <li><strong>Manutenção da sessão:</strong> tokens OAuth são reutilizados para evitar re-autenticação constante</li>
+      <li><strong>Diagnóstico técnico:</strong> logs de erro para identificação e correção de falhas</li>
+    </ul>
+    <p>
+      <strong>Não vendemos, alugamos ou compartilhamos dados pessoais com terceiros para fins comerciais ou publicitários.</strong>
+    </p>
+  </section>
+
+  <!-- 7 -->
+  <section class="section" id="terceiros">
+    <h2>7. Serviços de Terceiros</h2>
+    <p>A Plataforma integra os seguintes serviços externos:</p>
+
+    <h3>7.1 APIs de IA e conteúdo</h3>
+    <ul>
+      <li><strong>Groq API</strong> — geração de roteiros e análise de texto (dados de tópico são enviados)</li>
+      <li><strong>Pexels API</strong> — busca de vídeos de stock para fundos (somente palavras-chave são enviadas)</li>
+      <li><strong>Microsoft Edge TTS</strong> — síntese de voz (texto do roteiro é enviado)</li>
+    </ul>
+
+    <h3>7.2 APIs sociais</h3>
+    <ul>
+      <li><strong>YouTube Data API / Analytics API</strong> — sujeito à <a href="https://policies.google.com/privacy" target="_blank" rel="noopener" style="color: var(--accent);">Política de Privacidade do Google</a></li>
+      <li><strong>TikTok API</strong> — sujeito à <a href="https://www.tiktok.com/legal/page/global/privacy-policy" target="_blank" rel="noopener" style="color: var(--accent);">Política de Privacidade do TikTok</a></li>
+    </ul>
+
+    <p>
+      Recomendamos a leitura das políticas de privacidade de cada serviço terceiro. Não controlamos como esses serviços tratam dados enviados a eles.
+    </p>
+  </section>
+
+  <!-- 8 -->
+  <section class="section" id="direitos">
+    <h2>8. Seus Direitos</h2>
+    <p>Como usuário desta Plataforma, você tem o direito de:</p>
+    <ul>
+      <li><strong>Acessar:</strong> solicitar quais dados seus estão armazenados</li>
+      <li><strong>Corrigir:</strong> atualizar informações incorretas</li>
+      <li><strong>Excluir:</strong> solicitar a remoção dos seus dados</li>
+      <li><strong>Revogar acesso OAuth:</strong> desconectar canais a qualquer momento via Plataforma ou diretamente nas configurações da plataforma social</li>
+      <li><strong>Exportar:</strong> solicitar exportação de dados em formato legível</li>
+    </ul>
+    <p>
+      Para exercer qualquer um desses direitos, utilize os controles disponíveis na própria Plataforma ou entre em contato pelo endereço indicado na seção de contato.
+    </p>
+  </section>
+
+  <!-- 9 -->
+  <section class="section" id="retencao">
+    <h2>9. Retenção de Dados</h2>
+    <ul>
+      <li>Snapshots de analytics são mantidos indefinidamente para análise de tendências, a menos que o canal seja desconectado</li>
+      <li>Ao desconectar um canal, todos os dados associados são marcados como inativos mas não excluídos automaticamente</li>
+      <li>Vídeos gerados permanecem em disco até exclusão manual pelo usuário</li>
+      <li>Logs de acesso são retidos por até 30 dias</li>
+    </ul>
+  </section>
+
+  <!-- 10 -->
+  <section class="section" id="contato">
+    <h2>10. Contato</h2>
+    <p>
+      Dúvidas, solicitações ou reclamações relacionadas a esta Política de Privacidade podem ser encaminhadas para:
+    </p>
+    <div class="info-box">
+      <p>
+        <strong>Video AI Generator</strong><br>
+        E-mail: <a href="mailto:ferreira.cm047@gmail.com" style="color:var(--accent);">ferreira.cm047@gmail.com</a><br>
+        Website: <a href="http://localhost:8000" style="color:var(--accent);">http://localhost:8000</a>
+      </p>
+    </div>
+    <p>
+      Esta política pode ser atualizada a qualquer momento. Mudanças significativas serão comunicadas na própria Plataforma. O uso continuado após a publicação de alterações constitui aceite das mudanças.
+    </p>
+  </section>
+
+</div>
+
+<!-- ── Footer ── -->
+<footer style="padding: 40px 24px; border-top: 1px solid rgba(255,255,255,.08); text-align: center;">
+  <div class="footer-links">
+    <a href="/">Início</a>
+    <a href="/privacy" class="active">Política de Privacidade</a>
+    <a href="/terms">Termos de Serviço</a>
+  </div>
+  <p class="footer-copy">© 2025 Video AI Generator. Plataforma em desenvolvimento.</p>
+</footer>
+
+</body>
+</html>

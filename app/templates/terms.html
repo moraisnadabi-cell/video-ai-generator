@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Termos de Serviço — Video AI Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #08080f;
+      --surface: rgba(255,255,255,.05);
+      --border:  rgba(255,255,255,.10);
+      --accent:  #FFD700;
+      --accent2: #FF6B35;
+      --text:    #e8e8f0;
+      --muted:   #7070a0;
+      --radius:  16px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse at 80% 10%, rgba(255,100,50,.10) 0%, transparent 55%),
+        radial-gradient(ellipse at 20% 90%, rgba(100,60,200,.10) 0%, transparent 55%);
+      line-height: 1.7;
+    }
+
+    /* ── Layout ── */
+    .page {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 60px 24px 100px;
+    }
+
+    /* ── Nav ── */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(8,8,15,.85);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+    }
+    .nav-brand {
+      font-size: 15px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-decoration: none;
+    }
+    .nav-links { display: flex; gap: 24px; }
+    .nav-links a {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: color .2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-links a.active { color: var(--accent); }
+
+    /* ── Header ── */
+    .doc-header {
+      margin-bottom: 48px;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #000;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 3px 12px;
+      border-radius: 30px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 40%, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.2;
+      margin-bottom: 14px;
+    }
+    .doc-meta {
+      color: var(--muted);
+      font-size: 13px;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .doc-meta span { display: flex; align-items: center; gap: 6px; }
+    .doc-meta svg { opacity: .5; }
+
+    /* ── TOC ── */
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      margin-bottom: 48px;
+    }
+    .toc-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent2);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .toc ol {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toc a {
+      color: var(--muted);
+      font-size: 14px;
+      text-decoration: none;
+      transition: color .2s;
+    }
+    .toc a:hover { color: var(--accent2); }
+
+    /* ── Sections ── */
+    .section { margin-bottom: 48px; scroll-margin-top: 80px; }
+    h2 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h2::before {
+      content: '';
+      display: inline-block;
+      width: 4px;
+      height: 20px;
+      background: linear-gradient(180deg, var(--accent2), var(--accent));
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 20px 0 8px;
+    }
+    p {
+      color: rgba(232,232,240,.8);
+      font-size: 14.5px;
+      margin-bottom: 14px;
+    }
+    ul, ol { padding-left: 20px; margin-bottom: 14px; }
+    li {
+      color: rgba(232,232,240,.8);
+      font-size: 14.5px;
+      margin-bottom: 6px;
+    }
+
+    /* ── Boxes ── */
+    .info-box {
+      background: rgba(255,215,0,.06);
+      border: 1px solid rgba(255,215,0,.2);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 20px 0;
+    }
+    .info-box p { margin: 0; color: rgba(255,215,0,.9); font-size: 13.5px; }
+
+    .warning-box {
+      background: rgba(255,107,53,.06);
+      border: 1px solid rgba(255,107,53,.2);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 20px 0;
+    }
+    .warning-box p { margin: 0; color: rgba(255,107,53,.9); font-size: 13.5px; }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 80px;
+      padding-top: 32px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .footer-links a {
+      color: var(--muted);
+      font-size: 13px;
+      text-decoration: none;
+      transition: color .2s;
+    }
+    .footer-links a:hover { color: var(--accent); }
+    .footer-links a.active { color: var(--accent); }
+    .footer-copy { color: var(--muted); font-size: 12px; opacity: .6; }
+
+    @media (max-width: 600px) {
+      .page { padding: 40px 16px 80px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ── -->
+<nav>
+  <a href="/" class="nav-brand">Video AI Generator</a>
+  <div class="nav-links">
+    <a href="/">Início</a>
+    <a href="/privacy">Privacidade</a>
+    <a href="/terms" class="active">Termos</a>
+  </div>
+</nav>
+
+<!-- ── Conteúdo ── -->
+<div class="page">
+
+  <div class="doc-header">
+    <div class="badge">Documento Legal</div>
+    <h1>Termos de Serviço</h1>
+    <div class="doc-meta">
+      <span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Última atualização: maio de 2025
+      </span>
+      <span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Versão 1.0
+      </span>
+    </div>
+  </div>
+
+  <div class="warning-box">
+    <p><strong>Plataforma em Desenvolvimento:</strong> a Video AI Generator está em fase beta. Funcionalidades podem ser alteradas, interrompidas ou descontinuadas sem aviso prévio. O uso é feito por conta e risco do usuário.</p>
+  </div>
+
+  <!-- TOC -->
+  <div class="toc">
+    <div class="toc-title">Sumário</div>
+    <ol>
+      <li><a href="#aceitacao">Aceitação dos Termos</a></li>
+      <li><a href="#servico">Descrição do Serviço</a></li>
+      <li><a href="#uso-permitido">Uso Permitido e Responsabilidades</a></li>
+      <li><a href="#conteudo">Conteúdo Gerado pelo Usuário</a></li>
+      <li><a href="#integracoes">Integrações com Terceiros</a></li>
+      <li><a href="#propriedade">Propriedade Intelectual</a></li>
+      <li><a href="#limitacao">Limitação de Responsabilidade</a></li>
+      <li><a href="#disponibilidade">Disponibilidade e Modificações</a></li>
+      <li><a href="#rescisao">Rescisão</a></li>
+      <li><a href="#geral">Disposições Gerais</a></li>
+    </ol>
+  </div>
+
+  <!-- 1 -->
+  <section class="section" id="aceitacao">
+    <h2>1. Aceitação dos Termos</h2>
+    <p>
+      Ao acessar ou utilizar a plataforma <strong>Video AI Generator</strong> ("Plataforma"), você concorda em ficar vinculado a estes Termos de Serviço ("Termos"). Caso não concorde com qualquer disposição aqui contida, não utilize a Plataforma.
+    </p>
+    <p>
+      Estes Termos se aplicam a todos os usuários da Plataforma, incluindo visitantes, usuários registrados e quaisquer pessoas que acessem funcionalidades de geração de vídeo, integração social ou análise de dados.
+    </p>
+  </section>
+
+  <!-- 2 -->
+  <section class="section" id="servico">
+    <h2>2. Descrição do Serviço</h2>
+    <p>
+      A Video AI Generator é uma plataforma de geração automatizada de vídeos curtos verticais utilizando inteligência artificial. Os principais recursos incluem:
+    </p>
+    <ul>
+      <li>Geração de roteiros com IA (via Groq API)</li>
+      <li>Síntese de voz com múltiplos narradores (via Microsoft Edge TTS)</li>
+      <li>Renderização de vídeos verticais com efeitos visuais</li>
+      <li>Integração com YouTube e TikTok para coleta de analytics</li>
+      <li>Dashboard de métricas e otimização de conteúdo</li>
+      <li>Geração em lote e exportação para múltiplas plataformas</li>
+    </ul>
+
+    <div class="info-box">
+      <p>A Plataforma opera como uma ferramenta de produtividade. Não publicamos, distribuímos nem gerenciamos conteúdo em nome dos usuários. Toda publicação em redes sociais é feita manualmente pelo próprio usuário.</p>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="section" id="uso-permitido">
+    <h2>3. Uso Permitido e Responsabilidades</h2>
+    <h3>3.1 Usos permitidos</h3>
+    <ul>
+      <li>Criação de conteúdo original para fins educacionais, comerciais, entretenimento ou marketing pessoal</li>
+      <li>Análise de desempenho de canais próprios ou sob autorização expressa do titular</li>
+      <li>Automação de produção de vídeos de forma ética e em conformidade com as políticas das plataformas de destino</li>
+    </ul>
+
+    <h3>3.2 Usos proibidos</h3>
+    <p>É expressamente vedado utilizar a Plataforma para:</p>
+    <ul>
+      <li>Gerar conteúdo enganoso, difamatório, fraudulento ou que viole direitos de terceiros</li>
+      <li>Produzir spam, conteúdo automatizado abusivo ou desinformação</li>
+      <li>Contornar sistemas de segurança ou violar os Termos de Uso do YouTube, TikTok ou qualquer outra plataforma integrada</li>
+      <li>Coletar dados de canais de terceiros sem autorização dos titulares</li>
+      <li>Realizar engenharia reversa, modificar ou redistribuir o código da Plataforma sem autorização</li>
+      <li>Qualquer uso que viole leis aplicáveis, incluindo direitos autorais e proteção de dados</li>
+    </ul>
+
+    <h3>3.3 Responsabilidade pelo conteúdo</h3>
+    <p>
+      O usuário é o único responsável pelo conteúdo gerado, publicado ou distribuído utilizando a Plataforma. A Video AI Generator não monitora, aprova nem endossa o conteúdo produzido por seus usuários.
+    </p>
+  </section>
+
+  <!-- 4 -->
+  <section class="section" id="conteudo">
+    <h2>4. Conteúdo Gerado pelo Usuário</h2>
+    <p>
+      Ao inserir informações na Plataforma (tópicos, roteiros, logos, músicas), o usuário declara:
+    </p>
+    <ul>
+      <li>Possuir os direitos necessários sobre o conteúdo submetido</li>
+      <li>Ter autorização para o uso de músicas, imagens e marcas incluídas nos vídeos</li>
+      <li>Assumir total responsabilidade por eventuais reclamações de direitos autorais ou violações de terceiros</li>
+    </ul>
+    <p>
+      A Plataforma não reivindica propriedade sobre os vídeos gerados pelo usuário. Os vídeos produzidos pertencem ao usuário que os gerou, sujeito às condições de licença dos serviços de terceiros utilizados na produção.
+    </p>
+  </section>
+
+  <!-- 5 -->
+  <section class="section" id="integracoes">
+    <h2>5. Integrações com Terceiros</h2>
+    <p>
+      A Plataforma utiliza serviços de terceiros para funcionar. Ao habilitar integrações, o usuário concorda também com os termos e políticas desses serviços:
+    </p>
+
+    <h3>5.1 APIs de IA e mídia</h3>
+    <ul>
+      <li><strong>Groq API</strong> — roteiros e análise de conteúdo</li>
+      <li><strong>Pexels API</strong> — imagens e vídeos de stock</li>
+      <li><strong>Microsoft Edge TTS</strong> — síntese de voz</li>
+    </ul>
+
+    <h3>5.2 APIs sociais</h3>
+    <ul>
+      <li>
+        <strong>YouTube (Google LLC)</strong> — sujeito aos
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener" style="color:var(--accent2);">Termos de Serviço do YouTube</a>
+        e às
+        <a href="https://developers.google.com/youtube/terms/api-services-terms-of-service" target="_blank" rel="noopener" style="color:var(--accent2);">Políticas de APIs do YouTube</a>
+      </li>
+      <li>
+        <strong>TikTok (ByteDance Ltd.)</strong> — sujeito aos
+        <a href="https://www.tiktok.com/legal/page/global/terms-of-service" target="_blank" rel="noopener" style="color:var(--accent2);">Termos de Serviço do TikTok</a>
+        e às
+        <a href="https://developers.tiktok.com/doc/overview/" target="_blank" rel="noopener" style="color:var(--accent2);">Políticas de Desenvolvedores do TikTok</a>
+      </li>
+    </ul>
+
+    <p>
+      A disponibilidade das integrações está sujeita às políticas e disponibilidade técnica de cada plataforma. A Video AI Generator não se responsabiliza por interrupções em serviços de terceiros.
+    </p>
+  </section>
+
+  <!-- 6 -->
+  <section class="section" id="propriedade">
+    <h2>6. Propriedade Intelectual</h2>
+    <p>
+      O código-fonte, design, arquitetura e documentação da Plataforma são propriedade da Video AI Generator e estão protegidos por direitos de propriedade intelectual aplicáveis.
+    </p>
+    <p>
+      O uso da Plataforma não concede ao usuário nenhuma licença sobre o código-fonte, marcas ou outros ativos da Plataforma, exceto o direito limitado e não exclusivo de utilizar a interface para os fins aqui descritos.
+    </p>
+  </section>
+
+  <!-- 7 -->
+  <section class="section" id="limitacao">
+    <h2>7. Limitação de Responsabilidade</h2>
+    <div class="warning-box">
+      <p>A Plataforma é fornecida "NO ESTADO EM QUE SE ENCONTRA" e "CONFORME DISPONÍVEL", sem garantias expressas ou implícitas de qualquer tipo.</p>
+    </div>
+    <p>
+      A Video AI Generator não se responsabiliza por:
+    </p>
+    <ul>
+      <li>Perda de dados, falhas de renderização ou interrupções do serviço</li>
+      <li>Conteúdo gerado pelas APIs de IA que possa ser impreciso, ofensivo ou inadequado</li>
+      <li>Violações de Termos de Uso de plataformas sociais decorrentes do uso da Plataforma</li>
+      <li>Danos diretos, indiretos, incidentais ou consequentes decorrentes do uso ou incapacidade de uso da Plataforma</li>
+      <li>Perda de receita ou oportunidades de negócio relacionadas ao desempenho de conteúdo gerado</li>
+    </ul>
+    <p>
+      Em jurisdições que não permitem a exclusão de certas garantias ou limitações de responsabilidade, a responsabilidade da Plataforma fica limitada ao máximo permitido pela lei aplicável.
+    </p>
+  </section>
+
+  <!-- 8 -->
+  <section class="section" id="disponibilidade">
+    <h2>8. Disponibilidade e Modificações</h2>
+    <p>
+      Por tratar-se de plataforma em desenvolvimento ativo:
+    </p>
+    <ul>
+      <li>Funcionalidades podem ser adicionadas, alteradas ou removidas a qualquer momento</li>
+      <li>O serviço pode ser interrompido temporariamente para manutenção, atualizações ou correções</li>
+      <li>Estes Termos podem ser atualizados a qualquer momento, com ou sem aviso prévio</li>
+      <li>O uso continuado após alterações nos Termos constitui aceitação das novas condições</li>
+    </ul>
+    <div class="info-box">
+      <p>Recomendamos verificar periodicamente esta página para se manter informado sobre mudanças nos Termos de Serviço.</p>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section class="section" id="rescisao">
+    <h2>9. Rescisão</h2>
+    <p>
+      O acesso à Plataforma pode ser encerrado a qualquer momento, pelo usuário ou pela Plataforma, sem necessidade de aviso prévio, especialmente em casos de:
+    </p>
+    <ul>
+      <li>Violação destes Termos ou das políticas de terceiros integrados</li>
+      <li>Uso abusivo, fraudulento ou ilegal da Plataforma</li>
+      <li>Descontinuação do serviço</li>
+    </ul>
+    <p>
+      Após encerramento, o usuário perde o acesso às funcionalidades da Plataforma, mas dados locais (vídeos gerados, banco de dados) permanecem no ambiente do usuário até exclusão manual.
+    </p>
+  </section>
+
+  <!-- 10 -->
+  <section class="section" id="geral">
+    <h2>10. Disposições Gerais</h2>
+
+    <h3>10.1 Lei aplicável</h3>
+    <p>
+      Estes Termos são regidos pelas leis do Brasil. Conflitos serão resolvidos no foro da comarca do domicílio do usuário, salvo disposição diversa em acordo específico.
+    </p>
+
+    <h3>10.2 Integralidade do acordo</h3>
+    <p>
+      Estes Termos, juntamente com a Política de Privacidade, constituem o acordo completo entre o usuário e a Plataforma em relação ao uso do serviço.
+    </p>
+
+    <h3>10.3 Invalidade parcial</h3>
+    <p>
+      Caso qualquer disposição destes Termos seja considerada inválida ou inexequível, as demais disposições permanecerão em pleno vigor e efeito.
+    </p>
+
+    <h3>10.4 Contato</h3>
+    <div class="info-box">
+      <p>
+        <strong>Video AI Generator</strong><br>
+        E-mail: <a href="mailto:ferreira.cm047@gmail.com" style="color:var(--accent);">ferreira.cm047@gmail.com</a><br>
+        Website: <a href="http://localhost:8000" style="color:var(--accent);">http://localhost:8000</a>
+      </p>
+    </div>
+  </section>
+
+</div>
+
+<!-- ── Footer ── -->
+<footer style="padding: 40px 24px; border-top: 1px solid rgba(255,255,255,.08); text-align: center;">
+  <div class="footer-links">
+    <a href="/">Início</a>
+    <a href="/privacy">Política de Privacidade</a>
+    <a href="/terms" class="active">Termos de Serviço</a>
+  </div>
+  <p class="footer-copy">© 2025 Video AI Generator. Plataforma em desenvolvimento.</p>
+</footer>
+
+</body>
+</html>

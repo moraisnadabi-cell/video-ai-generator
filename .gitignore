@@ -1,0 +1,41 @@
+# Ambiente
+.env
+*.env
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Banco local
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+
+# Outputs gerados
+app/static/outputs/*.mp4
+app/static/outputs/*.jpg
+app/static/outputs/*.json
+app/static/outputs/*.srt
+
+# Arquivos de teste
+test_*.mp3
+test_*.mp4
+test_*.json
+dbg_*.mp3
+sample.*
+*.txt.txt
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
