@@ -34,6 +34,40 @@
 
     .page { max-width: 820px; margin: 0 auto; padding: 48px 20px 80px; }
 
+    /* ── User bar (top-right) ── */
+    #userBar {
+      position: fixed; top: 16px; right: 20px; z-index: 999;
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10);
+      border-radius: 40px; padding: 6px 14px 6px 8px;
+      backdrop-filter: blur(14px); opacity: 0; transition: opacity .3s;
+    }
+    #userBar.visible { opacity: 1; }
+    #userBar img {
+      width: 28px; height: 28px; border-radius: 50%;
+      object-fit: cover; border: 1px solid rgba(255,255,255,.15);
+    }
+    #userBar .uname { font-size: 13px; font-weight: 600; color: var(--text); max-width: 140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #userBar .logout-btn {
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      background: none; border: 1px solid rgba(255,255,255,.12);
+      border-radius: 20px; padding: 3px 10px; cursor: pointer;
+      transition: all .2s;
+    }
+    #userBar .logout-btn:hover { color: var(--danger); border-color: var(--danger); }
+    #loginBanner {
+      display: none; background: rgba(255,107,53,.08);
+      border: 1px solid rgba(255,107,53,.25); border-radius: var(--radius);
+      padding: 16px 24px; margin-bottom: 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    #loginBanner p { font-size: 14px; color: var(--muted); }
+    #loginBanner a {
+      padding: 9px 22px; background: linear-gradient(135deg,#FFD700,#FF6B35);
+      color: #000; font-weight: 700; font-size: 13px;
+      border-radius: 10px; text-decoration: none; white-space: nowrap;
+    }
+
     /* ── Header ── */
     header { text-align: center; margin-bottom: 40px; }
     .badge {
@@ -796,7 +830,21 @@
   </style>
 </head>
 <body>
+
+<!-- ── User bar ── -->
+<div id="userBar">
+  <img id="userAvatar" src="" alt="" onerror="this.style.display='none'" />
+  <span id="userName" class="uname"></span>
+  <button class="logout-btn" onclick="doLogout()">Sair</button>
+</div>
+
 <div class="page">
+
+<!-- ── Login banner (shown when not authenticated) ── -->
+<div id="loginBanner">
+  <p>Faça login para gerar vídeos e salvar seu histórico.</p>
+  <a href="/auth/login">Entrar com Google</a>
+</div>
 
   <header>
     <div class="badge">Powered by Groq AI</div>
@@ -2726,9 +2774,37 @@
     return _origFetchVariants.apply(this, arguments);
   };
 
+  // ── Auth: user bar & login banner ────────────────────────────────────────
+  async function initAuth() {
+    try {
+      const res = await fetch('/auth/me', { credentials: 'include' });
+      if (res.ok) {
+        const u = await res.json();
+        document.getElementById('userName').textContent = u.name || u.email || 'Usuário';
+        const avatar = document.getElementById('userAvatar');
+        if (u.avatar) { avatar.src = u.avatar; avatar.style.display = 'block'; }
+        document.getElementById('userBar').classList.add('visible');
+        document.getElementById('loginBanner').style.display = 'none';
+      } else {
+        document.getElementById('loginBanner').style.display = 'flex';
+      }
+    } catch (_) {
+      document.getElementById('loginBanner').style.display = 'flex';
+    }
+  }
+
+  async function doLogout() {
+    await fetch('/auth/logout', { method: 'POST', credentials: 'include' });
+    document.getElementById('userBar').classList.remove('visible');
+    document.getElementById('loginBanner').style.display = 'flex';
+    document.getElementById('userName').textContent = '';
+    document.getElementById('userAvatar').src = '';
+  }
+
   // Carrega configurações e histórico ao abrir a página
   loadSettings();
   loadHistory();
+  initAuth();
 </script>
 
 <!-- ── Footer ── -->
