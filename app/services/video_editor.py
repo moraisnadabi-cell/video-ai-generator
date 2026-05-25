@@ -693,53 +693,39 @@ def create_video(
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp = Path(tmp_dir)
 
-        # ── 1. Gerar frames PIL ───────────────────────────────────────────
-        logger.info("Gerando frames (PIL)...")
-        list_lines = []
-        img_count  = 0
-
         use_bg_video = bg_video_path and Path(bg_video_path).exists()
 
-        for seg_i, seg in enumerate(segments):
-            palette_idx = seg_i % len(_PALETTES)
-            seg_dur     = max(seg["end"] - seg["start"], 0.1)
-
-            for kf in range(KEYFRAMES):
-                anim_t    = kf / KEYFRAMES
-                frame_dur = round(seg_dur / KEYFRAMES, 4)
-
-                if use_bg_video:
-                    img = _make_caption_overlay(seg["text"], seg_i, len(segments))
-                    p   = tmp / f"f{img_count:06d}.png"
-                    img.save(str(p), "PNG", compress_level=1)
-                else:
-                    img = _make_frame(seg["text"], seg_i, len(segments), palette_idx, anim_t,
-                                      caption_style, seg_i, len(segments), visual_effects)
-                    p   = tmp / f"f{img_count:06d}.jpg"
-                    img.save(str(p), "JPEG", quality=88)
-                list_lines.append(f"file '{p.as_posix()}'")
-                list_lines.append(f"duration {frame_dur}")
-                img_count += 1
-
-        # Repete o último frame (necessário para concat demuxer)
-        ext    = ".png" if use_bg_video else ".jpg"
-        last_p = tmp / f"f{img_count-1:06d}{ext}"
-        list_lines.append(f"file '{last_p.as_posix()}'")
-
-        list_path = tmp / "list.txt"
-        list_path.write_text("\n".join(list_lines), encoding="utf-8")
-
-        # ── 2. Renderizar vídeo ───────────────────────────────────────────
+        # ── 1. Renderizar vídeo ───────────────────────────────────────────
         logger.info("Renderizando vídeo...")
         video_only = tmp / "video.mp4"
 
         if use_bg_video:
-            # Composita fundo real + overlays transparentes
+            # ── Modo Pexels: salva PNGs RGBA e composita com fundo real ───
+            logger.info("Gerando frames RGBA para composição (PIL)...")
+            list_lines = []
+            img_count  = 0
+
+            for seg_i, seg in enumerate(segments):
+                seg_dur   = max(seg["end"] - seg["start"], 0.1)
+                for kf in range(KEYFRAMES):
+                    frame_dur = round(seg_dur / KEYFRAMES, 4)
+                    img = _make_caption_overlay(seg["text"], seg_i, len(segments))
+                    p   = tmp / f"f{img_count:06d}.png"
+                    img.save(str(p), "PNG", compress_level=1)
+                    list_lines.append(f"file '{p.as_posix()}'")
+                    list_lines.append(f"duration {frame_dur}")
+                    img_count += 1
+
+            last_p = tmp / f"f{img_count-1:06d}.png"
+            list_lines.append(f"file '{last_p.as_posix()}'")
+            list_path = tmp / "list.txt"
+            list_path.write_text("\n".join(list_lines), encoding="utf-8")
+
             logger.info("Compositando vídeo real + captions...")
             cmd_v = [
                 ffmpeg, "-y",
-                "-i", str(bg_video_path),                              # fundo já preparado
-                "-f", "concat", "-safe", "0", "-i", str(list_path),   # overlays RGBA
+                "-i", str(bg_video_path),
+                "-f", "concat", "-safe", "0", "-i", str(list_path),
                 "-filter_complex", (
                     f"[0:v]fps={FPS}[bg];"
                     "[1:v]format=rgba[cap];"
@@ -749,20 +735,45 @@ def create_video(
                 "-movflags", "+faststart",
                 str(video_only),
             ]
+            r = subprocess.run(cmd_v, capture_output=True, text=True)
+            if r.returncode != 0:
+                raise RuntimeError(f"Erro FFmpeg: {r.stderr[-500:]}")
+
         else:
-            # Gradiente PIL — encode direto
+            # ── Modo gradiente: pipe rawvideo direto para FFmpeg (sem disco) ──
+            logger.info("Gerando frames (PIL → pipe rawvideo)...")
             cmd_v = [
                 ffmpeg, "-y",
-                "-f", "concat", "-safe", "0", "-i", str(list_path),
-                "-vf", f"fps={FPS}",
+                "-f", "rawvideo", "-vcodec", "rawvideo",
+                "-s", f"{WIDTH}x{HEIGHT}",
+                "-pix_fmt", "rgb24",
+                "-r", str(FPS),
+                "-i", "pipe:0",
                 "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
                 "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                 str(video_only),
             ]
-
-        r = subprocess.run(cmd_v, capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError(f"Erro FFmpeg: {r.stderr[-500:]}")
+            proc = subprocess.Popen(cmd_v, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                for seg_i, seg in enumerate(segments):
+                    palette_idx = seg_i % len(_PALETTES)
+                    seg_dur     = max(seg["end"] - seg["start"], 0.1)
+                    n_frames    = max(1, round(seg_dur * FPS))
+                    for kf in range(KEYFRAMES):
+                        anim_t = kf / KEYFRAMES
+                        img    = _make_frame(seg["text"], seg_i, len(segments), palette_idx,
+                                             anim_t, caption_style, seg_i, len(segments),
+                                             visual_effects)
+                        raw    = img.convert("RGB").tobytes()
+                        frames_this_kf = max(1, n_frames // KEYFRAMES)
+                        for _ in range(frames_this_kf):
+                            proc.stdin.write(raw)
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
+            _, stderr_b = proc.communicate()
+            if proc.returncode != 0:
+                raise RuntimeError(f"Erro FFmpeg: {stderr_b.decode(errors='replace')[-500:]}")
 
         # ── 3. Música ─────────────────────────────────────────────────────
         music_path = None
