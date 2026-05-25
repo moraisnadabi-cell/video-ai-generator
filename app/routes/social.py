@@ -36,7 +36,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_current_user, get_optional_user
 from app.database import get_db
 from app.schemas.social.channel import ChannelResponse, OAuthURLResponse
 from app.schemas.social.video import VideoListResponse, VideoResponse
@@ -57,7 +57,7 @@ router = APIRouter(prefix="/social", tags=["Social Integration"])
     response_class=RedirectResponse,
     status_code=302,
 )
-async def tiktok_login():
+async def tiktok_login(request: Request, current_user: dict | None = Depends(get_current_user)):
     """
     Browser entry point for TikTok OAuth v2.
 
@@ -80,7 +80,7 @@ async def tiktok_login():
         logger.error("[TikTok login] Configuration error: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 
-    result = channel_service.get_oauth_url("tiktok")
+    result = channel_service.get_oauth_url("tiktok", user_id=(current_user or {}).get("id", ""))
 
     logger.info(
         "[TikTok login] Redirecting to TikTok OAuth | "
@@ -101,7 +101,7 @@ async def tiktok_login():
     response_class=RedirectResponse,
     status_code=302,
 )
-async def youtube_login():
+async def youtube_login(request: Request, current_user: dict | None = Depends(get_current_user)):
     """
     Browser entry point for YouTube OAuth 2.0.
 
@@ -114,7 +114,7 @@ async def youtube_login():
     if not client_id:
         raise HTTPException(status_code=500, detail="YOUTUBE_CLIENT_ID is not configured")
 
-    result = channel_service.get_oauth_url("youtube")
+    result = channel_service.get_oauth_url("youtube", user_id=(current_user or {}).get("id", ""))
 
     logger.info(
         "[YouTube login] Redirecting to Google OAuth | "
@@ -298,8 +298,9 @@ def _oauth_result_html(
     response_model=List[ChannelResponse],
     summary="Lista todos os canais conectados",
 )
-async def list_channels(db: AsyncSession = Depends(get_db)):
-    return await channel_service.list_channels(db)
+async def list_channels(db: AsyncSession = Depends(get_db), current_user: dict | None = Depends(get_optional_user)):
+    uid = (current_user or {}).get("id", "")
+    return await channel_service.list_channels(db, user_id=uid)
 
 
 @router.get(

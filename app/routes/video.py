@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_current_user, get_optional_user
 from app.models.video_request import VideoRequest, VideoResponse
 from app.services.ai_script import generate_script, analyze_script, generate_scripts_batch, generate_captions, improve_script
 from app.services.background import prepare_video_background
@@ -635,6 +635,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                 "caption_style": request.caption_style,
                 "filename":      filename,
                 "created_at":    timestamp,
+                "user_id":       current_user.get("id", ""),
             }
             meta_path = OUTPUT_DIR / f"meta_{video_id}_{timestamp}.json"
             meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
@@ -854,9 +855,10 @@ def download_video(filename: str) -> FileResponse:
     summary="Listar vídeos gerados",
     description="Retorna a lista de todos os vídeos MP4 já gerados.",
 )
-def list_videos() -> dict:
-    """Lista todos os vídeos disponíveis, do mais novo ao mais antigo, com thumbnail e meta."""
+def list_videos(current_user: dict | None = Depends(get_optional_user)) -> dict:
+    """Lista vídeos do usuário autenticado (ou todos se não autenticado, para retrocompatibilidade)."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    uid = (current_user or {}).get("id", "")
 
     videos = []
     for f in sorted(
@@ -891,6 +893,12 @@ def list_videos() -> dict:
                     meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 except Exception:
                     pass
+
+        # Filter by user: skip videos that belong to another user.
+        # Videos with no user_id (pre-auth) are visible to everyone.
+        meta_uid = meta.get("user_id", "")
+        if uid and meta_uid and meta_uid != uid:
+            continue
 
         videos.append({
             "filename":     f.name,

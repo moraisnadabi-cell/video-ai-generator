@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class _OAuthState:
     platform: str
+    user_id: str = ""
     created_at: datetime = field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
@@ -48,11 +49,11 @@ def _cleanup_states() -> None:
 
 # ── OAuth initiation ──────────────────────────────────────────────────────────
 
-def get_oauth_url(platform: str) -> Dict[str, Any]:
+def get_oauth_url(platform: str, user_id: str = "") -> Dict[str, Any]:
     _cleanup_states()
 
     state = secrets.token_urlsafe(32)   # 256 bits entropy
-    _pending_states[state] = _OAuthState(platform=platform)
+    _pending_states[state] = _OAuthState(platform=platform, user_id=user_id)
 
     if platform == "youtube":
         url = yt_auth.get_auth_url(state)
@@ -71,7 +72,7 @@ def get_oauth_url(platform: str) -> Dict[str, Any]:
 # ── OAuth callback ────────────────────────────────────────────────────────────
 
 async def handle_oauth_callback(
-    platform: str, code: str, state: str, db: AsyncSession
+    platform: str, code: str, state: str, db: AsyncSession, user_id: str = ""
 ) -> SocialChannel:
     _cleanup_states()
 
@@ -99,6 +100,8 @@ async def handle_oauth_callback(
         )
         raise ValueError(f"OAuth state platform mismatch: expected {pending.platform!r}, got {platform!r}")
 
+    # Prefer user_id from the state (stored at OAuth start); fall back to caller-supplied value
+    resolved_user_id = pending.user_id or user_id
     del _pending_states[state]
     logger.info("[OAuth] Callback received | platform=%s state=%s…", platform, state[:8])
 
@@ -152,6 +155,8 @@ async def handle_oauth_callback(
         channel.handle           = info.get("handle", channel.handle)
         channel.thumbnail_url    = info.get("thumbnail_url", channel.thumbnail_url)
         channel.is_active        = True
+        if resolved_user_id:
+            channel.user_id = resolved_user_id
         logger.info(
             "[OAuth] Re-connected channel | platform=%s name=%r id=%s",
             platform, channel.name, channel.id,
@@ -166,6 +171,7 @@ async def handle_oauth_callback(
             access_token=access,
             refresh_token=refresh,
             token_expires_at=expires_at,
+            user_id=resolved_user_id or None,
         )
         db.add(channel)
         logger.info(
@@ -222,12 +228,13 @@ async def ensure_valid_token(channel: SocialChannel, db: AsyncSession) -> str:
 
 # ── CRUD ──────────────────────────────────────────────────────────────────────
 
-async def list_channels(db: AsyncSession) -> List[SocialChannel]:
-    result = await db.execute(
-        select(SocialChannel)
-        .where(SocialChannel.is_active == True)
-        .order_by(SocialChannel.created_at)
-    )
+async def list_channels(db: AsyncSession, user_id: str | None = None) -> List[SocialChannel]:
+    q = select(SocialChannel).where(SocialChannel.is_active == True)
+    if user_id:
+        q = q.where(
+            (SocialChannel.user_id == user_id) | (SocialChannel.user_id == None)
+        )
+    result = await db.execute(q.order_by(SocialChannel.created_at))
     return list(result.scalars().all())
 
 
