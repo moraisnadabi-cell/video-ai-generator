@@ -1,7 +1,12 @@
-"""Authentication routes — Supabase OAuth (Google)."""
+"""Authentication routes — Supabase OAuth (Google) with PKCE."""
 from __future__ import annotations
-import os
+import base64
+import hashlib
 import logging
+import os
+import secrets
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse, HTMLResponse
 from app.auth.supabase_client import get_supabase
@@ -10,37 +15,69 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _COOKIE_MAX_AGE = 60 * 60 * 24 * 7  # 7 dias
+_VERIFIER_MAX_AGE = 60 * 10          # 10 minutos
 
 
 def _base_url() -> str:
     return os.getenv("BASE_URL", "http://localhost:8000").rstrip("/")
 
 
+def _pkce_pair() -> tuple[str, str]:
+    """Returns (code_verifier, code_challenge) for PKCE S256."""
+    verifier = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
+    digest   = hashlib.sha256(verifier.encode()).digest()
+    challenge = base64.urlsafe_b64encode(digest).decode().rstrip("=")
+    return verifier, challenge
+
 
 @router.get("/login", include_in_schema=True, summary="Inicia login com Google via Supabase")
 async def login():
-    """Redireciona o browser para o fluxo OAuth do Google via Supabase."""
+    """Redireciona o browser para o fluxo OAuth do Google via Supabase (PKCE)."""
     supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
     redirect_to  = f"{_base_url()}/auth/callback"
-    from urllib.parse import urlencode
-    params = urlencode({"provider": "google", "redirect_to": redirect_to})
+
+    verifier, challenge = _pkce_pair()
+
+    params = urlencode({
+        "provider":             "google",
+        "redirect_to":          redirect_to,
+        "code_challenge":       challenge,
+        "code_challenge_method": "s256",
+    })
     oauth_url = f"{supabase_url}/auth/v1/authorize?{params}"
-    return RedirectResponse(url=oauth_url, status_code=302)
+
+    response = RedirectResponse(url=oauth_url, status_code=302)
+    response.set_cookie(
+        key="pkce_verifier",
+        value=verifier,
+        max_age=_VERIFIER_MAX_AGE,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+    )
+    return response
 
 
 @router.get("/callback", include_in_schema=False)
 async def callback(request: Request):
     """
     Supabase redireciona aqui após autenticação com Google.
-    Troca o code por sessão e salva token em cookie seguro.
+    Troca o code por sessão usando PKCE e salva tokens em cookies seguros.
     """
-    code = request.query_params.get("code")
+    code         = request.query_params.get("code")
+    code_verifier = request.cookies.get("pkce_verifier")
+
     if not code:
         return HTMLResponse(_error_html("Código de autorização não recebido."), status_code=400)
 
+    if not code_verifier:
+        return HTMLResponse(_error_html("Sessão de autenticação expirada. Tente novamente."), status_code=400)
+
     try:
         sb = get_supabase()
-        session = sb.auth.exchange_code_for_session({"auth_code": code})
+        session = sb.auth.exchange_code_for_session(
+            {"auth_code": code, "code_verifier": code_verifier}
+        )
         access_token  = session.session.access_token
         refresh_token = session.session.refresh_token
         user          = session.user
@@ -48,6 +85,8 @@ async def callback(request: Request):
         logger.info("[Auth] Login bem-sucedido | user=%s email=%s", user.id, user.email)
 
         response = RedirectResponse(url="/", status_code=302)
+        # Remove o verifier usado
+        response.delete_cookie("pkce_verifier")
         response.set_cookie(
             key="sb_access_token",
             value=access_token,
