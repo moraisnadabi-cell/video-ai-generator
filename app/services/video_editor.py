@@ -722,7 +722,8 @@ def create_video(
                 img_count += 1
 
         # Repete o último frame (necessário para concat demuxer)
-        last_p = tmp / f"f{img_count-1:06d}.bmp"
+        ext    = ".png" if use_bg_video else ".bmp"
+        last_p = tmp / f"f{img_count-1:06d}{ext}"
         list_lines.append(f"file '{last_p.as_posix()}'")
 
         list_path = tmp / "list.txt"
