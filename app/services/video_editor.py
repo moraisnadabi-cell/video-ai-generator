@@ -740,37 +740,45 @@ def create_video(
                 raise RuntimeError(f"Erro FFmpeg: {r.stderr[-500:]}")
 
         else:
-            # ── Modo gradiente: concat de JPEGs com 1 frame por segmento ──
-            logger.info("Gerando frames JPEG (PIL)...")
-            list_lines = ["ffconcat version 1.0"]
-
-            for seg_i, seg in enumerate(segments):
-                palette_idx = seg_i % len(_PALETTES)
-                seg_dur     = max(seg["end"] - seg["start"], 0.1)
-                img = _make_frame(seg["text"], seg_i, len(segments), palette_idx,
-                                  0.5, caption_style, seg_i, len(segments), visual_effects)
-                p   = tmp / f"f{seg_i:06d}.jpg"
-                img.convert("RGB").save(str(p), "JPEG", quality=85)
-                list_lines.append(f"file '{p.as_posix()}'")
-                list_lines.append(f"duration {seg_dur:.4f}")
-
-            # Repete último frame sem duration (exigido pelo concat demuxer)
-            list_lines.append(f"file '{(tmp / f'f{len(segments)-1:06d}.jpg').as_posix()}'")
-
-            list_path = tmp / "list.txt"
-            list_path.write_text("\n".join(list_lines), encoding="utf-8")
+            # ── Modo gradiente: image2pipe PNG → FFmpeg stdin ──────────────
+            logger.info("Gerando frames PNG (image2pipe)...")
+            import io as _io
 
             cmd_v = [
                 ffmpeg, "-y",
-                "-f", "concat", "-safe", "0", "-i", str(list_path),
+                "-f", "image2pipe", "-vcodec", "png",
                 "-r", str(FPS),
+                "-i", "pipe:0",
                 "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
                 "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                 str(video_only),
             ]
-            r = subprocess.run(cmd_v, capture_output=True, text=True)
-            if r.returncode != 0:
-                raise RuntimeError(f"Erro FFmpeg: {r.stderr[-500:]}")
+            proc = subprocess.Popen(
+                cmd_v,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            try:
+                for seg_i, seg in enumerate(segments):
+                    palette_idx = seg_i % len(_PALETTES)
+                    seg_dur     = max(seg["end"] - seg["start"], 0.1)
+                    n_frames    = max(1, round(seg_dur * FPS))
+                    img = _make_frame(
+                        seg["text"], seg_i, len(segments), palette_idx,
+                        0.5, caption_style, seg_i, len(segments), visual_effects,
+                    ).convert("RGB")
+                    buf = _io.BytesIO()
+                    img.save(buf, "PNG", compress_level=1)
+                    png_bytes = buf.getvalue()
+                    for _ in range(n_frames):
+                        proc.stdin.write(png_bytes)
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
+            _, stderr_b = proc.communicate(timeout=300)
+            if proc.returncode != 0:
+                raise RuntimeError(f"Erro FFmpeg: {stderr_b.decode(errors='replace')[-500:]}")
 
         # ── 3. Música ─────────────────────────────────────────────────────
         music_path = None
