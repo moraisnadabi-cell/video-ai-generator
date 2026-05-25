@@ -134,7 +134,9 @@ from app.routes import world_model_routes                             # noqa: E4
 from app.routes import business_intel_routes                          # noqa: E402
 from app.routes import enterprise_routes                              # noqa: E402
 from app.routes import global_mesh_routes                             # noqa: E402
+from app.auth import routes as auth_routes                            # noqa: E402
 
+app.include_router(auth_routes.router)
 app.include_router(video_routes.router, prefix="/video", tags=["video"])
 app.include_router(social_routes.router)
 app.include_router(analytics_routes.router)
