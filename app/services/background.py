@@ -245,7 +245,9 @@ def _build_one_pass_background(
             "-pix_fmt", "yuv420p", "-an",
             str(output_path),
         ]
-        subprocess.run(fallback_cmd, capture_output=True)
+        r2 = subprocess.run(fallback_cmd, capture_output=True, text=True)
+        if r2.returncode != 0:
+            logger.error(f"Fundo fallback também falhou: {r2.stderr[-300:]}")
 
     return output_path
 
@@ -297,6 +299,12 @@ def prepare_video_background(
     # Processa todos em um único passo FFmpeg com transições xfade
     logger.info(f"Processando {len(raw_clips)} clipes + transições em 1 passo...")
     _build_one_pass_background(raw_clips, duration, output_path, ffmpeg)
+
+    # Valida que o arquivo gerado é um MP4 válido (não corrompido)
+    if not output_path.exists() or output_path.stat().st_size < 10_000:
+        logger.warning("Fundo inválido ou muito pequeno — usando gradiente")
+        return None
+
     return output_path
 
 
