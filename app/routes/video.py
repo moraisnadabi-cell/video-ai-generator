@@ -672,11 +672,24 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                         )
                         return _result.get("video_id"), _result.get("url")
 
-                yt_video_id, yt_url = _asyncio.run(_do_yt_upload())
+                # Run async code from sync context safely
+                try:
+                    loop = _asyncio.get_event_loop()
+                    if loop.is_running():
+                        import concurrent.futures as _cf
+                        with _cf.ThreadPoolExecutor(max_workers=1) as _ex:
+                            yt_video_id, yt_url = _ex.submit(
+                                lambda: _asyncio.run(_do_yt_upload())
+                            ).result(timeout=120)
+                    else:
+                        yt_video_id, yt_url = loop.run_until_complete(_do_yt_upload())
+                except RuntimeError:
+                    yt_video_id, yt_url = _asyncio.run(_do_yt_upload())
+
                 if yt_url:
                     logger.info(f"[{video_id}] YouTube upload automático: {yt_url}")
             except Exception as _yt_exc:
-                logger.warning(f"[{video_id}] Auto-upload YouTube falhou: {_yt_exc}")
+                logger.warning(f"[{video_id}] Auto-upload YouTube falhou: {_yt_exc}", exc_info=True)
 
         return VideoResponse(
             success=True,
