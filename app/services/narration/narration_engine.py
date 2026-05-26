@@ -92,7 +92,11 @@ def _generate_ssml_audio(
 
     # 4. TTS com SSML via edge-tts
     raw_path = output_path.with_stem(output_path.stem + "_raw")
-    _call_edge_tts_ssml(ssml, str(raw_path))
+    try:
+        _call_edge_tts_ssml(ssml, str(raw_path))
+    except Exception as ssml_err:
+        logger.warning(f"SSML TTS falhou ({ssml_err}), usando plain TTS como fallback...")
+        return _generate_plain_audio(text, profile, voice_name, output_path, enhance, ffmpeg)
 
     # 5. Pitch-shift (se o perfil pede masculino via Francisca)
     pitch_semitones = profile.get("pitch_shift")
@@ -135,8 +139,14 @@ def _generate_plain_audio(
         "--write-media", str(raw_path),
     ]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    if r.returncode != 0:
-        raise RuntimeError(f"edge-tts falhou: {r.stderr}")
+    if r.returncode != 0 or not raw_path.exists() or raw_path.stat().st_size < 500:
+        logger.warning(f"edge-tts falhou (code {r.returncode}), tentando gTTS...")
+        try:
+            from app.services.tts import _gtts_fallback
+            lang = "-".join(voice_name.split("-")[:2]) if "-" in voice_name else "pt-BR"
+            _gtts_fallback(text, raw_path, language=lang)
+        except Exception as gtts_err:
+            raise RuntimeError(f"edge-tts falhou: {r.stderr} | gTTS também falhou: {gtts_err}")
 
     pitch_semitones = profile.get("pitch_shift")
     if pitch_semitones and raw_path.exists():
@@ -156,14 +166,48 @@ def _generate_plain_audio(
 
 
 def _call_edge_tts_ssml(ssml: str, output_path: str) -> None:
-    """Chama edge-tts com SSML via subprocess."""
-    cmd = [
-        sys.executable, "-m", "edge_tts",
-        "--ssml", ssml,
-        "--write-media", output_path,
-    ]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-    if r.returncode != 0:
-        raise RuntimeError(f"edge-tts SSML falhou: {r.stderr[-300:]}")
-    if not Path(output_path).exists():
-        raise RuntimeError("Arquivo de áudio SSML não foi gerado.")
+    """
+    Chama edge-tts com SSML via Python async API com timeout de 120s.
+    edge-tts 7.x envolve qualquer texto em <speak><voice><prosody>, então extraímos
+    o voice name e o body interno do nosso SSML para evitar encapsulamento duplo.
+    """
+    import asyncio
+    import re
+    try:
+        import edge_tts
+    except ImportError:
+        raise RuntimeError("Pacote edge-tts não instalado. Execute: pip install edge-tts")
+
+    # Extrai voice name do atributo name="..." na tag <voice>
+    voice_match = re.search(r'<voice\s+name="([^"]+)"', ssml)
+    voice_name = voice_match.group(1) if voice_match else "pt-BR-FranciscaNeural"
+
+    # Extrai conteúdo interno entre <voice ...> e </voice>
+    body_match = re.search(r'<voice[^>]+>(.*?)</voice\s*>', ssml, re.DOTALL)
+    if body_match:
+        inner_body = body_match.group(1).strip()
+    else:
+        # Remove wrapper <speak>...</speak> e usa o conteúdo restante
+        inner_body = re.sub(r'</?speak[^>]*>', '', ssml).strip()
+
+    async def _run():
+        communicate = edge_tts.Communicate(text=inner_body, voice=voice_name)
+        await asyncio.wait_for(communicate.save(output_path), timeout=120)
+
+    try:
+        asyncio.run(_run())
+    except asyncio.TimeoutError:
+        raise RuntimeError("edge-tts SSML: timeout após 120s — serviço não respondeu")
+    except RuntimeError as e:
+        if "cannot run nested" in str(e).lower() or "running event loop" in str(e).lower():
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                try:
+                    pool.submit(asyncio.run, _run()).result(timeout=150)
+                except concurrent.futures.TimeoutError:
+                    raise RuntimeError("edge-tts SSML: timeout no ThreadPoolExecutor")
+        else:
+            raise
+
+    if not Path(output_path).exists() or Path(output_path).stat().st_size < 500:
+        raise RuntimeError("edge-tts SSML não gerou arquivo de áudio válido.")

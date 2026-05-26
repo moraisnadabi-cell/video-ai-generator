@@ -161,8 +161,8 @@ def generate_intro(
                 "-pix_fmt", "yuv420p", "-an",
                 str(clip_path),
             ]
-            r_clip = subprocess.run(clip_cmd, capture_output=True, text=True)
-            if r_clip.returncode == 0 and clip_path.exists():
+            r_clip = subprocess.run(clip_cmd, capture_output=True, text=True, timeout=30)
+            if r_clip.returncode == 0 and clip_path.exists() and clip_path.stat().st_size > 1000:
                 clip_paths.append(clip_path)
             else:
                 logger.error(f"Intro clip {i} falhou: {r_clip.stderr[-200:]}")
@@ -179,7 +179,7 @@ def generate_intro(
         r_concat = subprocess.run(
             [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(list_path),
              "-c", "copy", str(concat_path)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, timeout=60,
         )
         if r_concat.returncode != 0:
             raise RuntimeError(f"Intro concat falhou: {r_concat.stderr[-300:]}")
@@ -191,7 +191,7 @@ def generate_intro(
              "-t", str(duration),
              "-c:v", "copy", "-c:a", "aac", "-b:a", "96k",
              str(output_path)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, timeout=60,
         )
         if r_audio.returncode != 0:
             raise RuntimeError(f"Intro audio falhou: {r_audio.stderr[-300:]}")
@@ -312,8 +312,8 @@ def generate_outro(
                 "-pix_fmt", "yuv420p", "-an",
                 str(clip_path),
             ]
-            r_clip = subprocess.run(clip_cmd, capture_output=True, text=True)
-            if r_clip.returncode == 0 and clip_path.exists():
+            r_clip = subprocess.run(clip_cmd, capture_output=True, text=True, timeout=30)
+            if r_clip.returncode == 0 and clip_path.exists() and clip_path.stat().st_size > 1000:
                 clip_paths.append(clip_path)
             else:
                 logger.error(f"Outro clip {i} falhou: {r_clip.stderr[-200:]}")
@@ -330,7 +330,7 @@ def generate_outro(
         r_concat = subprocess.run(
             [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(list_path),
              "-c", "copy", str(concat_path)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, timeout=60,
         )
         if r_concat.returncode != 0:
             raise RuntimeError(f"Outro concat falhou: {r_concat.stderr[-300:]}")
@@ -342,7 +342,7 @@ def generate_outro(
              "-t", str(duration),
              "-c:v", "copy", "-c:a", "aac", "-b:a", "96k",
              str(output_path)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, timeout=60,
         )
         if r_audio.returncode != 0:
             raise RuntimeError(f"Outro audio falhou: {r_audio.stderr[-300:]}")
@@ -390,13 +390,14 @@ def concat_with_intro_outro(
         "-filter_complex", filter_str,
         "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+        "-threads", "1",
         "-c:a", "aac", "-b:a", "128k",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         str(output_path),
     ]
 
     logger.info(f"Concatenando {len(parts)} partes: {[p.name for p in parts]}")
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
         logger.error(f"Concat falhou: {r.stderr[-400:]}")
         import shutil

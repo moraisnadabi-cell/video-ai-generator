@@ -446,7 +446,7 @@ def _generate_ambient_music(output_path: Path, duration: float, ffmpeg: str) -> 
         "-af", f"aecho=0.6:0.7:800:0.25,lowpass=f=1200,afade=t=out:st={fade:.1f}:d=2",
         "-c:a", "aac", "-b:a", "96k", str(output_path),
     ]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     return output_path if r.returncode == 0 else None
 
 
@@ -537,11 +537,12 @@ def create_preview(
             "-f", "concat", "-safe", "0", "-i", str(list_path),
             "-vf", f"fps={PF},scale={PW}:{PH}",
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "32",
+            "-threads", "1",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-            "-an",   # sem áudio
+            "-an",
             str(out_path),
         ]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
         if r.returncode != 0:
             raise RuntimeError(f"Preview falhou: {r.stderr[-300:]}")
 
@@ -571,10 +572,11 @@ def export_multi_platform(video_path: Path, ffmpeg: str) -> dict:
             ffmpeg, "-y", "-i", str(video_path),
             "-vf", "crop=1080:1080:0:420,setsar=1",
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+            "-threads", "1",
             "-c:a", "copy", "-movflags", "+faststart",
             str(sq_path),
         ]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         if r.returncode == 0:
             logger.info(f"Exportado 1:1: {sq_path.name}")
             return sq_path
@@ -591,10 +593,11 @@ def export_multi_platform(video_path: Path, ffmpeg: str) -> dict:
                 "[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1"
             ),
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+            "-threads", "1",
             "-c:a", "copy", "-movflags", "+faststart",
             str(wide_path),
         ]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         if r.returncode == 0:
             logger.info(f"Exportado 16:9: {wide_path.name}")
             return wide_path
@@ -622,7 +625,7 @@ def extract_thumbnail(video_path: Path, ffmpeg: str) -> Path | None:
         "-q:v", "3",
         str(out),
     ]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
     if r.returncode == 0 and out.exists():
         return out
     return None
@@ -650,11 +653,12 @@ def apply_logo_overlay(
         "-filter_complex",
         f"[1:v]scale={logo_w}:-1,format=rgba[logo];[0:v][logo]overlay={overlay}",
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+        "-threads", "1",
         "-c:a", "copy", "-movflags", "+faststart",
         str(output_path),
     ]
 
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
     if r.returncode != 0:
         raise RuntimeError(f"Logo overlay falhou: {r.stderr[-400:]}")
 
@@ -728,18 +732,23 @@ def create_video(
                 "-f", "concat", "-safe", "0", "-i", str(list_path),
                 "-filter_complex", (
                     f"[0:v]fps={FPS}[bg];"
-                    "[1:v]format=rgba[cap];"
-                    "[bg][cap]overlay=0:0:shortest=1,format=yuv420p"
+                    f"[1:v]format=rgba,fps={FPS}[cap];"
+                    "[bg][cap]overlay=0:0,format=yuv420p"
                 ),
+                "-t", f"{dur:.3f}",
                 "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
                 "-movflags", "+faststart",
                 str(video_only),
             ]
-            r = subprocess.run(cmd_v, capture_output=True, text=True)
-            if r.returncode != 0:
-                raise RuntimeError(f"Erro FFmpeg: {r.stderr[-500:]}")
+            r = subprocess.run(cmd_v, capture_output=True, text=True, timeout=300)
+            if r.returncode != 0 or not video_only.exists() or video_only.stat().st_size < 5000:
+                logger.warning(
+                    f"Composite com fundo real falhou (code {r.returncode}), "
+                    f"usando gradiente como fallback... stderr={r.stderr[:300]}"
+                )
+                use_bg_video = False  # fallback para gradiente abaixo
 
-        else:
+        if not use_bg_video:
             # ── Modo gradiente: 1 clip por segmento → concat de vídeos ───
             logger.info("Gerando clips por segmento...")
             clip_paths = []
@@ -771,12 +780,12 @@ def create_video(
                     "-pix_fmt", "yuv420p", "-an",
                     str(clip_path),
                 ]
-                r_clip = subprocess.run(clip_cmd, capture_output=True, encoding="utf-8", errors="replace")
+                r_clip = subprocess.run(clip_cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
 
-                if r_clip.returncode == 0 and clip_path.exists():
+                if r_clip.returncode == 0 and clip_path.exists() and clip_path.stat().st_size > 1000:
                     clip_paths.append(clip_path)
                 else:
-                    logger.error(f"Clip {seg_i} FALHOU | code={r_clip.returncode} | {r_clip.stderr[-300:]}")
+                    logger.error(f"Clip {seg_i} FALHOU | code={r_clip.returncode} | size={clip_path.stat().st_size if clip_path.exists() else 'MISSING'} | {r_clip.stderr[-300:]}")
 
             if not clip_paths:
                 raise RuntimeError("Nenhum clipe de segmento gerado")
@@ -792,10 +801,13 @@ def create_video(
                 "-f", "concat", "-safe", "0", "-i", str(clips_txt),
                 "-c", "copy", "-movflags", "+faststart",
                 str(video_only),
-            ], capture_output=True, text=True)
+            ], capture_output=True, text=True, timeout=300)
 
             if r.returncode != 0:
-                raise RuntimeError(f"Erro FFmpeg: {r.stderr[-500:]}")
+                # Mostra início + fim do stderr para capturar tanto o erro quanto o contexto
+                err = r.stderr
+                diag = (err[:800] + "\n...\n" + err[-800:]) if len(err) > 1600 else err
+                raise RuntimeError(f"Erro FFmpeg concat (code {r.returncode}):\n{diag}")
 
         # ── 3. Música ─────────────────────────────────────────────────────
         music_path = None
@@ -842,9 +854,9 @@ def create_video(
             cmd_mix = None
 
         if cmd_mix:
-            r2 = subprocess.run(cmd_mix, capture_output=True, text=True)
+            r2 = subprocess.run(cmd_mix, capture_output=True, text=True, timeout=300)
             if r2.returncode != 0:
-                logger.warning(f"Mix falhou: {r2.stderr[-200:]}")
+                logger.warning(f"Mix falhou (code {r2.returncode}): {r2.stderr[-400:]}")
                 shutil.copy2(video_only, out_path)
 
     kb = out_path.stat().st_size // 1024

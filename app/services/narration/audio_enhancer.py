@@ -46,7 +46,7 @@ def pitch_shift_to_male(
         "-ar", "44100", "-ac", "2",
         str(output_path),
     ]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     if r.returncode != 0:
         logger.warning(f"Pitch shift falhou: {r.stderr[-150:]}")
         import shutil
@@ -104,7 +104,7 @@ def enhance_audio(
         str(output_path),
     ]
 
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
     if r.returncode != 0:
         logger.warning(f"Audio enhance falhou, usando bruto: {r.stderr[-200:]}")
         import shutil

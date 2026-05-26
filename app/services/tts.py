@@ -166,14 +166,13 @@ def _elevenlabs_tts(
     narrator: str = "",
     voice_gender: str = "feminina",
 ) -> Path:
-    """Gera narração via ElevenLabs API (eleven_multilingual_v2)."""
+    """Gera narração via ElevenLabs API (eleven_multilingual_v2) com 1 retry."""
     import requests as _req
 
     api_key = os.getenv("ELEVENLABS_API_KEY", "")
     if not api_key:
         raise RuntimeError("ELEVENLABS_API_KEY não configurada")
 
-    # Resolve voice_id
     gender_map = _EL_VOICES.get(voice_gender, _EL_VOICES["feminina"])
     voice_id = (
         os.getenv("ELEVENLABS_VOICE_ID")
@@ -182,34 +181,72 @@ def _elevenlabs_tts(
     )
 
     settings = _EL_SETTINGS.get(narrator, {"stability": 0.55, "similarity_boost": 0.75, "style": 0.0})
-
-    resp = _req.post(
-        f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
-        headers={"Accept": "audio/mpeg", "Content-Type": "application/json", "xi-api-key": api_key},
-        json={
-            "text": text,
-            "model_id": "eleven_multilingual_v2",
-            "voice_settings": {
-                "stability":        settings["stability"],
-                "similarity_boost": settings["similarity_boost"],
-                "style":            settings.get("style", 0.0),
-                "use_speaker_boost": True,
-            },
+    payload = {
+        "text": text,
+        "model_id": "eleven_multilingual_v2",
+        "voice_settings": {
+            "stability":        settings["stability"],
+            "similarity_boost": settings["similarity_boost"],
+            "style":            settings.get("style", 0.0),
+            "use_speaker_boost": True,
         },
-        timeout=90,
-    )
-    resp.raise_for_status()
+    }
+    headers = {"Accept": "audio/mpeg", "Content-Type": "application/json", "xi-api-key": api_key}
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 
-    mp3_path = output_path.with_suffix(".mp3")
-    mp3_path.write_bytes(resp.content)
-    if mp3_path.stat().st_size < 1000:
-        raise RuntimeError("ElevenLabs retornou áudio vazio")
-    logger.info(f"ElevenLabs TTS: {mp3_path.name} ({mp3_path.stat().st_size // 1024} KB)")
-    return mp3_path
+    last_err: Exception | None = None
+    for attempt in range(2):
+        try:
+            resp = _req.post(url, headers=headers, json=payload, timeout=90)
+            if resp.status_code == 429:
+                # Cota esgotada — não adianta retry
+                raise RuntimeError(f"ElevenLabs: cota esgotada (429). Usando fallback.")
+            resp.raise_for_status()
+            mp3_path = output_path.with_suffix(".mp3")
+            mp3_path.write_bytes(resp.content)
+            if mp3_path.stat().st_size < 1000:
+                raise RuntimeError("ElevenLabs retornou áudio vazio")
+            logger.info(f"ElevenLabs TTS: {mp3_path.name} ({mp3_path.stat().st_size // 1024} KB)")
+            return mp3_path
+        except RuntimeError:
+            raise
+        except Exception as e:
+            last_err = e
+            if attempt == 0:
+                logger.warning(f"ElevenLabs tentativa 1 falhou ({e}), retrying...")
+                import time as _t; _t.sleep(2)
+
+    raise RuntimeError(f"ElevenLabs falhou após 2 tentativas: {last_err}")
+
+
+def _edge_tts_ssml_async(ssml: str, output_path: Path, timeout: int = 120) -> None:
+    """Chama edge-tts Python API com SSML e timeout para evitar trava."""
+    import asyncio
+    import edge_tts as _etts
+
+    async def _run():
+        comm = _etts.Communicate(text=ssml)
+        await asyncio.wait_for(comm.save(str(output_path)), timeout=timeout)
+
+    try:
+        asyncio.run(_run())
+    except asyncio.TimeoutError:
+        raise RuntimeError(f"edge-tts SSML timeout após {timeout}s")
+    except RuntimeError as e:
+        if "cannot run nested" in str(e).lower() or "running event loop" in str(e).lower():
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                try:
+                    pool.submit(asyncio.run, _run()).result(timeout=timeout + 30)
+                except concurrent.futures.TimeoutError:
+                    raise RuntimeError("edge-tts SSML timeout no executor")
+        else:
+            raise
 
 
 def _gtts_fallback(text: str, output_path: Path, language: str = "pt-BR") -> Path:
     """gTTS fallback quando edge-tts é bloqueado pelo servidor (ex: Railway)."""
+    import socket
     from gtts import gTTS
     _lang_map = {
         "pt-BR": ("pt", "com.br"),
@@ -220,9 +257,15 @@ def _gtts_fallback(text: str, output_path: Path, language: str = "pt-BR") -> Pat
         "es-ES": ("es", "es"),
     }
     lang_code, tld = _lang_map.get(language, ("pt", "com.br"))
-    tts = gTTS(text=text, lang=lang_code, tld=tld, slow=False)
-    mp3_path = output_path.with_suffix(".mp3")
-    tts.save(str(mp3_path))
+    # gTTS não expõe timeout nativo — seta timeout de socket globalmente por 60s
+    old_timeout = socket.getdefaulttimeout()
+    socket.setdefaulttimeout(60)
+    try:
+        tts = gTTS(text=text, lang=lang_code, tld=tld, slow=False)
+        mp3_path = output_path.with_suffix(".mp3")
+        tts.save(str(mp3_path))
+    finally:
+        socket.setdefaulttimeout(old_timeout)
     if not mp3_path.exists() or mp3_path.stat().st_size < 1000:
         raise RuntimeError("gTTS gerou arquivo vazio")
     logger.info(f"gTTS: {mp3_path.name} ({mp3_path.stat().st_size // 1024} KB)")
@@ -274,13 +317,20 @@ def generate_audio(
     use_ssml = profile.get("use_ssml", False) if profile else False
 
     if use_ssml:
-        # Usa a API Python do edge-tts para suporte a SSML (timing de comédia)
+        # edge-tts 7.x CLI não tem --ssml; usa a API Python com timeout
         ssml = _text_to_comedy_ssml(text, voice_name, rate_str, pitch_str)
-        cmd = [
-            sys.executable, "-m", "edge_tts",
-            "--ssml", ssml,
-            "--write-media", str(output_path),
-        ]
+        try:
+            _edge_tts_ssml_async(ssml, output_path)
+        except Exception as ssml_err:
+            logger.warning(f"edge-tts SSML falhou ({ssml_err}), tentando gTTS...")
+            try:
+                return _gtts_fallback(text, output_path, language)
+            except Exception as gtts_err:
+                raise RuntimeError(f"SSML falhou: {ssml_err} | gTTS também falhou: {gtts_err}")
+        if not output_path.exists() or output_path.stat().st_size < 500:
+            logger.warning("edge-tts SSML gerou arquivo vazio, usando gTTS...")
+            return _gtts_fallback(text, output_path, language)
+        return output_path
     else:
         cmd = [
             sys.executable, "-m", "edge_tts",

@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import queue
+import shutil
 import threading
 import time
 import uuid
@@ -47,6 +48,15 @@ _progress: dict[str, queue.Queue] = {}
 
 # ── Batch queues (batch_id → Queue) ──────────────────────────────────────────
 _batch_queues: dict[str, queue.Queue] = {}
+
+# ── Semaphore: limita gerações de vídeo concorrentes ─────────────────────────
+# Cada geração usa ~1 CPU core + 300–600 MB RAM com FFmpeg.
+# 3 slots = seguro até ~2 GB RAM livre; ajuste via env MAX_CONCURRENT_VIDEOS.
+_MAX_CONCURRENT = int(os.getenv("MAX_CONCURRENT_VIDEOS", "3"))
+_video_semaphore = threading.Semaphore(_MAX_CONCURRENT)
+
+# ── Espaço mínimo em disco antes de aceitar geração ──────────────────────────
+_MIN_FREE_MB = int(os.getenv("MIN_FREE_DISK_MB", "400"))
 
 
 def _process_batch(batch_id: str, topics: list, settings: dict) -> None:
@@ -426,6 +436,22 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
     """
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+    # ── Guarda de espaço em disco ─────────────────────────────────────────────
+    free_mb = shutil.disk_usage(OUTPUT_DIR).free // (1024 * 1024)
+    if free_mb < _MIN_FREE_MB:
+        logger.error(f"Disco cheio: apenas {free_mb} MB livres (mínimo {_MIN_FREE_MB} MB)")
+        raise HTTPException(
+            status_code=503,
+            detail=f"Servidor sem espaço em disco ({free_mb} MB livres). Tente mais tarde.",
+        )
+
+    # ── Limita concorrência ───────────────────────────────────────────────────
+    if not _video_semaphore.acquire(blocking=False):
+        raise HTTPException(
+            status_code=429,
+            detail=f"Servidor ocupado ({_MAX_CONCURRENT} vídeos sendo gerados). Tente novamente em alguns minutos.",
+        )
+
     video_id = uuid.uuid4().hex[:10]
     timestamp = int(time.time())
     filename = f"video_{video_id}_{timestamp}.mp4"
@@ -435,6 +461,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
     logger.info(f"[{video_id}] Iniciando geração | tema='{request.topic}' | dur={request.duration}s | job={jid or 'sem SSE'}")
 
     audio_path = OUTPUT_DIR / f"audio_{video_id}_{timestamp}.mp3"
+    bg_video_path_ref: list[Path] = []   # mutável para o finally poder limpar
 
     try:
         # ── 1. Roteiro ────────────────────────────────────────────────────
@@ -520,13 +547,14 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                         ffmpeg=ffmpeg_bin,
                         tmp_dir=bg_tmp,
                     )
+                    if bg_video_path:
+                        bg_video_path_ref.append(Path(bg_video_path))
                     _emit(jid, "background", "Fundo real pronto ✓", 48)
                 except Exception as e:
                     _emit(jid, "background", "Fundo real indisponível, usando gradiente", 48)
                     logger.warning(f"[{video_id}] Fundo real falhou: {e}")
                 finally:
-                    import shutil as _sh
-                    _sh.rmtree(bg_tmp, ignore_errors=True)
+                    shutil.rmtree(bg_tmp, ignore_errors=True)
             else:
                 _emit(jid, "background", "Usando gradiente animado (PEXELS_API_KEY ausente)", 48)
         else:
@@ -556,18 +584,16 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
             music_volume=request.music_volume,
             visual_effects=request.visual_effects or [],
         )
-        _emit(jid, "render", "Vídeo renderizado ✓", 72)
 
-        if bg_video_path and Path(bg_video_path).exists():
-            Path(bg_video_path).unlink(missing_ok=True)
+        if not output_path.exists() or output_path.stat().st_size < 10_000:
+            raise RuntimeError("Vídeo gerado está corrompido ou vazio — FFmpeg pode ter falhado silenciosamente.")
+
+        _emit(jid, "render", "Vídeo renderizado ✓", 72)
 
         # ── 5. Legenda SRT ────────────────────────────────────────────────
         _emit(jid, "subtitle", "Gerando legendas SRT...", 76)
         save_srt(script=script, output_path=output_path, duration=int(actual_duration))
         _emit(jid, "subtitle", "Legendas geradas ✓", 80)
-
-        if final_audio_path and Path(final_audio_path).exists():
-            Path(final_audio_path).unlink(missing_ok=True)
 
         # ── 6. Intro + Outro ──────────────────────────────────────────────
         if request.add_intro or request.add_outro:
@@ -719,6 +745,15 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
             status_code=500,
             detail="Erro interno inesperado. Verifique os logs do servidor.",
         ) from exc
+
+    finally:
+        _video_semaphore.release()
+        # Garante limpeza de temporários mesmo em caso de erro
+        for _p in [audio_path, *bg_video_path_ref]:
+            try:
+                Path(_p).unlink(missing_ok=True)
+            except Exception:
+                pass
 
 
 # ── POST /video/upload-logo ───────────────────────────────────────────────────

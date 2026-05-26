@@ -170,87 +170,62 @@ def _build_one_pass_background(
     ffmpeg: str,
 ) -> Path:
     """
-    Processa TODOS os clipes e aplica transições xfade em UM único passo FFmpeg.
-    Evita encodings intermediários — muito mais rápido.
+    Processa cada clipe individualmente (scale + loop) e os concatena.
+    Abandonamos xfade+stream_loop: a combinação gera PTS não-monotônico
+    que causa erro -22 (EINVAL) no libx264.
     """
-    W, H  = 1080, 1920
-    n     = len(raw_clips)
-    td    = 0.6                          # duração de cada transição
-    clip_dur = duration / n + td         # cada clipe tem um pouco a mais para overlap
+    W, H     = 1080, 1920
+    n        = len(raw_clips)
+    clip_dur = duration / n          # duração alvo de cada clipe (sem overlap)
+    tmp      = output_path.parent    # mesmo diretório de trabalho (bg_tmp)
 
-    # Prepara filtros de escala/crop para cada clipe
-    # Sem trim aqui — a duração é controlada pelo -t no input
-    scale_filter = (
+    scale_vf = (
         f"scale={W}:{H}:force_original_aspect_ratio=increase,"
-        f"crop={W}:{H},"
-        f"setsar=1,"
-        "format=yuv420p,"
-        f"fps=30,"
-        "setpts=PTS-STARTPTS"
+        f"crop={W}:{H},setsar=1,format=yuv420p,fps=30,setpts=PTS-STARTPTS"
     )
 
-    # Inputs com stream_loop + -t para limitar duração (mais estável que trim no filter)
-    cmd = [ffmpeg, "-y"]
-    for clip in raw_clips:
-        cmd += ["-stream_loop", "-1", "-t", f"{clip_dur:.2f}", "-i", str(clip)]
+    # ── Etapa 1: processa cada clipe individualmente ──────────────────────────
+    processed: list[Path] = []
+    for i, clip in enumerate(raw_clips):
+        out = tmp / f"proc_{i}.mp4"
+        r = subprocess.run([
+            ffmpeg, "-y",
+            "-stream_loop", "-1", "-t", f"{clip_dur:.3f}", "-i", str(clip),
+            "-vf", scale_vf,
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+            "-threads", "1", "-pix_fmt", "yuv420p", "-an",
+            str(out),
+        ], capture_output=True, text=True)
+        if r.returncode == 0 and out.exists() and out.stat().st_size > 1000:
+            processed.append(out)
+        else:
+            logger.warning(f"Clip {i} processamento falhou: {r.stderr[-200:]}")
 
-    # Monta o filter_complex
-    filter_parts = []
+    if not processed:
+        logger.error("Nenhum clipe processado com sucesso")
+        return output_path
 
-    # Aplica scale/crop em cada input
-    for i in range(n):
-        filter_parts.append(f"[{i}:v]{scale_filter}[c{i}]")
-
-    # Encadeia xfades entre os clipes
-    random.seed(hash(str(raw_clips[0])) % 100)
-    chosen = random.sample(_TRANSITIONS, min(n - 1, len(_TRANSITIONS)))
-
-    if n == 1:
-        filter_parts.append(f"[c0]copy[vout]")
-    else:
-        current = "[c0]"
-        offset  = clip_dur - td
-
-        for i in range(1, n):
-            t = chosen[(i - 1) % len(chosen)]
-            out = f"[v{i}]" if i < n - 1 else "[vout]"
-            filter_parts.append(
-                f"{current}[c{i}]xfade=transition={t}:duration={td:.2f}:offset={offset:.2f}{out}"
-            )
-            current = out
-            offset += clip_dur - td
-
-    filter_str = ";".join(filter_parts)
-
-    cmd += [
-        "-filter_complex", filter_str,
-        "-map", "[vout]",
-        "-t", str(duration),
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
-        "-pix_fmt", "yuv420p", "-an",
+    # ── Etapa 2: concatena todos os clipes processados ────────────────────────
+    clips_txt = tmp / "bg_list.txt"
+    clips_txt.write_text(
+        "\n".join(f"file '{p.as_posix()}'" for p in processed),
+        encoding="utf-8",
+    )
+    logger.info(f"Concatenando {len(processed)} clipes de fundo...")
+    r = subprocess.run([
+        ffmpeg, "-y",
+        "-f", "concat", "-safe", "0", "-i", str(clips_txt),
+        "-c", "copy", "-t", f"{duration:.3f}", "-movflags", "+faststart",
         str(output_path),
-    ]
+    ], capture_output=True, text=True, timeout=120)
 
-    logger.info(f"Renderizando fundo: {n} clipes + {n-1} transições ({chosen[:n-1]})")
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    # limpa intermediários
+    for p in processed:
+        p.unlink(missing_ok=True)
+    clips_txt.unlink(missing_ok=True)
 
     if r.returncode != 0:
-        logger.error(f"Fundo falhou: {r.stderr[-400:]}")
-        # Fallback: usa só o primeiro clipe sem transição
-        # -t deve vir ANTES de -i para atuar como limitador de entrada no stream_loop
-        fallback_cmd = [
-            ffmpeg, "-y",
-            "-stream_loop", "-1", "-t", str(duration), "-i", str(raw_clips[0]),
-            "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,format=yuv420p",
-            "-r", "30",
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
-            "-threads", "1",
-            "-pix_fmt", "yuv420p", "-an",
-            str(output_path),
-        ]
-        r2 = subprocess.run(fallback_cmd, capture_output=True, text=True)
-        if r2.returncode != 0:
-            logger.error(f"Fundo fallback também falhou: {r2.stderr[-300:]}")
+        logger.error(f"Concat fundo falhou: {r.stderr[-400:]}")
 
     return output_path
 
@@ -303,11 +278,17 @@ def prepare_video_background(
     logger.info(f"Processando {len(raw_clips)} clipes + transições em 1 passo...")
     _build_one_pass_background(raw_clips, duration, output_path, ffmpeg)
 
-    # Valida que o arquivo gerado é um MP4 válido (não corrompido)
-    if not output_path.exists() or output_path.stat().st_size < 10_000:
-        logger.warning("Fundo inválido ou muito pequeno — usando gradiente")
+    # Valida que o arquivo gerado é um MP4 com conteúdo real (não só header)
+    if not output_path.exists():
+        logger.warning("Fundo não gerado — usando gradiente")
+        return None
+    size_kb = output_path.stat().st_size // 1024
+    if size_kb < 50:
+        logger.warning(f"Fundo muito pequeno ({size_kb} KB) — provavelmente corrompido, usando gradiente")
+        output_path.unlink(missing_ok=True)
         return None
 
+    logger.info(f"Fundo real pronto: {output_path.name} ({size_kb} KB)")
     return output_path
 
 

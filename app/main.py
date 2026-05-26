@@ -4,6 +4,9 @@ Inicializa o servidor, monta arquivos estáticos e registra as rotas.
 """
 import asyncio
 import logging
+import os
+import shutil
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -45,6 +48,39 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 LOGOS_DIR.mkdir(parents=True, exist_ok=True)
 MUSIC_DIR.mkdir(parents=True, exist_ok=True)
 
+# ── Limpeza automática de vídeos antigos ──────────────────────────────────────
+_VIDEO_MAX_AGE_DAYS = int(os.getenv("VIDEO_MAX_AGE_DAYS", "7"))
+_CLEANUP_INTERVAL_S = 6 * 3600   # roda a cada 6h
+
+
+def _cleanup_old_outputs() -> int:
+    """Remove vídeos e arquivos associados mais antigos que VIDEO_MAX_AGE_DAYS."""
+    cutoff = time.time() - _VIDEO_MAX_AGE_DAYS * 86400
+    removed = 0
+    for pattern in ("video_*.mp4", "audio_*.mp3", "bg_*.mp4",
+                    "thumb_*.jpg", "meta_*.json", "*.srt",
+                    "preview_*.mp4", "final_*.mp4", "intro_*.mp4", "outro_*.mp4"):
+        for f in OUTPUT_DIR.glob(pattern):
+            try:
+                if f.stat().st_mtime < cutoff:
+                    f.unlink()
+                    removed += 1
+            except Exception:
+                pass
+    if removed:
+        logger.info(f"[cleanup] {removed} arquivo(s) antigos removidos de outputs/")
+    return removed
+
+
+async def _cleanup_loop():
+    """Task assíncrona de limpeza periódica."""
+    while True:
+        await asyncio.sleep(_CLEANUP_INTERVAL_S)
+        try:
+            _cleanup_old_outputs()
+        except Exception as e:
+            logger.warning(f"[cleanup] Erro na limpeza periódica: {e}")
+
 
 # ── Lifespan: código executado no startup/shutdown ────────────────────────────
 @asynccontextmanager
@@ -72,12 +108,25 @@ async def lifespan(app: FastAPI):
     from app.services.operations import execution_queue as _eq
     _eq.start()
 
+    # ── Limpeza inicial de arquivos antigos ─────────────────────────────
+    try:
+        removed = _cleanup_old_outputs()
+        logger.info(f"[startup] Limpeza inicial: {removed} arquivo(s) removidos")
+    except Exception as e:
+        logger.warning(f"[startup] Limpeza inicial falhou: {e}")
+
+    # ── Task de limpeza periódica ────────────────────────────────────────
+    _cleanup_task = asyncio.create_task(_cleanup_loop())
+
+    free_mb = shutil.disk_usage(OUTPUT_DIR).free // (1024 * 1024)
     logger.info("=" * 60)
     logger.info("  Video AI Generator iniciado com sucesso!")
     logger.info(f"  Outputs em: {OUTPUT_DIR.resolve()}")
+    logger.info(f"  Disco livre: {free_mb} MB | Limpeza a cada 6h (>{_VIDEO_MAX_AGE_DAYS}d)")
     logger.info("=" * 60)
     yield
 
+    _cleanup_task.cancel()
     _lr.stop()
     _eq.stop()
     stop_scheduler()
@@ -309,10 +358,25 @@ async def tiktok_domain_verify():
 
 @app.get("/health", tags=["sistema"])
 async def health():
+    from app.routes.video import _video_semaphore, _MAX_CONCURRENT
+    disk = shutil.disk_usage(OUTPUT_DIR)
+    free_mb = disk.free // (1024 * 1024)
+    total_videos = len(list(OUTPUT_DIR.glob("video_*.mp4")))
+
+    # Semaphore não expõe o valor diretamente em Python — simulamos via acquire(blocking=False)
+    slot_available = _video_semaphore.acquire(blocking=False)
+    if slot_available:
+        _video_semaphore.release()
+
     return {
         "status": "ok",
         "service": "Video AI Generator",
         "version": "1.0.0",
+        "disk_free_mb": free_mb,
+        "disk_ok": free_mb >= 400,
+        "videos_stored": total_videos,
+        "generation_slot_available": slot_available,
+        "max_concurrent_videos": _MAX_CONCURRENT,
     }
 
 
