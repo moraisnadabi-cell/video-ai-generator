@@ -766,7 +766,8 @@ def create_video(
                     "-loop", "1", "-i", str(img_path),
                     "-t", f"{seg_dur:.3f}",
                     "-r", str(FPS),
-                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+                    "-threads", "1",
                     "-pix_fmt", "yuv420p", "-an",
                     str(clip_path),
                 ]
@@ -775,10 +776,7 @@ def create_video(
                 if r_clip.returncode == 0 and clip_path.exists():
                     clip_paths.append(clip_path)
                 else:
-                    if seg_i < 3:
-                        logger.error(f"Clip {seg_i} FALHOU | code={r_clip.returncode} | stderr={r_clip.stderr[-600:]}")
-                    else:
-                        logger.warning(f"Clip {seg_i} falhou (code={r_clip.returncode})")
+                    logger.error(f"Clip {seg_i} FALHOU | code={r_clip.returncode} | {r_clip.stderr[-300:]}")
 
             if not clip_paths:
                 raise RuntimeError("Nenhum clipe de segmento gerado")
