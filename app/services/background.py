@@ -179,19 +179,20 @@ def _build_one_pass_background(
     clip_dur = duration / n + td         # cada clipe tem um pouco a mais para overlap
 
     # Prepara filtros de escala/crop para cada clipe
+    # Sem trim aqui — a duração é controlada pelo -t no input
     scale_filter = (
         f"scale={W}:{H}:force_original_aspect_ratio=increase,"
         f"crop={W}:{H},"
-        "eq=brightness=-0.12:saturation=0.9,"
+        f"setsar=1,"
+        "format=yuv420p,"
         f"fps=30,"
-        f"trim=duration={clip_dur:.2f},"
         "setpts=PTS-STARTPTS"
     )
 
-    # Inputs com stream_loop para garantir duração suficiente
+    # Inputs com stream_loop + -t para limitar duração (mais estável que trim no filter)
     cmd = [ffmpeg, "-y"]
     for clip in raw_clips:
-        cmd += ["-stream_loop", "-1", "-i", str(clip)]
+        cmd += ["-stream_loop", "-1", "-t", f"{clip_dur:.2f}", "-i", str(clip)]
 
     # Monta o filter_complex
     filter_parts = []

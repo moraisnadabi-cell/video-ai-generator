@@ -129,6 +129,27 @@ def _find_ffprobe() -> str:
     raise FileNotFoundError("ffprobe não encontrado.")
 
 
+def _gtts_fallback(text: str, output_path: Path, language: str = "pt-BR") -> Path:
+    """gTTS fallback quando edge-tts é bloqueado pelo servidor (ex: Railway)."""
+    from gtts import gTTS
+    _lang_map = {
+        "pt-BR": ("pt", "com.br"),
+        "pt":    ("pt", "com.br"),
+        "en":    ("en", "com"),
+        "en-US": ("en", "com"),
+        "es":    ("es", "es"),
+        "es-ES": ("es", "es"),
+    }
+    lang_code, tld = _lang_map.get(language, ("pt", "com.br"))
+    tts = gTTS(text=text, lang=lang_code, tld=tld, slow=False)
+    mp3_path = output_path.with_suffix(".mp3")
+    tts.save(str(mp3_path))
+    if not mp3_path.exists() or mp3_path.stat().st_size < 1000:
+        raise RuntimeError("gTTS gerou arquivo vazio")
+    logger.info(f"gTTS: {mp3_path.name} ({mp3_path.stat().st_size // 1024} KB)")
+    return mp3_path
+
+
 def generate_audio(
     text: str,
     output_path: Path,
@@ -187,7 +208,11 @@ def generate_audio(
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
 
     if result.returncode != 0:
-        raise RuntimeError(f"edge-tts falhou: {result.stderr}")
+        logger.warning(f"edge-tts falhou (code {result.returncode}), tentando gTTS...")
+        try:
+            return _gtts_fallback(text, output_path, language)
+        except Exception as gtts_err:
+            raise RuntimeError(f"edge-tts falhou: {result.stderr} | gTTS também falhou: {gtts_err}")
 
     if not output_path.exists() or output_path.stat().st_size < 1000:
         raise RuntimeError("Arquivo de áudio gerado está vazio ou corrompido.")
