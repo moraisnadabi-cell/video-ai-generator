@@ -106,7 +106,7 @@ def _generate_ssml_audio(
         _call_edge_tts_ssml(ssml, str(raw_path))
     except Exception as ssml_err:
         logger.warning(f"SSML TTS falhou ({ssml_err}), usando plain TTS como fallback...")
-        return _generate_plain_audio(text, profile, voice_name, output_path, enhance, ffmpeg)
+        return _generate_plain_audio(text, profile, voice_name, output_path, enhance, ffmpeg, narrator_key)
 
     # 5. Pitch-shift (se o perfil pede masculino via Francisca)
     pitch_semitones = profile.get("pitch_shift")
@@ -134,6 +134,7 @@ def _generate_plain_audio(
     output_path: Path,
     enhance: bool,
     ffmpeg: str,
+    narrator_key: str = "apresentador",
 ) -> Path:
     """Gera áudio simples (sem SSML) — para narradores como Apresentador."""
     rate  = profile.get("rate_offset", "+0%")
@@ -166,7 +167,7 @@ def _generate_plain_audio(
         raw_path = shifted
 
     if enhance and raw_path.exists():
-        enhance_audio(raw_path, output_path, ffmpeg, "apresentador")
+        enhance_audio(raw_path, output_path, ffmpeg, narrator_key)
         raw_path.unlink(missing_ok=True)
     elif raw_path.exists():
         import shutil

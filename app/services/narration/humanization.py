@@ -16,19 +16,22 @@ def add_breathing(ssml_body: str, profile: dict) -> str:
     """
     Insere marcadores de respiração nos pontos naturais do texto.
     Pontos naturais: após vírgulas, dois-pontos, travessões.
+    Processa apenas nós de texto — nunca o conteúdo de tags XML.
     """
     breath_ms = profile.get("breath_ms", 0)
     if not breath_ms:
         return ssml_body
 
-    # Respira após pontuação intermediária (com probabilidade 40%)
     def breath_replacer(m):
         if random.random() < 0.40:
             return f'{m.group(0)}<break time="{breath_ms}ms"/>'
         return m.group(0)
 
-    ssml_body = re.sub(r'(?<=[,;:])\s', breath_replacer, ssml_body)
-    return ssml_body
+    parts = re.split(r'(<[^>]+>)', ssml_body)
+    return ''.join(
+        part if part.startswith('<') else re.sub(r'(?<=[,;:])\s', breath_replacer, part)
+        for part in parts
+    )
 
 
 def add_micro_variations(ssml_body: str) -> str:
@@ -44,10 +47,10 @@ def add_micro_variations(ssml_body: str) -> str:
 def add_hesitations(ssml_body: str, profile: dict) -> str:
     """
     Insere micro-pausas de hesitação antes de palavras longas (>8 chars).
-    Simula o momento que um narrador humano 'respira' antes de uma palavra difícil.
+    Processa apenas nós de texto — nunca o conteúdo de tags XML.
     """
     if profile.get("voice_gender") == "masculina":
-        hesitation_prob = 0.08   # menos hesitação em vozes graves
+        hesitation_prob = 0.08
     else:
         hesitation_prob = 0.05
 
@@ -57,7 +60,12 @@ def add_hesitations(ssml_body: str, profile: dict) -> str:
             return f'<break time="80ms"/>{word}'
         return word
 
-    return re.sub(r'\b\w+\b', hesitator, ssml_body)
+    # Divide em partes: tags XML (<...>) e texto puro; aplica só no texto
+    parts = re.split(r'(<[^>]+>)', ssml_body)
+    return ''.join(
+        part if part.startswith('<') else re.sub(r'\b\w+\b', hesitator, part)
+        for part in parts
+    )
 
 
 def humanize(ssml_body: str, profile: dict) -> str:
