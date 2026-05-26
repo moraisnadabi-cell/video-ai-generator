@@ -761,11 +761,11 @@ def create_video(
                 use_bg_video = False
 
         if not use_bg_video:
-            # ── Modo gradiente: 1 clip por segmento → concat de vídeos ───
-            logger.info("Gerando clips por segmento...")
-            clip_paths = []
+            # ── Modo gradiente: gera JPEGs + 1 único processo FFmpeg ───────
+            logger.info(f"Gerando frames (PIL)... {len(segments)} segmentos | dur={dur:.1f}s")
+            lines: list[str] = []
+            last_img: str | None = None
 
-            logger.info(f"Gerando {len(segments)} clips | dur={dur:.1f}s | tmp={tmp}")
             for seg_i, seg in enumerate(segments):
                 palette_idx = seg_i % len(_PALETTES)
                 seg_dur     = max(seg["end"] - seg["start"], 0.1)
@@ -775,51 +775,40 @@ def create_video(
                     0.5, caption_style, seg_i, len(segments), visual_effects,
                 ).convert("RGB")
 
-                img_path  = tmp / f"seg_{seg_i:04d}.jpg"
-                clip_path = tmp / f"clip_{seg_i:04d}.mp4"
+                img_path = tmp / f"seg_{seg_i:04d}.jpg"
                 img.save(str(img_path), "JPEG", quality=85)
 
-                if seg_i == 0:
-                    logger.info(f"Clip 0 | seg_dur={seg_dur:.3f}s | img={img_path} exists={img_path.exists()} size={img_path.stat().st_size if img_path.exists() else 'MISSING'}")
+                lines.append(f"file '{img_path.as_posix()}'")
+                lines.append(f"duration {round(seg_dur, 4)}")
+                last_img = img_path.as_posix()
 
-                clip_cmd = [
-                    ffmpeg, "-y",
-                    "-loop", "1", "-i", str(img_path),
-                    "-t", f"{seg_dur:.3f}",
-                    "-r", str(FPS),
-                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
-                    "-threads", "1",
-                    "-pix_fmt", "yuv420p", "-an",
-                    str(clip_path),
-                ]
-                r_clip = subprocess.run(clip_cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+            if not last_img:
+                raise RuntimeError("Nenhum frame gerado para o gradiente")
 
-                if r_clip.returncode == 0 and clip_path.exists() and clip_path.stat().st_size > 1000:
-                    clip_paths.append(clip_path)
-                else:
-                    logger.error(f"Clip {seg_i} FALHOU | code={r_clip.returncode} | size={clip_path.stat().st_size if clip_path.exists() else 'MISSING'} | {r_clip.stderr[-300:]}")
+            # Repete o último frame (exigido pelo concat demuxer)
+            lines.append(f"file '{last_img}'")
 
-            if not clip_paths:
-                raise RuntimeError("Nenhum clipe de segmento gerado")
+            list_path = tmp / "clips.txt"
+            list_path.write_text("\n".join(lines), encoding="utf-8")
 
-            # Concatena todos os clips
-            clips_txt = tmp / "clips.txt"
-            clips_txt.write_text(
-                "\n".join(f"file '{p.as_posix()}'" for p in clip_paths),
-                encoding="utf-8",
-            )
+            logger.info("Renderizando vídeo...")
             r = subprocess.run([
                 ffmpeg, "-y",
-                "-f", "concat", "-safe", "0", "-i", str(clips_txt),
-                "-c", "copy", "-movflags", "+faststart",
+                "-f", "concat", "-safe", "0", "-i", str(list_path),
+                "-vf", f"fps={FPS},scale={WIDTH}:{HEIGHT}",
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+                "-threads", "1",
+                "-pix_fmt", "yuv420p", "-an",
                 str(video_only),
-            ], capture_output=True, text=True, timeout=300)
+            ], capture_output=True, encoding="utf-8", errors="replace", timeout=300)
 
             if r.returncode != 0:
-                # Mostra início + fim do stderr para capturar tanto o erro quanto o contexto
                 err = r.stderr
                 diag = (err[:800] + "\n...\n" + err[-800:]) if len(err) > 1600 else err
-                raise RuntimeError(f"Erro FFmpeg concat (code {r.returncode}):\n{diag}")
+                raise RuntimeError(f"Erro FFmpeg gradiente (code {r.returncode}):\n{diag}")
+
+            if not video_only.exists() or video_only.stat().st_size < 5000:
+                raise RuntimeError("Vídeo gradiente gerado está vazio ou corrompido")
 
         # ── 3. Música ─────────────────────────────────────────────────────
         music_path = None
@@ -828,10 +817,13 @@ def create_video(
         elif add_music:
             music_path = tmp / "music.aac"
             music_path = _generate_ambient_music(music_path, dur, ffmpeg)
+            if not music_path:
+                logger.warning("Música ambiente falhou — continuando sem música")
 
         # ── 4. Mixar áudio ────────────────────────────────────────────────
-        has_voice = audio_path and Path(audio_path).exists()
-        has_music = music_path and Path(music_path).exists()
+        has_voice = bool(audio_path and Path(audio_path).exists())
+        has_music = bool(music_path and Path(music_path).exists())
+        logger.info(f"Áudio: voz={has_voice} música={has_music}")
 
         if has_voice and has_music:
             logger.info("Mixando voz + música...")
@@ -846,29 +838,53 @@ def create_video(
                 "-shortest", "-movflags", "+faststart", str(out_path),
             ]
         elif has_voice:
+            logger.info("Mixando voz (sem música)...")
             cmd_mix = [
                 ffmpeg, "-y",
                 "-i", str(video_only), "-i", str(audio_path),
+                "-map", "0:v:0", "-map", "1:a:0",
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
                 "-ar", "44100", "-ac", "2",
                 "-shortest", "-movflags", "+faststart", str(out_path),
             ]
         elif has_music:
+            logger.info("Mixando música ambiente (sem voz)...")
             cmd_mix = [
                 ffmpeg, "-y",
                 "-i", str(video_only), "-i", str(music_path),
+                "-map", "0:v:0", "-map", "1:a:0",
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "96k",
                 "-ar", "44100", "-ac", "2",
                 "-shortest", "-movflags", "+faststart", str(out_path),
             ]
         else:
-            shutil.copy2(video_only, out_path)
-            cmd_mix = None
+            # Sem voz e sem música: adiciona faixa silenciosa para que
+            # concat_with_intro_outro consiga acessar [i:a] em todas as partes.
+            logger.warning("Sem voz e sem música — adicionando faixa silenciosa")
+            cmd_mix = [
+                ffmpeg, "-y",
+                "-i", str(video_only),
+                "-f", "lavfi", "-i", "aevalsrc=0:s=44100",
+                "-t", str(dur + 1),
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "96k",
+                "-movflags", "+faststart", str(out_path),
+            ]
 
-        if cmd_mix:
-            r2 = subprocess.run(cmd_mix, capture_output=True, text=True, timeout=300)
-            if r2.returncode != 0:
-                logger.warning(f"Mix falhou (code {r2.returncode}): {r2.stderr[-400:]}")
+        r2 = subprocess.run(cmd_mix, capture_output=True, text=True, timeout=300)
+        if r2.returncode != 0:
+            logger.warning(f"Mix falhou (code {r2.returncode}): {r2.stderr[-600:]}")
+            # Fallback com faixa silenciosa para preservar compatibilidade de áudio
+            r_silent = subprocess.run([
+                ffmpeg, "-y",
+                "-i", str(video_only),
+                "-f", "lavfi", "-i", "aevalsrc=0:s=44100",
+                "-t", str(dur + 1),
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "96k",
+                "-movflags", "+faststart", str(out_path),
+            ], capture_output=True, text=True, timeout=120)
+            if r_silent.returncode != 0:
                 shutil.copy2(video_only, out_path)
 
     kb = out_path.stat().st_size // 1024

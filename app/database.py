@@ -89,8 +89,15 @@ async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         # Migrations: add columns that may not exist in older deployments
+        from sqlalchemy import text
         if DATABASE_URL.startswith("postgresql"):
-            from sqlalchemy import text
             await conn.execute(text(
                 "ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS user_id VARCHAR(255)"
             ))
+        elif DATABASE_URL.startswith("sqlite"):
+            result = await conn.execute(text("PRAGMA table_info(social_channels)"))
+            existing_cols = {row[1] for row in result.fetchall()}
+            if "user_id" not in existing_cols:
+                await conn.execute(text(
+                    "ALTER TABLE social_channels ADD COLUMN user_id VARCHAR(255)"
+                ))
