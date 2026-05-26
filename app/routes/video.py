@@ -58,6 +58,10 @@ _video_semaphore = threading.Semaphore(_MAX_CONCURRENT)
 # ── Espaço mínimo em disco antes de aceitar geração ──────────────────────────
 _MIN_FREE_MB = int(os.getenv("MIN_FREE_DISK_MB", "400"))
 
+# ── Rastreia jobs ativos para evitar duplicatas ───────────────────────────────
+_active_jobs: set[str] = set()
+_active_jobs_lock = threading.Lock()
+
 
 def _process_batch(batch_id: str, topics: list, settings: dict) -> None:
     """Gera vídeos em sequência para cada tema e emite eventos SSE via queue."""
@@ -490,6 +494,18 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
     output_path = OUTPUT_DIR / filename
 
     jid = request.job_id   # alias curto para SSE
+
+    # Rejeita se o mesmo job_id já está sendo processado (duplo clique / retry do cliente)
+    if jid:
+        with _active_jobs_lock:
+            if jid in _active_jobs:
+                _video_semaphore.release()
+                raise HTTPException(
+                    status_code=409,
+                    detail="Este job já está sendo processado. Aguarde a conclusão.",
+                )
+            _active_jobs.add(jid)
+
     logger.info(f"[{video_id}] Iniciando geração | tema='{request.topic}' | dur={request.duration}s | job={jid or 'sem SSE'}")
 
     audio_path = OUTPUT_DIR / f"audio_{video_id}_{timestamp}.mp3"
@@ -738,11 +754,24 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
 
                 # Run async upload on the main event loop (avoids asyncpg loop mismatch)
                 from app.main import _main_loop as _app_loop
-                if _app_loop and _app_loop.is_running():
-                    future = _asyncio.run_coroutine_threadsafe(_do_yt_upload(), _app_loop)
-                    yt_video_id, yt_url = future.result(timeout=120)
-                else:
-                    yt_video_id, yt_url = _asyncio.run(_do_yt_upload())
+                import time as _time
+                _yt_delay = 5
+                for _yt_attempt in range(3):
+                    try:
+                        if _app_loop and _app_loop.is_running():
+                            future = _asyncio.run_coroutine_threadsafe(_do_yt_upload(), _app_loop)
+                            yt_video_id, yt_url = future.result(timeout=120)
+                        else:
+                            yt_video_id, yt_url = _asyncio.run(_do_yt_upload())
+                        break
+                    except Exception as _retry_exc:
+                        _is_429 = "429" in str(_retry_exc)
+                        if _is_429 and _yt_attempt < 2:
+                            logger.warning(f"[{video_id}] YouTube 429 — aguardando {_yt_delay}s antes de retry {_yt_attempt + 1}/2...")
+                            _time.sleep(_yt_delay)
+                            _yt_delay *= 3
+                        else:
+                            raise
 
                 if yt_url:
                     logger.info(f"[{video_id}] YouTube upload automático: {yt_url}")
@@ -780,6 +809,9 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
 
     finally:
         _video_semaphore.release()
+        if jid:
+            with _active_jobs_lock:
+                _active_jobs.discard(jid)
         # Garante limpeza de temporários mesmo em caso de erro
         for _p in [audio_path, *bg_video_path_ref]:
             try:

@@ -176,16 +176,27 @@ _EL_SETTINGS = {
 }
 
 
+_EL_LANG_MAP = {
+    "pt-BR": "pt", "pt": "pt",
+    "en-US": "en", "en": "en",
+    "es-ES": "es", "es": "es",
+    "fr":    "fr", "de": "de",
+    "it":    "it", "ja": "ja",
+}
+
+
 def _elevenlabs_tts(
     text: str,
     output_path: Path,
     narrator: str = "",
     voice_gender: str = "feminina",
+    language: str = "pt-BR",
 ) -> Path:
-    """Gera narração via ElevenLabs API (eleven_multilingual_v2) com 1 retry."""
+    """Gera narração via ElevenLabs API com 1 retry."""
     import requests as _req
 
-    api_key = os.getenv("ELEVENLABS_API_KEY", "")
+    # Strip aspas caso a variável no Railway/env tenha sido salva com aspas
+    api_key = os.getenv("ELEVENLABS_API_KEY", "").strip().strip("'\"")
     if not api_key:
         raise RuntimeError("ELEVENLABS_API_KEY não configurada")
 
@@ -195,10 +206,14 @@ def _elevenlabs_tts(
         or _EL_VOICES.get(voice_gender, _EL_VOICES["feminina"]).get("default")
     )
 
+    model_id = os.getenv("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2")
+    lang_code = _EL_LANG_MAP.get(language, "pt")
+
     settings = _EL_SETTINGS.get(narrator, {"stability": 0.55, "similarity_boost": 0.75, "style": 0.0})
     payload = {
         "text": text,
-        "model_id": "eleven_multilingual_v2",
+        "model_id": model_id,
+        "language_code": lang_code,   # obrigatório no eleven_v3; ignorado em v2
         "voice_settings": {
             "stability":        settings["stability"],
             "similarity_boost": settings["similarity_boost"],
@@ -213,8 +228,9 @@ def _elevenlabs_tts(
     for attempt in range(2):
         try:
             resp = _req.post(url, headers=headers, json=payload, timeout=90)
+            if resp.status_code == 401:
+                raise RuntimeError(f"ElevenLabs: API key inválida ou expirada (401). Verifique ELEVENLABS_API_KEY.")
             if resp.status_code == 429:
-                # Cota esgotada — não adianta retry
                 raise RuntimeError(f"ElevenLabs: cota esgotada (429). Usando fallback.")
             resp.raise_for_status()
             mp3_path = output_path.with_suffix(".mp3")
@@ -323,9 +339,9 @@ def generate_audio(
     logger.info(f"TTS | voz={voice_name} | rate={rate_str} | pitch={pitch_str} | {len(text.split())} palavras")
 
     # ── ElevenLabs (prioridade máxima quando configurado) ─────────────────
-    if os.getenv("ELEVENLABS_API_KEY"):
+    if os.getenv("ELEVENLABS_API_KEY", "").strip().strip("'\""):
         try:
-            return _elevenlabs_tts(text, output_path, narrator=narrator, voice_gender=voice_gender)
+            return _elevenlabs_tts(text, output_path, narrator=narrator, voice_gender=voice_gender, language=language)
         except Exception as el_err:
             logger.warning(f"ElevenLabs falhou: {el_err} — tentando edge-tts...")
 
