@@ -468,15 +468,21 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
             from app.services.narration.narration_engine import generate_narration
             _prof = _gp(narrator_key)
             if _prof.get("use_ssml", False):
-                from app.services.video_editor import _find_ffmpeg as _ff
-                generate_narration(
-                    text=script,
-                    output_path=audio_path,
-                    narrator_key=narrator_key,
-                    language=request.language,
-                    ffmpeg=_ff(),
-                    enhance=True,
-                )
+                try:
+                    from app.services.video_editor import _find_ffmpeg as _ff
+                    generate_narration(
+                        text=script,
+                        output_path=audio_path,
+                        narrator_key=narrator_key,
+                        language=request.language,
+                        ffmpeg=_ff(),
+                        enhance=True,
+                    )
+                except Exception as _ssml_err:
+                    logger.warning(f"[{video_id}] SSML falhou ({_ssml_err}), usando generate_audio...")
+                    generate_audio(script, audio_path, language=request.language,
+                                   voice=request.voice, speed=request.speed,
+                                   narrator=request.narrator)
             else:
                 generate_audio(script, audio_path, language=request.language,
                                voice=request.voice, speed=request.speed,

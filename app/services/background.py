@@ -237,12 +237,14 @@ def _build_one_pass_background(
     if r.returncode != 0:
         logger.error(f"Fundo falhou: {r.stderr[-400:]}")
         # Fallback: usa só o primeiro clipe sem transição
+        # -t deve vir ANTES de -i para atuar como limitador de entrada no stream_loop
         fallback_cmd = [
             ffmpeg, "-y",
-            "-stream_loop", "-1", "-i", str(raw_clips[0]),
-            "-t", str(duration),
-            "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=30",
+            "-stream_loop", "-1", "-t", str(duration), "-i", str(raw_clips[0]),
+            "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,format=yuv420p",
+            "-r", "30",
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+            "-threads", "1",
             "-pix_fmt", "yuv420p", "-an",
             str(output_path),
         ]

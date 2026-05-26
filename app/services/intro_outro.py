@@ -142,36 +142,59 @@ def generate_intro(
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        lines = []
+        clip_paths = []
 
         for i in range(n_frames):
-            progress = (i + 1) / n_frames
-            img = _make_intro_frame(channel_name, topic, progress, style=style)
-            p   = tmp / f"intro_{i:03d}.bmp"
-            img.save(str(p), "BMP")
-            lines += [f"file '{p.as_posix()}'", f"duration {frame_dur:.3f}"]
+            progress  = (i + 1) / n_frames
+            img       = _make_intro_frame(channel_name, topic, progress, style=style)
+            jpg_path  = tmp / f"intro_{i:03d}.jpg"
+            img.save(str(jpg_path), "JPEG", quality=92)
 
-        # Repete último frame
-        last = tmp / f"intro_{n_frames-1:03d}.bmp"
-        lines.append(f"file '{last.as_posix()}'")
+            clip_path = tmp / f"clip_{i:03d}.mp4"
+            clip_cmd  = [
+                ffmpeg, "-y",
+                "-loop", "1", "-i", str(jpg_path),
+                "-t", f"{frame_dur:.3f}",
+                "-r", str(FPS),
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+                "-threads", "1",
+                "-pix_fmt", "yuv420p", "-an",
+                str(clip_path),
+            ]
+            r_clip = subprocess.run(clip_cmd, capture_output=True, text=True)
+            if r_clip.returncode == 0 and clip_path.exists():
+                clip_paths.append(clip_path)
+            else:
+                logger.error(f"Intro clip {i} falhou: {r_clip.stderr[-200:]}")
 
-        lst = tmp / "list.txt"
-        lst.write_text("\n".join(lines), encoding="utf-8")
+        if not clip_paths:
+            raise RuntimeError("Intro falhou: nenhum clipe gerado")
 
-        cmd = [
-            ffmpeg, "-y",
-            "-f", "concat", "-safe", "0", "-i", str(lst),
-            "-f", "lavfi", "-i", f"aevalsrc=0:s=44100",
-            "-t", str(duration),   # força duração exata
-            "-vf", f"fps={FPS}",
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "96k",
-            str(output_path),
-        ]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError(f"Intro falhou: {r.stderr[-300:]}")
+        list_path = tmp / "clips.txt"
+        list_path.write_text(
+            "\n".join(f"file '{p.as_posix()}'" for p in clip_paths),
+            encoding="utf-8",
+        )
+        concat_path = tmp / "concat.mp4"
+        r_concat = subprocess.run(
+            [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(list_path),
+             "-c", "copy", str(concat_path)],
+            capture_output=True, text=True,
+        )
+        if r_concat.returncode != 0:
+            raise RuntimeError(f"Intro concat falhou: {r_concat.stderr[-300:]}")
+
+        r_audio = subprocess.run(
+            [ffmpeg, "-y",
+             "-i", str(concat_path),
+             "-f", "lavfi", "-i", "aevalsrc=0:s=44100",
+             "-t", str(duration),
+             "-c:v", "copy", "-c:a", "aac", "-b:a", "96k",
+             str(output_path)],
+            capture_output=True, text=True,
+        )
+        if r_audio.returncode != 0:
+            raise RuntimeError(f"Intro audio falhou: {r_audio.stderr[-300:]}")
 
     logger.info(f"Intro gerado: {output_path.name}")
     return output_path
@@ -264,41 +287,65 @@ def generate_outro(
     duration: float = 4.0,
 ) -> Path:
     """Gera o vídeo de outro com call-to-action pulsante."""
+    import math
     n_frames  = 8
     frame_dur = duration / n_frames
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        lines = []
+        clip_paths = []
 
         for i in range(n_frames):
-            import math
-            pulse = math.sin(math.pi * i / (n_frames - 1))
-            img = _make_outro_frame(cta_text, sub_text, pulse)
-            p   = tmp / f"outro_{i:03d}.bmp"
-            img.save(str(p), "BMP")
-            lines += [f"file '{p.as_posix()}'", f"duration {frame_dur:.3f}"]
+            pulse     = math.sin(math.pi * i / (n_frames - 1))
+            img       = _make_outro_frame(cta_text, sub_text, pulse)
+            jpg_path  = tmp / f"outro_{i:03d}.jpg"
+            img.save(str(jpg_path), "JPEG", quality=92)
 
-        last = tmp / f"outro_{n_frames-1:03d}.bmp"
-        lines.append(f"file '{last.as_posix()}'")
+            clip_path = tmp / f"clip_{i:03d}.mp4"
+            clip_cmd  = [
+                ffmpeg, "-y",
+                "-loop", "1", "-i", str(jpg_path),
+                "-t", f"{frame_dur:.3f}",
+                "-r", str(FPS),
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+                "-threads", "1",
+                "-pix_fmt", "yuv420p", "-an",
+                str(clip_path),
+            ]
+            r_clip = subprocess.run(clip_cmd, capture_output=True, text=True)
+            if r_clip.returncode == 0 and clip_path.exists():
+                clip_paths.append(clip_path)
+            else:
+                logger.error(f"Outro clip {i} falhou: {r_clip.stderr[-200:]}")
 
-        lst = tmp / "list.txt"
-        lst.write_text("\n".join(lines), encoding="utf-8")
+        if not clip_paths:
+            raise RuntimeError("Outro falhou: nenhum clipe gerado")
 
-        cmd = [
-            ffmpeg, "-y",
-            "-f", "concat", "-safe", "0", "-i", str(lst),
-            "-f", "lavfi", "-i", f"aevalsrc=0:s=44100",
-            "-t", str(duration),   # força duração exata
-            "-vf", f"fps={FPS}",
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "96k",
-            str(output_path),
-        ]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError(f"Outro falhou: {r.stderr[-300:]}")
+        list_path = tmp / "clips.txt"
+        list_path.write_text(
+            "\n".join(f"file '{p.as_posix()}'" for p in clip_paths),
+            encoding="utf-8",
+        )
+        concat_path = tmp / "concat.mp4"
+        r_concat = subprocess.run(
+            [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(list_path),
+             "-c", "copy", str(concat_path)],
+            capture_output=True, text=True,
+        )
+        if r_concat.returncode != 0:
+            raise RuntimeError(f"Outro concat falhou: {r_concat.stderr[-300:]}")
+
+        r_audio = subprocess.run(
+            [ffmpeg, "-y",
+             "-i", str(concat_path),
+             "-f", "lavfi", "-i", "aevalsrc=0:s=44100",
+             "-t", str(duration),
+             "-c:v", "copy", "-c:a", "aac", "-b:a", "96k",
+             str(output_path)],
+            capture_output=True, text=True,
+        )
+        if r_audio.returncode != 0:
+            raise RuntimeError(f"Outro audio falhou: {r_audio.stderr[-300:]}")
 
     logger.info(f"Outro gerado: {output_path.name}")
     return output_path
