@@ -200,7 +200,7 @@ ROTEIRO:"""
         client = Groq(api_key=api_key)
 
         response = client.chat.completions.create(
-            model="llama-3.1-8b-instant",
+            model="llama-3.3-70b-versatile",
             messages=[
                 {
                     "role": "system",
@@ -292,7 +292,7 @@ Retorne o roteiro COMPLETO substituindo apenas o final, sem alterar o restante."
 
     client = Groq(api_key=api_key)
     response = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
+        model="llama-3.3-70b-versatile",
         messages=[
             {
                 "role": "system",
@@ -360,7 +360,7 @@ Retorne SOMENTE este JSON válido, sem markdown, sem texto adicional:
 
     client = Groq(api_key=api_key)
     response = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
+        model="llama-3.3-70b-versatile",
         messages=[
             {
                 "role": "system",
@@ -489,7 +489,7 @@ Critérios de avaliação:
 
     client = Groq(api_key=api_key)
     response = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
+        model="llama-3.3-70b-versatile",
         messages=[
             {
                 "role": "system",

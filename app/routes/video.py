@@ -411,8 +411,20 @@ def analyze_script_route(body: dict) -> dict:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.exception(f"Erro na análise do roteiro: {e}")
-        raise HTTPException(status_code=500, detail="Falha ao analisar roteiro.")
+        logger.exception(f"Erro na análise do roteiro: {type(e).__name__}: {e}")
+        # Retorna scores neutros para não bloquear o fluxo do usuário
+        return {
+            "viral_score": 5.0,
+            "hook_score": 5.0,
+            "pacing_score": 5.0,
+            "cta_score": 5.0,
+            "summary": "Análise temporariamente indisponível. O roteiro pode ser usado normalmente.",
+            "suggestions": [
+                "Comece com uma pergunta ou fato surpreendente nos primeiros 3 segundos.",
+                "Use frases curtas e pausas para criar ritmo dinâmico.",
+                "Inclua uma CTA clara no final: curtir, salvar ou seguir.",
+            ],
+        }
 
 
 # ── POST /video/generate ──────────────────────────────────────────────────────
