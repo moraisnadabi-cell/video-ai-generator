@@ -1,8 +1,9 @@
 """
-Serviço de Text-to-Speech usando Microsoft Edge TTS.
-Suporta múltiplas personas com voz, velocidade e pitch personalizados.
+Serviço de Text-to-Speech.
+Ordem de prioridade: ElevenLabs (se configurado) → edge-tts → gTTS (fallback)
 """
 import logging
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -129,6 +130,84 @@ def _find_ffprobe() -> str:
     raise FileNotFoundError("ffprobe não encontrado.")
 
 
+# ── ElevenLabs voice IDs por persona / gênero ────────────────────────────────
+# eleven_multilingual_v2 suporta pt-BR nativamente
+_EL_VOICES = {
+    # voz feminina
+    "feminina": {
+        "default":     "EXAVITQu4vr4xnSDxMaL",  # Bella — natural, versátil
+        "comediante":  "EXAVITQu4vr4xnSDxMaL",  # Bella — leve e animada
+        "apresentador":"21m00Tcm4TlvDq8ikWAM",  # Rachel — neutra, profissional
+        "coach":       "MF3mGyEYCl7XYWbV9V6O",  # Elli — energética
+        "casual":      "EXAVITQu4vr4xnSDxMaL",  # Bella — descontraída
+    },
+    # voz masculina
+    "masculina": {
+        "default":     "ErXwobaYiN019PkySvjV",  # Antoni — neutro
+        "dark":        "pNInz6obpgDQGcFmaJgB",  # Adam — grave
+        "epico":       "VR6AewLTigWG4xSOukaG",  # Arnold — dramático
+        "default_m":   "TxGEqnHWrfWFTfGW9XjX",  # Josh — masculino padrão
+    },
+}
+
+_EL_SETTINGS = {
+    "apresentador": {"stability": 0.60, "similarity_boost": 0.80, "style": 0.0},
+    "comediante":   {"stability": 0.30, "similarity_boost": 0.70, "style": 0.4},
+    "dark":         {"stability": 0.75, "similarity_boost": 0.85, "style": 0.2},
+    "coach":        {"stability": 0.35, "similarity_boost": 0.75, "style": 0.5},
+    "casual":       {"stability": 0.45, "similarity_boost": 0.70, "style": 0.3},
+    "epico":        {"stability": 0.70, "similarity_boost": 0.80, "style": 0.3},
+}
+
+
+def _elevenlabs_tts(
+    text: str,
+    output_path: Path,
+    narrator: str = "",
+    voice_gender: str = "feminina",
+) -> Path:
+    """Gera narração via ElevenLabs API (eleven_multilingual_v2)."""
+    import requests as _req
+
+    api_key = os.getenv("ELEVENLABS_API_KEY", "")
+    if not api_key:
+        raise RuntimeError("ELEVENLABS_API_KEY não configurada")
+
+    # Resolve voice_id
+    gender_map = _EL_VOICES.get(voice_gender, _EL_VOICES["feminina"])
+    voice_id = (
+        os.getenv("ELEVENLABS_VOICE_ID")
+        or gender_map.get(narrator)
+        or gender_map.get("default")
+    )
+
+    settings = _EL_SETTINGS.get(narrator, {"stability": 0.55, "similarity_boost": 0.75, "style": 0.0})
+
+    resp = _req.post(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+        headers={"Accept": "audio/mpeg", "Content-Type": "application/json", "xi-api-key": api_key},
+        json={
+            "text": text,
+            "model_id": "eleven_multilingual_v2",
+            "voice_settings": {
+                "stability":        settings["stability"],
+                "similarity_boost": settings["similarity_boost"],
+                "style":            settings.get("style", 0.0),
+                "use_speaker_boost": True,
+            },
+        },
+        timeout=90,
+    )
+    resp.raise_for_status()
+
+    mp3_path = output_path.with_suffix(".mp3")
+    mp3_path.write_bytes(resp.content)
+    if mp3_path.stat().st_size < 1000:
+        raise RuntimeError("ElevenLabs retornou áudio vazio")
+    logger.info(f"ElevenLabs TTS: {mp3_path.name} ({mp3_path.stat().st_size // 1024} KB)")
+    return mp3_path
+
+
 def _gtts_fallback(text: str, output_path: Path, language: str = "pt-BR") -> Path:
     """gTTS fallback quando edge-tts é bloqueado pelo servidor (ex: Railway)."""
     from gtts import gTTS
@@ -184,6 +263,13 @@ def generate_audio(
     voice_name = voices_for_lang.get(voice_gender, voices_for_lang["feminina"])
 
     logger.info(f"TTS | voz={voice_name} | rate={rate_str} | pitch={pitch_str} | {len(text.split())} palavras")
+
+    # ── ElevenLabs (prioridade máxima quando configurado) ─────────────────
+    if os.getenv("ELEVENLABS_API_KEY"):
+        try:
+            return _elevenlabs_tts(text, output_path, narrator=narrator, voice_gender=voice_gender)
+        except Exception as el_err:
+            logger.warning(f"ElevenLabs falhou: {el_err} — tentando edge-tts...")
 
     use_ssml = profile.get("use_ssml", False) if profile else False
 
