@@ -744,6 +744,7 @@ def create_video(
             logger.info("Gerando clips por segmento...")
             clip_paths = []
 
+            logger.info(f"Gerando {len(segments)} clips | dur={dur:.1f}s | tmp={tmp}")
             for seg_i, seg in enumerate(segments):
                 palette_idx = seg_i % len(_PALETTES)
                 seg_dur     = max(seg["end"] - seg["start"], 0.1)
@@ -757,7 +758,10 @@ def create_video(
                 clip_path = tmp / f"clip_{seg_i:04d}.mp4"
                 img.save(str(img_path), "JPEG", quality=85)
 
-                r_clip = subprocess.run([
+                if seg_i == 0:
+                    logger.info(f"Clip 0 | seg_dur={seg_dur:.3f}s | img={img_path} exists={img_path.exists()} size={img_path.stat().st_size if img_path.exists() else 'MISSING'}")
+
+                clip_cmd = [
                     ffmpeg, "-y",
                     "-loop", "1", "-i", str(img_path),
                     "-t", f"{seg_dur:.3f}",
@@ -765,12 +769,16 @@ def create_video(
                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
                     "-pix_fmt", "yuv420p", "-an",
                     str(clip_path),
-                ], capture_output=True, text=True)
+                ]
+                r_clip = subprocess.run(clip_cmd, capture_output=True, encoding="utf-8", errors="replace")
 
                 if r_clip.returncode == 0 and clip_path.exists():
                     clip_paths.append(clip_path)
                 else:
-                    logger.warning(f"Clip {seg_i} falhou: {r_clip.stderr[-200:]}")
+                    if seg_i < 3:
+                        logger.error(f"Clip {seg_i} FALHOU | code={r_clip.returncode} | stderr={r_clip.stderr[-600:]}")
+                    else:
+                        logger.warning(f"Clip {seg_i} falhou (code={r_clip.returncode})")
 
             if not clip_paths:
                 raise RuntimeError("Nenhum clipe de segmento gerado")
