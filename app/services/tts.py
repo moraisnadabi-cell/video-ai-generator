@@ -130,33 +130,49 @@ def _find_ffprobe() -> str:
     raise FileNotFoundError("ffprobe não encontrado.")
 
 
-# ── ElevenLabs voice IDs por persona / gênero ────────────────────────────────
+# ── ElevenLabs voice IDs ─────────────────────────────────────────────────────
 # eleven_multilingual_v2 suporta pt-BR nativamente
+
+# Mapeamento direto: narrator_key → voice ID (cobre todos os 9 narradores)
+_EL_NARRATOR_VOICES: dict[str, str] = {
+    "apresentador":  "21m00Tcm4TlvDq8ikWAM",  # Rachel — neutra, profissional
+    "cinematico":    "pNInz6obpgDQGcFmaJgB",   # Adam — grave, cinemático
+    "vendedor":      "MF3mGyEYCl7XYWbV9V6O",   # Elli — energética, comercial
+    "comediante":    "EXAVITQu4vr4xnSDxMaL",   # Bella — animada, versátil
+    "dramatico":     "VR6AewLTigWG4xSOukaG",   # Arnold — dramático, intenso
+    "suspense":      "pNInz6obpgDQGcFmaJgB",   # Adam — grave, sombrio
+    "documentario":  "ErXwobaYiN019PkySvjV",   # Antoni — neutro, autoritativo
+    "motivacional":  "MF3mGyEYCl7XYWbV9V6O",   # Elli — alta energia
+    "casual":        "EXAVITQu4vr4xnSDxMaL",   # Bella — natural, descontraída
+}
+
+# Nomes de exibição para o frontend
+_EL_VOICE_DISPLAY_NAMES: dict[str, str] = {
+    "21m00Tcm4TlvDq8ikWAM": "Rachel",
+    "EXAVITQu4vr4xnSDxMaL": "Bella",
+    "MF3mGyEYCl7XYWbV9V6O": "Elli",
+    "ErXwobaYiN019PkySvjV":  "Antoni",
+    "VR6AewLTigWG4xSOukaG":  "Arnold",
+    "pNInz6obpgDQGcFmaJgB":  "Adam",
+    "TxGEqnHWrfWFTfGW9XjX":  "Josh",
+}
+
+# Fallback por gênero quando narrator não está no mapa
 _EL_VOICES = {
-    # voz feminina
-    "feminina": {
-        "default":     "EXAVITQu4vr4xnSDxMaL",  # Bella — natural, versátil
-        "comediante":  "EXAVITQu4vr4xnSDxMaL",  # Bella — leve e animada
-        "apresentador":"21m00Tcm4TlvDq8ikWAM",  # Rachel — neutra, profissional
-        "coach":       "MF3mGyEYCl7XYWbV9V6O",  # Elli — energética
-        "casual":      "EXAVITQu4vr4xnSDxMaL",  # Bella — descontraída
-    },
-    # voz masculina
-    "masculina": {
-        "default":     "ErXwobaYiN019PkySvjV",  # Antoni — neutro
-        "dark":        "pNInz6obpgDQGcFmaJgB",  # Adam — grave
-        "epico":       "VR6AewLTigWG4xSOukaG",  # Arnold — dramático
-        "default_m":   "TxGEqnHWrfWFTfGW9XjX",  # Josh — masculino padrão
-    },
+    "feminina":  {"default": "EXAVITQu4vr4xnSDxMaL"},   # Bella
+    "masculina": {"default": "ErXwobaYiN019PkySvjV"},    # Antoni
 }
 
 _EL_SETTINGS = {
-    "apresentador": {"stability": 0.60, "similarity_boost": 0.80, "style": 0.0},
-    "comediante":   {"stability": 0.30, "similarity_boost": 0.70, "style": 0.4},
-    "dark":         {"stability": 0.75, "similarity_boost": 0.85, "style": 0.2},
-    "coach":        {"stability": 0.35, "similarity_boost": 0.75, "style": 0.5},
-    "casual":       {"stability": 0.45, "similarity_boost": 0.70, "style": 0.3},
-    "epico":        {"stability": 0.70, "similarity_boost": 0.80, "style": 0.3},
+    "apresentador":  {"stability": 0.60, "similarity_boost": 0.80, "style": 0.0},
+    "cinematico":    {"stability": 0.72, "similarity_boost": 0.82, "style": 0.2},
+    "vendedor":      {"stability": 0.35, "similarity_boost": 0.75, "style": 0.5},
+    "comediante":    {"stability": 0.30, "similarity_boost": 0.70, "style": 0.4},
+    "dramatico":     {"stability": 0.68, "similarity_boost": 0.78, "style": 0.35},
+    "suspense":      {"stability": 0.78, "similarity_boost": 0.85, "style": 0.15},
+    "documentario":  {"stability": 0.65, "similarity_boost": 0.80, "style": 0.05},
+    "motivacional":  {"stability": 0.30, "similarity_boost": 0.72, "style": 0.55},
+    "casual":        {"stability": 0.45, "similarity_boost": 0.70, "style": 0.3},
 }
 
 
@@ -173,11 +189,10 @@ def _elevenlabs_tts(
     if not api_key:
         raise RuntimeError("ELEVENLABS_API_KEY não configurada")
 
-    gender_map = _EL_VOICES.get(voice_gender, _EL_VOICES["feminina"])
     voice_id = (
         os.getenv("ELEVENLABS_VOICE_ID")
-        or gender_map.get(narrator)
-        or gender_map.get("default")
+        or _EL_NARRATOR_VOICES.get(narrator)
+        or _EL_VOICES.get(voice_gender, _EL_VOICES["feminina"]).get("default")
     )
 
     settings = _EL_SETTINGS.get(narrator, {"stability": 0.55, "similarity_boost": 0.75, "style": 0.0})

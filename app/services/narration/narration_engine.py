@@ -48,6 +48,7 @@ def generate_narration(
     Returns:
         Path do MP3 gerado.
     """
+    import os as _os
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -57,6 +58,15 @@ def generate_narration(
     voice_gender = profile.get("voice_gender", "feminina")
     voices_lang  = _VOICES.get(language, _VOICES["pt-BR"])
     voice_name   = voices_lang.get(voice_gender, voices_lang["feminina"])
+
+    # ── ElevenLabs (prioridade máxima quando API key configurada) ─────────────
+    if _os.getenv("ELEVENLABS_API_KEY"):
+        try:
+            from app.services.tts import _elevenlabs_tts
+            logger.info(f"NarrationEngine | ElevenLabs | narrador={narrator_key}")
+            return _elevenlabs_tts(text, output_path, narrator=narrator_key, voice_gender=voice_gender)
+        except Exception as _el_err:
+            logger.warning(f"ElevenLabs falhou ({_el_err}), usando edge-tts SSML...")
 
     logger.info(f"NarrationEngine | narrador={narrator_key} | voz={voice_name} | ssml={use_ssml}")
 

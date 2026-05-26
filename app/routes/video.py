@@ -390,6 +390,26 @@ def generate_variants(request: VideoRequest) -> dict:
         raise HTTPException(status_code=500, detail="Falha ao gerar variações de roteiro.")
 
 
+# ── GET /video/tts-info ──────────────────────────────────────────────────────
+
+@router.get("/tts-info", summary="Status do engine TTS ativo")
+def get_tts_info() -> dict:
+    """Retorna se ElevenLabs está configurado e quais vozes cada narrador usa."""
+    el_active = bool(os.getenv("ELEVENLABS_API_KEY"))
+    narrator_voices: dict[str, str] = {}
+    if el_active:
+        from app.services.tts import _EL_NARRATOR_VOICES, _EL_VOICE_DISPLAY_NAMES
+        narrator_voices = {
+            k: _EL_VOICE_DISPLAY_NAMES.get(v, v)
+            for k, v in _EL_NARRATOR_VOICES.items()
+        }
+    return {
+        "elevenlabs_active": el_active,
+        "narrator_voices": narrator_voices,
+        "engine": "elevenlabs" if el_active else "edge-tts",
+    }
+
+
 # ── POST /video/analyze-script ───────────────────────────────────────────────
 
 @router.post("/analyze-script", summary="Analisar potencial viral do roteiro")

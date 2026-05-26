@@ -763,6 +763,8 @@
     .narrator-emoji { font-size: 20px; }
     .narrator-name { font-size: 13px; font-weight: 700; color: var(--text); }
     .narrator-desc { font-size: 11px; color: var(--muted); }
+    .narrator-el-voice { display: none; font-size: 10px; color: #c084fc; font-weight: 700; letter-spacing: .3px; }
+    .el-engine-badge { display: none; font-size: 11px; background: rgba(124,58,237,.15); color: #c084fc; border: 1px solid rgba(124,58,237,.35); border-radius: 6px; padding: 2px 8px; margin-left: 8px; font-weight: 700; vertical-align: middle; }
 
     /* ── Language picker ── */
     .lang-picker { display: flex; gap: 10px; }
@@ -976,52 +978,61 @@
       <div class="advanced-body" id="advBody">
         <!-- Persona do narrador -->
         <div class="form-group">
-          <label>Persona do Narrador</label>
+          <label>Persona do Narrador <span class="el-engine-badge" id="elBadge">⚡ ElevenLabs</span></label>
           <div class="narrator-grid">
             <div class="narrator-card selected" id="nrApresentador" onclick="selectNarrator('apresentador')">
               <span class="narrator-emoji">🎤</span>
               <span class="narrator-name">Apresentador</span>
               <span class="narrator-desc">Neutro e profissional</span>
+              <span class="narrator-el-voice" data-narrator="apresentador"></span>
             </div>
             <div class="narrator-card" id="nrCinematico" onclick="selectNarrator('cinematico')">
               <span class="narrator-emoji">🎬</span>
               <span class="narrator-name">Cinematográfico</span>
               <span class="narrator-desc">Dramático, profundo, pausado</span>
+              <span class="narrator-el-voice" data-narrator="cinematico"></span>
             </div>
             <div class="narrator-card" id="nrSuspense" onclick="selectNarrator('suspense')">
               <span class="narrator-emoji">🌑</span>
               <span class="narrator-name">Suspense</span>
               <span class="narrator-desc">Lento, grave, perturbador</span>
+              <span class="narrator-el-voice" data-narrator="suspense"></span>
             </div>
             <div class="narrator-card" id="nrVendedor" onclick="selectNarrator('vendedor')">
               <span class="narrator-emoji">💰</span>
               <span class="narrator-name">Vendedor</span>
               <span class="narrator-desc">Persuasivo, comercial</span>
+              <span class="narrator-el-voice" data-narrator="vendedor"></span>
             </div>
             <div class="narrator-card" id="nrComediante" onclick="selectNarrator('comediante')">
               <span class="narrator-emoji">😂</span>
               <span class="narrator-name">Comediante</span>
               <span class="narrator-desc">Timing + pausas nas punchlines</span>
+              <span class="narrator-el-voice" data-narrator="comediante"></span>
             </div>
             <div class="narrator-card" id="nrDramatico" onclick="selectNarrator('dramatico')">
               <span class="narrator-emoji">🎭</span>
               <span class="narrator-name">Dramático</span>
               <span class="narrator-desc">Intenso, emocional</span>
+              <span class="narrator-el-voice" data-narrator="dramatico"></span>
             </div>
             <div class="narrator-card" id="nrDocumentario" onclick="selectNarrator('documentario')">
               <span class="narrator-emoji">📰</span>
               <span class="narrator-name">Documentário</span>
               <span class="narrator-desc">Neutro, autoritativo</span>
+              <span class="narrator-el-voice" data-narrator="documentario"></span>
             </div>
             <div class="narrator-card" id="nrMotivacional" onclick="selectNarrator('motivacional')">
               <span class="narrator-emoji">⚡</span>
               <span class="narrator-name">Motivacional</span>
               <span class="narrator-desc">Alta energia, inspirador</span>
+              <span class="narrator-el-voice" data-narrator="motivacional"></span>
             </div>
             <div class="narrator-card" id="nrCasual" onclick="selectNarrator('casual')">
               <span class="narrator-emoji">😎</span>
               <span class="narrator-name">Amigo Casual</span>
               <span class="narrator-desc">Descontraído, gírias</span>
+              <span class="narrator-el-voice" data-narrator="casual"></span>
             </div>
           </div>
           <input type="hidden" id="narrator" value="apresentador" />
@@ -2839,11 +2850,42 @@
     document.getElementById('youtubePrivacyWrap').style.display = this.value ? 'block' : 'none';
   });
 
+  // ── TTS Engine info (ElevenLabs badge) ────────────────────────────────────
+  async function loadTTSInfo() {
+    try {
+      const r = await fetch('/video/tts-info');
+      if (!r.ok) return;
+      const info = await r.json();
+      if (info.elevenlabs_active) {
+        const badge = document.getElementById('elBadge');
+        if (badge) badge.style.display = 'inline';
+        // Mostra o nome da voz ElevenLabs em cada card de narrador
+        document.querySelectorAll('.narrator-el-voice').forEach(el => {
+          const voice = info.narrator_voices[el.dataset.narrator];
+          if (voice) { el.textContent = voice; el.style.display = 'block'; }
+        });
+        // Atualiza o select de voz para mostrar nomes ElevenLabs
+        const voiceEl = document.getElementById('voice');
+        if (voiceEl) {
+          const lang = document.getElementById('language')?.value || 'pt-BR';
+          if (lang === 'en') {
+            voiceEl.innerHTML = '<option value="feminina">Feminine — Rachel / Bella</option><option value="masculina">Masculine — Adam / Antoni</option>';
+          } else if (lang === 'es') {
+            voiceEl.innerHTML = '<option value="feminina">Femenina — Rachel / Bella</option><option value="masculina">Masculino — Adam / Antoni</option>';
+          } else {
+            voiceEl.innerHTML = '<option value="feminina">Feminina — Rachel / Bella</option><option value="masculina">Masculino — Adam / Antoni</option>';
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   // Carrega configurações e histórico ao abrir a página
   loadSettings();
   loadHistory();
   initAuth();
   loadYoutubeChannels();
+  loadTTSInfo();
 </script>
 
 <!-- ── Footer ── -->
