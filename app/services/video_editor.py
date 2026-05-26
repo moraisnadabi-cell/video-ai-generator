@@ -737,6 +737,7 @@ def create_video(
                 ),
                 "-t", f"{dur:.3f}",
                 "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+                "-threads", "1",
                 "-movflags", "+faststart",
                 str(video_only),
             ]

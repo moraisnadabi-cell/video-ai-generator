@@ -39,10 +39,13 @@ def pitch_shift_to_male(
         f"atempo={min(speed_correction, 2.0):.4f}"   # atempo max = 2.0
     )
 
+    ext = Path(output_path).suffix.lower()
+    audio_codec = "libmp3lame" if ext == ".mp3" else "aac"
+
     cmd = [
         ffmpeg, "-y", "-i", str(input_path),
         "-af", af,
-        "-c:a", "aac", "-b:a", "128k",
+        "-c:a", audio_codec, "-b:a", "128k",
         "-ar", "44100", "-ac", "2",
         str(output_path),
     ]
@@ -96,10 +99,13 @@ def enhance_audio(
 
     af = ",".join(f for f in filters if f)
 
+    ext = Path(output_path).suffix.lower()
+    audio_codec = "libmp3lame" if ext == ".mp3" else "aac"
+
     cmd = [
         ffmpeg, "-y", "-i", str(input_path),
         "-af", af,
-        "-c:a", "aac", "-b:a", "128k",
+        "-c:a", audio_codec, "-b:a", "128k",
         "-ar", "44100", "-ac", "2",
         str(output_path),
     ]
