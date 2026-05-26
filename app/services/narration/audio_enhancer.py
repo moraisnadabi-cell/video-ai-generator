@@ -90,7 +90,11 @@ def enhance_audio(
     # Loudness normalization (padrão Spotify/YouTube: -14 LUFS)
     loudnorm = "loudnorm=I=-14:LRA=7:TP=-1.5"
 
-    filters = [eq_chain, compand, loudnorm]
+    # Limita picos antes do encoder e converte para s16 para evitar assertion
+    # failure no libmp3lame (psymodel.c: calc_energy assertion el >= 0)
+    safe_out = "alimiter=limit=0.98:attack=5:release=50,aformat=sample_fmts=s16:sample_rates=44100:channel_layouts=stereo"
+
+    filters = [eq_chain, compand, loudnorm, safe_out]
 
     if ambience:
         # Reverb sutil para espaço cinemático

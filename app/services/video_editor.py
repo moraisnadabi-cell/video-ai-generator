@@ -704,50 +704,61 @@ def create_video(
         video_only = tmp / "video.mp4"
 
         if use_bg_video:
-            # ── Modo Pexels: salva PNGs RGBA e composita com fundo real ───
-            logger.info("Gerando frames RGBA para composição (PIL)...")
-            list_lines = []
-            img_count  = 0
+            # ── Modo Pexels: 1 clip por segmento (bg seek + overlay PNG) ──
+            # Processa cada segmento separadamente para evitar OOM Railway.
+            logger.info("Gerando clips por segmento (Pexels + captions)...")
+            bg_clip_paths: list[Path] = []
 
             for seg_i, seg in enumerate(segments):
+                seg_start = seg["start"]
                 seg_dur   = max(seg["end"] - seg["start"], 0.1)
-                for kf in range(KEYFRAMES):
-                    frame_dur = round(seg_dur / KEYFRAMES, 4)
-                    img = _make_caption_overlay(seg["text"], seg_i, len(segments))
-                    p   = tmp / f"f{img_count:06d}.png"
-                    img.save(str(p), "PNG", compress_level=1)
-                    list_lines.append(f"file '{p.as_posix()}'")
-                    list_lines.append(f"duration {frame_dur}")
-                    img_count += 1
 
-            last_p = tmp / f"f{img_count-1:06d}.png"
-            list_lines.append(f"file '{last_p.as_posix()}'")
-            list_path = tmp / "list.txt"
-            list_path.write_text("\n".join(list_lines), encoding="utf-8")
+                img      = _make_caption_overlay(seg["text"], seg_i, len(segments))
+                img_path = tmp / f"seg_{seg_i:04d}.png"
+                img.save(str(img_path), "PNG", compress_level=1)
 
-            logger.info("Compositando vídeo real + captions...")
-            cmd_v = [
-                ffmpeg, "-y",
-                "-i", str(bg_video_path),
-                "-f", "concat", "-safe", "0", "-i", str(list_path),
-                "-filter_complex", (
-                    f"[0:v]fps={FPS}[bg];"
-                    f"[1:v]format=rgba,fps={FPS}[cap];"
-                    "[bg][cap]overlay=0:0,format=yuv420p"
-                ),
-                "-t", f"{dur:.3f}",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
-                "-threads", "1",
-                "-movflags", "+faststart",
-                str(video_only),
-            ]
-            r = subprocess.run(cmd_v, capture_output=True, text=True, timeout=300)
-            if r.returncode != 0 or not video_only.exists() or video_only.stat().st_size < 5000:
-                logger.warning(
-                    f"Composite com fundo real falhou (code {r.returncode}), "
-                    f"usando gradiente como fallback... stderr={r.stderr[:300]}"
+                clip_path = tmp / f"bgclip_{seg_i:04d}.mp4"
+                clip_cmd  = [
+                    ffmpeg, "-y",
+                    "-ss", f"{seg_start:.3f}", "-t", f"{seg_dur + 0.15:.3f}",
+                    "-i", str(bg_video_path),
+                    "-loop", "1", "-i", str(img_path),
+                    "-filter_complex", (
+                        "[0:v]setpts=PTS-STARTPTS[bg];"
+                        "[1:v]format=rgba[cap];"
+                        "[bg][cap]overlay=0:0,format=yuv420p,setpts=PTS-STARTPTS"
+                    ),
+                    "-t", f"{seg_dur:.3f}",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+                    "-threads", "1", "-pix_fmt", "yuv420p", "-an",
+                    str(clip_path),
+                ]
+                r_clip = subprocess.run(clip_cmd, capture_output=True, text=True, timeout=60)
+                img_path.unlink(missing_ok=True)
+
+                if r_clip.returncode == 0 and clip_path.exists() and clip_path.stat().st_size > 1000:
+                    bg_clip_paths.append(clip_path)
+                else:
+                    logger.warning(f"Composite seg {seg_i} falhou (code {r_clip.returncode}): {r_clip.stderr[-150:]}")
+
+            if bg_clip_paths:
+                clips_txt = tmp / "bg_clips.txt"
+                clips_txt.write_text(
+                    "\n".join(f"file '{p.as_posix()}'" for p in bg_clip_paths),
+                    encoding="utf-8",
                 )
-                use_bg_video = False  # fallback para gradiente abaixo
+                r_concat = subprocess.run([
+                    ffmpeg, "-y",
+                    "-f", "concat", "-safe", "0", "-i", str(clips_txt),
+                    "-c", "copy", "-movflags", "+faststart",
+                    str(video_only),
+                ], capture_output=True, text=True, timeout=300)
+                if r_concat.returncode != 0 or not video_only.exists() or video_only.stat().st_size < 5000:
+                    logger.warning(f"Composite concat falhou (code {r_concat.returncode}), usando gradiente...")
+                    use_bg_video = False
+            else:
+                logger.warning("Nenhum clip composite gerado, usando gradiente...")
+                use_bg_video = False
 
         if not use_bg_video:
             # ── Modo gradiente: 1 clip por segmento → concat de vídeos ───
