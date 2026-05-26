@@ -90,11 +90,10 @@ def enhance_audio(
     # Loudness normalization (padrão Spotify/YouTube: -14 LUFS)
     loudnorm = "loudnorm=I=-14:LRA=7:TP=-1.5"
 
-    # Limita picos antes do encoder e converte para s16 para evitar assertion
-    # failure no libmp3lame (psymodel.c: calc_energy assertion el >= 0)
-    safe_out = "alimiter=limit=0.98:attack=5:release=50,aformat=sample_fmts=s16:sample_rates=44100:channel_layouts=stereo"
+    # alimiter previne valores extremos que causam assertion no libmp3lame
+    limiter = "alimiter=limit=0.95:level=0"
 
-    filters = [eq_chain, compand, loudnorm, safe_out]
+    filters = [eq_chain, compand, loudnorm, limiter]
 
     if ambience:
         # Reverb sutil para espaço cinemático
@@ -115,8 +114,13 @@ def enhance_audio(
     ]
 
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
-    if r.returncode != 0:
-        logger.warning(f"Audio enhance falhou, usando bruto: {r.stderr[-200:]}")
+    enhanced_ok = (
+        r.returncode == 0
+        and output_path.exists()
+        and output_path.stat().st_size > 500
+    )
+    if not enhanced_ok:
+        logger.warning(f"Audio enhance falhou (code {r.returncode}), usando bruto: {r.stderr[-200:]}")
         import shutil
         shutil.copy2(input_path, output_path)
     else:
