@@ -672,18 +672,12 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                         )
                         return _result.get("video_id"), _result.get("url")
 
-                # Run async code from sync context safely
-                try:
-                    loop = _asyncio.get_event_loop()
-                    if loop.is_running():
-                        import concurrent.futures as _cf
-                        with _cf.ThreadPoolExecutor(max_workers=1) as _ex:
-                            yt_video_id, yt_url = _ex.submit(
-                                lambda: _asyncio.run(_do_yt_upload())
-                            ).result(timeout=120)
-                    else:
-                        yt_video_id, yt_url = loop.run_until_complete(_do_yt_upload())
-                except RuntimeError:
+                # Run async upload on the main event loop (avoids asyncpg loop mismatch)
+                from app.main import _main_loop as _app_loop
+                if _app_loop and _app_loop.is_running():
+                    future = _asyncio.run_coroutine_threadsafe(_do_yt_upload(), _app_loop)
+                    yt_video_id, yt_url = future.result(timeout=120)
+                else:
                     yt_video_id, yt_url = _asyncio.run(_do_yt_upload())
 
                 if yt_url:

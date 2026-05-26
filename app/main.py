@@ -2,9 +2,13 @@
 Video AI Generator — Ponto de entrada da aplicação FastAPI.
 Inicializa o servidor, monta arquivos estáticos e registra as rotas.
 """
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+
+# Loop principal da aplicação — capturado no startup para uso em threads sync
+_main_loop: asyncio.AbstractEventLoop | None = None
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
@@ -45,6 +49,9 @@ MUSIC_DIR.mkdir(parents=True, exist_ok=True)
 # ── Lifespan: código executado no startup/shutdown ────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _main_loop
+    _main_loop = asyncio.get_event_loop()
+
     # ── Banco de dados ──────────────────────────────────────────────
     from app.database import init_db
     await init_db()
