@@ -377,7 +377,17 @@ Retorne SOMENTE este JSON válido, sem markdown, sem texto adicional:
     if not match:
         raise RuntimeError("Modelo não retornou JSON válido.")
 
-    data = json.loads(match.group())
+    json_str = match.group()
+    try:
+        data = json.loads(json_str)
+    except json.JSONDecodeError:
+        # Remove control characters and retry
+        import unicodedata
+        cleaned = "".join(c for c in json_str if unicodedata.category(c) != "Cc" or c in "\n\t")
+        try:
+            data = json.loads(cleaned)
+        except json.JSONDecodeError as e:
+            raise RuntimeError(f"JSON inválido: {e}")
 
     def _clean(platform):
         p = data.get(platform, {})
