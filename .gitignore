@@ -21,6 +21,7 @@ app/static/outputs/*.mp4
 app/static/outputs/*.jpg
 app/static/outputs/*.json
 app/static/outputs/*.srt
+app/static/outputs/*.mp3
 
 # Arquivos de teste
 test_*.mp3
