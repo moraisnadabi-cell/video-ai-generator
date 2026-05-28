@@ -5,6 +5,7 @@ Inicializa o servidor, monta arquivos estáticos e registra as rotas.
 import asyncio
 import logging
 import os
+import re
 import shutil
 import time
 from contextlib import asynccontextmanager
@@ -16,9 +17,11 @@ _main_loop: asyncio.AbstractEventLoop | None = None
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.base import BaseHTTPMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+import collections
 
 # Carrega o .env ANTES de qualquer import de serviço
 load_dotenv()
@@ -144,14 +147,115 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# ── CORS (permite chamadas do frontend) ───────────────────────────────────────
+# ── CORS ─────────────────────────────────────────────────────────────────────
+# allow_origins=["*"] + allow_credentials=True é proibido pelo W3C e cria vetor
+# de CSRF. Em produção, defina ALLOWED_ORIGINS no .env com a(s) origem(ns) reais.
+# Em dev local, cai no fallback ["http://localhost:8000", "http://127.0.0.1:8000"].
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "")
+_ALLOWED_ORIGINS: list[str] = (
+    [o.strip() for o in _raw_origins.split(",") if o.strip()]
+    if _raw_origins
+    else ["http://localhost:8000", "http://127.0.0.1:8000"]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-Requested-With"],
 )
+
+# ── Security Headers ─────────────────────────────────────────────────────────
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        if os.getenv("ENV", "development") == "production":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        # CSP permissiva para o frontend existente; restrinja por rota conforme necessário
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; "
+            "media-src 'self' blob:; "
+            "connect-src 'self'; "
+            "frame-ancestors 'none';"
+        )
+        return response
+
+
+# ── Request size limiter ──────────────────────────────────────────────────────
+_MAX_REQUEST_BODY_MB = int(os.getenv("MAX_REQUEST_BODY_MB", "25"))
+
+class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        content_length = request.headers.get("content-length")
+        if content_length and int(content_length) > _MAX_REQUEST_BODY_MB * 1024 * 1024:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": f"Payload excede o limite de {_MAX_REQUEST_BODY_MB} MB."},
+            )
+        return await call_next(request)
+
+
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestSizeLimitMiddleware)
+
+
+# ── Rate Limiting por IP ──────────────────────────────────────────────────────
+# Sliding-window in-memory, sem Redis. Suficiente para instância única.
+# Cada entrada: {(ip, prefix): deque([timestamp, ...])}
+_rl_lock    = time.monotonic  # usado só para leitura — deque é thread-safe
+_rl_buckets: dict[tuple, collections.deque] = {}
+_rl_lock_obj = __import__("threading").Lock()
+
+# Formato: prefixo_da_rota → (max_requests, janela_em_segundos)
+_RATE_LIMITS: dict[str, tuple[int, int]] = {
+    "/video/generate":       (10,  3600),   # 10 gerações/hora por IP
+    "/video/script":         (30,  3600),   # 30 roteiros/hora por IP
+    "/video/scripts":        (15,  3600),   # 15 batch-scripts/hora
+    "/video/improve-script": (30,  3600),   # 30 melhorias/hora
+    "/video/upload-logo":    (20,  3600),   # 20 uploads/hora
+    "/video/upload-music":   (20,  3600),   # 20 uploads/hora
+    "/video/batch-start":    (5,   3600),   # 5 batches/hora
+}
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        ip   = (request.client.host if request.client else "unknown")
+
+        for prefix, (max_req, window) in _RATE_LIMITS.items():
+            if path == prefix or path.startswith(prefix + "/"):
+                key = (ip, prefix)
+                now = time.time()
+                with _rl_lock_obj:
+                    dq = _rl_buckets.setdefault(key, collections.deque())
+                    # Remove timestamps fora da janela
+                    while dq and now - dq[0] > window:
+                        dq.popleft()
+                    if len(dq) >= max_req:
+                        retry_after = int(window - (now - dq[0])) + 1
+                        return JSONResponse(
+                            status_code=429,
+                            content={"detail": f"Muitas requisições. Tente novamente em {retry_after}s."},
+                            headers={"Retry-After": str(retry_after)},
+                        )
+                    dq.append(now)
+                break
+
+        return await call_next(request)
+
+
+app.add_middleware(RateLimitMiddleware)
+
 
 # ── Arquivos estáticos ────────────────────────────────────────────────────────
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -383,8 +487,10 @@ async def health():
 # ── Handler global de exceções não tratadas ──────────────────────────────────
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    logger.exception(f"Erro não tratado em {request.url}: {exc}")
+    # Loga com stack trace internamente, mas nunca expõe detalhes ao cliente
+    # para não vazar paths, nomes de variáveis ou mensagens de API externas.
+    logger.exception("Erro não tratado em %s", request.url.path)
     return JSONResponse(
         status_code=500,
-        content={"detail": f"Erro interno do servidor: {str(exc)}"},
+        content={"detail": "Erro interno do servidor. Tente novamente em instantes."},
     )

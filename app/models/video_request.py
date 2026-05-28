@@ -1,8 +1,18 @@
 """
 Modelos Pydantic para validação de entrada e saída da API.
 """
-from typing import Optional
-from pydantic import BaseModel, Field
+from typing import Annotated, Optional
+from pydantic import BaseModel, Field, field_validator
+
+# Tipos reutilizáveis com restrições de tamanho
+_Script  = Annotated[str, Field(min_length=10, max_length=5000)]
+_Topic   = Annotated[str, Field(min_length=3,  max_length=500)]
+_LangStr = Annotated[str, Field(default="pt-BR", max_length=10)]
+
+_VALID_LANGUAGES  = {"pt-BR", "en", "es", "pt", "en-US", "en-GB", "es-ES", "es-MX"}
+_VALID_STYLES     = {"viral", "educativo", "motivacional", "entretenimento", "dark", "coach", "casual"}
+_VALID_PRIVACIES  = {"unlisted", "private", "public"}
+_VALID_VOICE_MODES = {"api", "local"}
 
 
 class VideoRequest(BaseModel):
@@ -30,6 +40,7 @@ class VideoRequest(BaseModel):
     )
     voice: str = Field(
         default="feminina",
+        max_length=80,
         description="Voz da narração: feminina | masculina",
     )
     music: bool = Field(
@@ -100,8 +111,41 @@ class VideoRequest(BaseModel):
     )
     youtube_privacy: str = Field(
         default="unlisted",
+        max_length=10,
         description="Privacidade do upload automático: unlisted | private | public",
     )
+    voice_mode: str = Field(
+        default="api",
+        description="Motor de voz: api (ElevenLabs/edge-tts) | local (XTTS v2 clonagem local)",
+    )
+
+    @field_validator("voice_mode")
+    @classmethod
+    def validate_voice_mode(cls, v: str) -> str:
+        if v not in _VALID_VOICE_MODES:
+            raise ValueError(f"voice_mode deve ser 'api' ou 'local'.")
+        return v
+
+    @field_validator("youtube_privacy")
+    @classmethod
+    def validate_privacy(cls, v: str) -> str:
+        if v not in _VALID_PRIVACIES:
+            raise ValueError(f"youtube_privacy deve ser um de: {', '.join(sorted(_VALID_PRIVACIES))}")
+        return v
+
+    @field_validator("language")
+    @classmethod
+    def validate_language(cls, v: str) -> str:
+        if v and v not in _VALID_LANGUAGES:
+            raise ValueError(f"language não reconhecido: '{v}'. Use pt-BR, en ou es.")
+        return v
+
+    @field_validator("script")
+    @classmethod
+    def validate_script(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and len(v) > 8000:
+            raise ValueError("script não pode exceder 8000 caracteres.")
+        return v
 
     model_config = {
         "json_schema_extra": {
@@ -128,3 +172,71 @@ class VideoResponse(BaseModel):
     script: Optional[str] = None
     youtube_video_id: Optional[str] = None
     youtube_url: Optional[str] = None
+
+
+# ── Modelos para endpoints que antes recebiam body: dict ────────────────────
+
+class ImproveScriptRequest(BaseModel):
+    """POST /video/improve-script"""
+    script:       _Script
+    improve_type: str  = Field(default="hook", pattern="^(hook|cta)$")
+    language:     str  = Field(default="pt-BR", max_length=10)
+    score:        float = Field(default=5.0, ge=0.0, le=10.0)
+
+    @field_validator("language")
+    @classmethod
+    def validate_lang(cls, v: str) -> str:
+        if v and v not in _VALID_LANGUAGES:
+            raise ValueError(f"language não reconhecido: '{v}'.")
+        return v
+
+
+class CaptionRequest(BaseModel):
+    """POST /video/caption"""
+    script:   _Script
+    topic:    _Topic
+    language: str = Field(default="pt-BR", max_length=10)
+    style:    str = Field(default="viral", max_length=50)
+
+    @field_validator("language")
+    @classmethod
+    def validate_lang(cls, v: str) -> str:
+        if v and v not in _VALID_LANGUAGES:
+            raise ValueError(f"language não reconhecido: '{v}'.")
+        return v
+
+
+class AnalyzeScriptRequest(BaseModel):
+    """POST /video/analyze-script"""
+    script:   _Script
+    duration: int = Field(default=30, ge=10, le=120)
+
+
+class BatchStartRequest(BaseModel):
+    """POST /video/batch-start"""
+    topics:        list[str]  = Field(..., min_length=1, max_length=20)
+    duration:      int        = Field(default=30, ge=10, le=120)
+    style:         str        = Field(default="viral", max_length=50)
+    language:      str        = Field(default="pt-BR", max_length=10)
+    voice:         str        = Field(default="feminina", max_length=80)
+    speed:         str        = Field(default="normal", max_length=20)
+    music:         bool       = Field(default=True)
+    caption_style: str        = Field(default="capcut", max_length=30)
+    music_volume:  float      = Field(default=0.18, ge=0.0, le=1.0)
+
+    @field_validator("topics")
+    @classmethod
+    def validate_topics(cls, v: list[str]) -> list[str]:
+        cleaned = [t.strip() for t in v if t.strip()]
+        if not cleaned:
+            raise ValueError("A lista de topics não pode estar vazia.")
+        if any(len(t) > 500 for t in cleaned):
+            raise ValueError("Cada topic pode ter no máximo 500 caracteres.")
+        return cleaned
+
+    @field_validator("language")
+    @classmethod
+    def validate_lang(cls, v: str) -> str:
+        if v and v not in _VALID_LANGUAGES:
+            raise ValueError(f"language não reconhecido: '{v}'.")
+        return v

@@ -122,7 +122,7 @@ async def callback(request: Request):
 
     except Exception as exc:
         logger.exception("[Auth] Callback error: %s", exc)
-        return HTMLResponse(_error_html(str(exc)), status_code=400)
+        return HTMLResponse(_error_html("Falha na autenticação. Tente novamente."), status_code=400)
 
 
 @router.get("/me", summary="Retorna dados do usuário autenticado")
@@ -162,7 +162,8 @@ async def refresh(request: Request):
         )
         return response
     except Exception as exc:
-        raise HTTPException(status_code=401, detail=str(exc))
+        logger.exception("[Auth] Refresh error: %s", exc)
+        raise HTTPException(status_code=401, detail="Sessão expirada. Faça login novamente.")
 
 
 def _error_html(detail: str) -> str:
