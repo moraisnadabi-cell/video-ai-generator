@@ -2255,7 +2255,12 @@
       // Pequeno delay para o EventSource conectar antes do POST
       await new Promise(r => setTimeout(r, 80));
 
-      const payload = { ...cachedParams, script, job_id: jobId };
+      const payload = {
+        ...cachedParams,
+        script,
+        job_id: jobId,
+        voice_mode: document.getElementById('voice_mode').value,
+      };
       const fetchPromise = fetch('/video/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
