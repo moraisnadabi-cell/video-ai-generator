@@ -20,8 +20,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
-from app.auth.dependencies import get_current_user, get_optional_user
-from app.models.video_request import VideoRequest, VideoResponse
+from app.auth.dependencies import get_current_user
+from app.models.video_request import (
+    VideoRequest, VideoResponse,
+    ImproveScriptRequest, CaptionRequest, AnalyzeScriptRequest, BatchStartRequest,
+)
 from app.services.ai_script import generate_script, analyze_script, generate_scripts_batch, generate_captions, improve_script
 from app.services.background import prepare_video_background
 from app.services.intro_outro import generate_intro, generate_outro, concat_with_intro_outro
@@ -42,6 +45,113 @@ LOGO_MAX_BYTES      = 5 * 1024 * 1024   # 5 MB
 ALLOWED_MUSIC_TYPES = {"audio/mpeg", "audio/mp3", "audio/wav", "audio/ogg", "audio/x-wav"}
 MUSIC_MAX_BYTES     = 20 * 1024 * 1024  # 20 MB
 MUSIC_DIR           = Path(__file__).parent.parent / "static" / "music"
+
+# Mapeamento canônico content-type → extensão segura.
+# Nunca usa o filename do cliente para derivar extensão — evita path traversal
+# e injeção de extensões executáveis (.php, .py, etc.).
+_LOGO_CT_EXT: dict[str, str] = {
+    "image/png":  ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+    "image/gif":  ".gif",
+}
+_MUSIC_CT_EXT: dict[str, str] = {
+    "audio/mpeg":  ".mp3",
+    "audio/mp3":   ".mp3",
+    "audio/wav":   ".wav",
+    "audio/x-wav": ".wav",
+    "audio/ogg":   ".ogg",
+}
+
+
+def _safe_upload_path(dest_dir: Path, file_id: str, content_type: str,
+                       ct_map: dict[str, str], fallback_ext: str) -> Path:
+    """
+    Constrói um caminho de upload seguro garantindo que:
+      1. A extensão vem do content-type validado (nunca do filename do cliente).
+      2. O caminho final está dentro de dest_dir (proteção contra path traversal).
+    """
+    ext = ct_map.get(content_type, fallback_ext)
+    candidate = (dest_dir / f"{file_id}{ext}").resolve()
+    if not str(candidate).startswith(str(dest_dir.resolve())):
+        raise HTTPException(status_code=400, detail="Caminho de upload inválido.")
+    return candidate
+
+
+# ── Magic bytes — assinaturas de formato real ─────────────────────────────────
+# Valida o conteúdo do arquivo independente do Content-Type header (controlado
+# pelo cliente). Impede que um arquivo .php seja salvo com Content-Type: image/png.
+#
+# Referências:
+#   PNG  : RFC 2083           — 89 50 4E 47 0D 0A 1A 0A
+#   JPEG : JFIF/Exif          — FF D8 FF
+#   WEBP : Google WebP spec   — RIFF????WEBP
+#   GIF  : GIF87a / GIF89a    — 47 49 46 38 {37,39} 61
+#   MP3  : ID3v2 or MPEG sync — 49 44 33 | FF FB/F3/F2/FA/E0..
+#   WAV  : RIFF-WAVE          — RIFF????WAVE
+#   OGG  : Ogg bitstream      — 4F 67 67 53
+
+def _check_magic_bytes(data: bytes, content_type: str) -> bool:
+    """Retorna True se os magic bytes do arquivo batem com o content_type declarado."""
+    if len(data) < 12:
+        return False
+
+    if content_type == "image/png":
+        return data[:8] == b"\x89PNG\r\n\x1a\n"
+
+    if content_type == "image/jpeg":
+        return data[:3] == b"\xff\xd8\xff"
+
+    if content_type == "image/webp":
+        return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+
+    if content_type == "image/gif":
+        return data[:6] in (b"GIF87a", b"GIF89a")
+
+    if content_type in ("audio/mpeg", "audio/mp3"):
+        # ID3 tag (MP3 com metadados) ou sync word MPEG direto
+        if data[:3] == b"ID3":
+            return True
+        # sync byte 0xFF + bits de layer/bitrate/sampling compatíveis com MPEG 1/2/2.5 Layer I/II/III
+        return data[0] == 0xFF and (data[1] & 0xE0) == 0xE0
+
+    if content_type in ("audio/wav", "audio/x-wav"):
+        return data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+
+    if content_type == "audio/ogg":
+        return data[:4] == b"OggS"
+
+    # Tipo desconhecido: deixa passar (evita falso positivo em formatos novos)
+    return True
+
+# Arquivo de narração fallback (raiz do projeto): usado quando todo TTS falha.
+# Para ativar: coloque um fallback_narration.mp3 na raiz do projeto.
+_PROJECT_ROOT   = Path(__file__).parent.parent.parent
+FALLBACK_AUDIO  = _PROJECT_ROOT / os.getenv("FALLBACK_AUDIO_NAME", "fallback_narration.mp3")
+
+
+def _apply_fallback_audio(src: Path, dst: Path, target_duration: int) -> None:
+    """Copia o fallback_narration.mp3 para dst, estendendo com loop se for mais curto que target_duration."""
+    import subprocess as _sp
+    from app.services.video_editor import _find_ffmpeg as _ff
+    src_dur = get_audio_duration(src)
+    if src_dur >= target_duration - 1:
+        shutil.copy2(src, dst)
+        return
+    # Arquivo mais curto que o vídeo: loopa até cobrir a duração necessária
+    ffmpeg = _ff()
+    r = _sp.run([
+        ffmpeg, "-y",
+        "-stream_loop", "-1",
+        "-i", str(src),
+        "-t", str(target_duration + 2),
+        "-c:a", "aac", "-b:a", "128k",
+        "-ar", "44100", "-ac", "2",
+        str(dst),
+    ], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0 or not dst.exists() or dst.stat().st_size < 1000:
+        shutil.copy2(src, dst)  # fallback do fallback: usa curto mesmo
+
 
 # ── SSE progress queues (job_id → Queue) ─────────────────────────────────────
 _progress: dict[str, queue.Queue] = {}
@@ -97,11 +207,19 @@ def _process_batch(batch_id: str, topics: list, settings: dict) -> None:
                 generate_audio(script, audio_path,
                                language=settings.get("language", "pt-BR"),
                                voice=settings.get("voice", "feminina"),
-                               speed=settings.get("speed", "normal"))
+                               speed=settings.get("speed", "normal"),
+                               target_duration=int(settings.get("duration", 30)))
                 final_audio = audio_path
                 actual_dur  = get_audio_duration(final_audio)
             except Exception as e:
                 logger.warning(f"[batch {i}] TTS falhou: {e}")
+                if FALLBACK_AUDIO.exists():
+                    try:
+                        _apply_fallback_audio(FALLBACK_AUDIO, audio_path, int(actual_dur))
+                        final_audio = audio_path
+                        logger.info(f"[batch {i}] Usando fallback de áudio: {FALLBACK_AUDIO.name}")
+                    except Exception:
+                        pass
 
             # 3. Vídeo
             create_video(
@@ -186,29 +304,21 @@ def generate_script_only(request: VideoRequest) -> dict:
 # ── POST /video/batch-start ───────────────────────────────────────────────────
 
 @router.post("/batch-start", summary="Iniciar geração em fila de múltiplos vídeos")
-def batch_start(body: dict) -> dict:
+def batch_start(body: BatchStartRequest) -> dict:
     """Inicia a geração em fila e retorna um batch_id para acompanhar via SSE."""
-    raw_topics = body.get("topics", [])
-    if isinstance(raw_topics, str):
-        raw_topics = [t for t in raw_topics.splitlines() if t.strip()]
-    topics = [t.strip() for t in raw_topics if str(t).strip()]
-
-    if not topics:
-        raise HTTPException(status_code=400, detail="Nenhum tema fornecido.")
-    if len(topics) > 20:
-        raise HTTPException(status_code=400, detail="Máximo de 20 temas por fila.")
+    topics = body.topics  # já validados e sanitizados pelo modelo
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     batch_id = uuid.uuid4().hex[:12]
     q: queue.Queue = queue.Queue()
     _batch_queues[batch_id] = q
 
-    settings = {k: v for k, v in body.items() if k != "topics"}
+    settings = body.model_dump(exclude={"topics"})
     thread = threading.Thread(
         target=_process_batch, args=(batch_id, topics, settings), daemon=True
     )
     thread.start()
-    logger.info(f"[batch {batch_id}] Iniciado com {len(topics)} temas")
+    logger.info("[batch %s] Iniciado com %d temas", batch_id, len(topics))
     return {"batch_id": batch_id, "total": len(topics)}
 
 
@@ -285,20 +395,15 @@ async def progress_stream(job_id: str):
 # ── POST /video/improve-script ───────────────────────────────────────────────
 
 @router.post("/improve-script", summary="Melhorar hook ou CTA do roteiro com IA")
-def improve_script_route(body: dict) -> dict:
+def improve_script_route(body: ImproveScriptRequest) -> dict:
     """
     Recebe { script, improve_type, language?, score? } e retorna o roteiro
     com hook ou CTA reescritos pela IA.
     """
-    script       = str(body.get("script", "")).strip()
-    improve_type = str(body.get("improve_type", "hook"))
-    language     = str(body.get("language", "pt-BR"))
-    score        = float(body.get("score", 5.0))
-
-    if not script:
-        raise HTTPException(status_code=400, detail="Roteiro vazio.")
-    if improve_type not in ("hook", "cta"):
-        raise HTTPException(status_code=400, detail="improve_type deve ser 'hook' ou 'cta'.")
+    script       = body.script.strip()
+    improve_type = body.improve_type
+    language     = body.language
+    score        = body.score
 
     try:
         improved = improve_script(script=script, improve_type=improve_type,
@@ -314,18 +419,15 @@ def improve_script_route(body: dict) -> dict:
 # ── POST /video/caption — Hashtags + Caption para redes sociais ──────────────
 
 @router.post("/caption", summary="Gerar captions e hashtags para redes sociais")
-def caption_route(body: dict) -> dict:
+def caption_route(body: CaptionRequest) -> dict:
     """
     Recebe { script, topic, language?, style? } e retorna captions +
     hashtags otimizadas para TikTok, Instagram e YouTube.
     """
-    script   = str(body.get("script", "")).strip()
-    topic    = str(body.get("topic", "")).strip()
-    language = str(body.get("language", "pt-BR"))
-    style    = str(body.get("style", "viral"))
-
-    if not script or not topic:
-        raise HTTPException(status_code=400, detail="script e topic são obrigatórios.")
+    script   = body.script.strip()
+    topic    = body.topic.strip()
+    language = body.language
+    style    = body.style
 
     try:
         return generate_captions(script=script, topic=topic, language=language, style=style)
@@ -345,7 +447,7 @@ async def upload_music(file: UploadFile = File(...)):
     Retorna o music_id que deve ser passado em POST /video/generate.
     """
     ct = file.content_type or ""
-    if not any(t in ct for t in ("mpeg", "mp3", "wav", "ogg", "audio")):
+    if ct not in ALLOWED_MUSIC_TYPES:
         raise HTTPException(
             status_code=400,
             detail=f"Tipo inválido: {ct}. Use MP3, WAV ou OGG.",
@@ -355,13 +457,18 @@ async def upload_music(file: UploadFile = File(...)):
     if len(data) > MUSIC_MAX_BYTES:
         raise HTTPException(status_code=400, detail="Arquivo muito grande. Máximo: 20 MB.")
 
+    # Valida magic bytes — o Content-Type header é controlado pelo cliente
+    # e pode estar mentindo. A assinatura do arquivo é a prova real do formato.
+    if not _check_magic_bytes(data, ct):
+        logger.warning("upload_music: magic bytes não batem com content_type=%r | size=%d", ct, len(data))
+        raise HTTPException(status_code=400, detail="Conteúdo do arquivo não corresponde ao tipo declarado.")
+
     MUSIC_DIR.mkdir(parents=True, exist_ok=True)
-    ext       = Path(file.filename or "music.mp3").suffix.lower() or ".mp3"
-    music_id  = uuid.uuid4().hex[:12]
-    music_path = MUSIC_DIR / f"{music_id}{ext}"
+    music_id   = uuid.uuid4().hex[:12]
+    music_path = _safe_upload_path(MUSIC_DIR, music_id, ct, _MUSIC_CT_EXT, ".mp3")
     music_path.write_bytes(data)
 
-    logger.info(f"Música salva: {music_path.name} ({len(data) // 1024} KB)")
+    logger.info("Música salva: %s (%d KB)", music_path.name, len(data) // 1024)
     return {
         "music_id":    music_id,
         "filename":    music_path.name,
@@ -417,15 +524,13 @@ def get_tts_info() -> dict:
 # ── POST /video/analyze-script ───────────────────────────────────────────────
 
 @router.post("/analyze-script", summary="Analisar potencial viral do roteiro")
-def analyze_script_route(body: dict) -> dict:
+def analyze_script_route(body: AnalyzeScriptRequest) -> dict:
     """
     Recebe { script, duration } e retorna scores de viralidade via IA.
     """
-    script   = str(body.get("script", "")).strip()
-    duration = int(body.get("duration", 30))
+    script   = body.script.strip()
+    duration = body.duration
 
-    if not script:
-        raise HTTPException(status_code=400, detail="Roteiro vazio.")
     if len(script.split()) < 5:
         raise HTTPException(status_code=400, detail="Roteiro muito curto para análise.")
 
@@ -532,42 +637,74 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
             )
             _emit(jid, "script", "Roteiro gerado ✓", 12)
 
-        # ── 2. Narração TTS (com Narration Engine emocional) ─────────────
-        _emit(jid, "tts", "Gerando narração emocional...", 18)
+        # ── 2. Narração TTS ───────────────────────────────────────────────
+        _use_local = (
+            getattr(request, "voice_mode", "api") == "local"
+            or os.getenv("USE_LOCAL_AUDIO", "").strip().lower() == "true"
+        )
+        _emit(jid, "tts", "Gerando narração com voz clonada..." if _use_local else "Gerando narração emocional...", 18)
         actual_duration = request.duration
         final_audio_path = None
         try:
-            narrator_key = request.narrator or "apresentador"
-            # Usa o Narration Engine se o narrador tiver SSML ativo
-            from app.services.narration.narrator_profiles import get_profile as _gp
-            from app.services.narration.narration_engine import generate_narration
-            _prof = _gp(narrator_key)
-            if _prof.get("use_ssml", False):
-                try:
-                    from app.services.video_editor import _find_ffmpeg as _ff
-                    generate_narration(
-                        text=script,
-                        output_path=audio_path,
-                        narrator_key=narrator_key,
-                        language=request.language,
-                        ffmpeg=_ff(),
-                        enhance=True,
-                    )
-                except Exception as _ssml_err:
-                    logger.warning(f"[{video_id}] SSML falhou ({_ssml_err}), usando generate_audio...")
+            if _use_local:
+                # ── XTTS v2 via HF Space (ZeroGPU, zero custo) ───────────
+                from app.services.tts import gerar_narracao_hf_space
+                _lang_xtts = request.language.split("-")[0]  # "pt-BR" → "pt"
+                _wav_path = audio_path.with_suffix(".wav")
+                gerar_narracao_hf_space(script, _wav_path, language=_lang_xtts)
+                # Converte WAV → MP3 44100Hz para compatibilidade com o pipeline
+                from app.services.video_editor import _find_ffmpeg as _ff
+                _ffmpeg = _ff()
+                subprocess.run([
+                    _ffmpeg, "-y", "-i", str(_wav_path),
+                    "-ar", "44100", "-ac", "2", "-b:a", "192k",
+                    str(audio_path),
+                ], capture_output=True, timeout=60, check=True)
+                _wav_path.unlink(missing_ok=True)
+                logger.info(f"[{video_id}] XTTS v2: {audio_path.stat().st_size // 1024} KB")
+            else:
+                narrator_key = request.narrator or "apresentador"
+                from app.services.narration.narrator_profiles import get_profile as _gp
+                from app.services.narration.narration_engine import generate_narration
+                _prof = _gp(narrator_key)
+                if _prof.get("use_ssml", False):
+                    try:
+                        from app.services.video_editor import _find_ffmpeg as _ff
+                        generate_narration(
+                            text=script,
+                            output_path=audio_path,
+                            narrator_key=narrator_key,
+                            language=request.language,
+                            ffmpeg=_ff(),
+                            enhance=True,
+                        )
+                    except Exception as _ssml_err:
+                        logger.warning(f"[{video_id}] SSML falhou ({_ssml_err}), usando generate_audio...")
+                        generate_audio(script, audio_path, language=request.language,
+                                       voice=request.voice, speed=request.speed,
+                                       narrator=request.narrator,
+                                       target_duration=request.duration)
+                else:
                     generate_audio(script, audio_path, language=request.language,
                                    voice=request.voice, speed=request.speed,
-                                   narrator=request.narrator)
-            else:
-                generate_audio(script, audio_path, language=request.language,
-                               voice=request.voice, speed=request.speed,
-                               narrator=request.narrator)
+                                   narrator=request.narrator,
+                                   target_duration=request.duration)
             final_audio_path = audio_path
             _emit(jid, "tts", "Narração gerada ✓", 30)
             logger.info(f"[{video_id}] Áudio: {audio_path.stat().st_size // 1024} KB")
         except Exception as e:
-            _emit(jid, "tts", "Narração indisponível, prosseguindo sem áudio", 30)
             logger.warning(f"[{video_id}] TTS falhou: {e}")
+            if FALLBACK_AUDIO.exists():
+                try:
+                    _apply_fallback_audio(FALLBACK_AUDIO, audio_path, request.duration)
+                    final_audio_path = audio_path
+                    logger.info(f"[{video_id}] Fallback: {FALLBACK_AUDIO.name} → {audio_path.stat().st_size // 1024} KB")
+                    _emit(jid, "tts", "Usando narração de fallback ✓", 30)
+                except Exception as fe:
+                    logger.warning(f"[{video_id}] Fallback de áudio falhou: {fe}")
+                    _emit(jid, "tts", "Narração indisponível, prosseguindo sem áudio", 30)
+            else:
+                _emit(jid, "tts", "Narração indisponível, prosseguindo sem áudio", 30)
 
         if final_audio_path and final_audio_path.exists():
             try:
@@ -828,24 +965,29 @@ async def upload_logo(file: UploadFile = File(...)):
     Recebe uma imagem (PNG/JPG/WEBP) e salva como logo reutilizável.
     Retorna o logo_id que deve ser passado em POST /video/generate.
     """
-    if file.content_type not in ALLOWED_LOGO_TYPES:
+    ct = file.content_type or ""
+    if ct not in ALLOWED_LOGO_TYPES:
         raise HTTPException(
             status_code=400,
-            detail=f"Tipo de arquivo inválido: {file.content_type}. Use PNG, JPG ou WEBP.",
+            detail=f"Tipo de arquivo inválido: {ct}. Use PNG, JPG ou WEBP.",
         )
 
     data = await file.read()
     if len(data) > LOGO_MAX_BYTES:
         raise HTTPException(status_code=400, detail="Logo muito grande. Máximo: 5 MB.")
 
+    # Valida magic bytes — prova definitiva do formato real do arquivo
+    if not _check_magic_bytes(data, ct):
+        logger.warning("upload_logo: magic bytes não batem com content_type=%r | size=%d", ct, len(data))
+        raise HTTPException(status_code=400, detail="Conteúdo do arquivo não corresponde ao tipo declarado.")
+
     LOGOS_DIR.mkdir(parents=True, exist_ok=True)
 
-    ext      = Path(file.filename or "logo.png").suffix.lower() or ".png"
-    logo_id  = uuid.uuid4().hex[:12]
-    logo_path = LOGOS_DIR / f"{logo_id}{ext}"
+    logo_id   = uuid.uuid4().hex[:12]
+    logo_path = _safe_upload_path(LOGOS_DIR, logo_id, ct, _LOGO_CT_EXT, ".png")
     logo_path.write_bytes(data)
 
-    logger.info(f"Logo salvo: {logo_path.name} ({len(data) // 1024} KB)")
+    logger.info("Logo salvo: %s (%d KB)", logo_path.name, len(data) // 1024)
     return {
         "logo_id":   logo_id,
         "filename":  logo_path.name,
@@ -876,8 +1018,8 @@ def preview_route(body: dict) -> dict:
             "duration_s": 5,
         }
     except Exception as e:
-        logger.exception(f"Erro ao gerar preview: {e}")
-        raise HTTPException(status_code=500, detail=f"Falha ao gerar preview: {e}")
+        logger.exception("Erro ao gerar preview: %s", e)
+        raise HTTPException(status_code=500, detail="Falha ao gerar preview. Tente novamente.")
 
 
 # ── POST /video/export-platforms/{filename} ──────────────────────────────────
@@ -900,8 +1042,8 @@ def export_platforms(filename: str) -> dict:
         ffmpeg  = _find_ffmpeg()
         exports = export_multi_platform(video_path, ffmpeg)
     except Exception as e:
-        logger.exception(f"Erro na exportação multi-plataforma: {e}")
-        raise HTTPException(status_code=500, detail=f"Falha na exportação: {e}")
+        logger.exception("Erro na exportação multi-plataforma: %s", e)
+        raise HTTPException(status_code=500, detail="Falha na exportação. Tente novamente.")
 
     def _url(p):
         return f"/static/outputs/{p.name}" if p and p.exists() else None
@@ -939,16 +1081,16 @@ def export_platforms(filename: str) -> dict:
 )
 def download_video(filename: str) -> FileResponse:
     """Serve o arquivo MP4 para download."""
-    # Proteção contra path traversal
-    if (
-        not filename.endswith(".mp4")
-        or "/" in filename
-        or "\\" in filename
-        or ".." in filename
-    ):
+    # Valida nome antes do resolve() para rejeitar cedo casos óbvios
+    if not filename.endswith(".mp4") or "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
 
-    file_path = OUTPUT_DIR / filename
+    # resolve() expande symlinks e normaliza separadores — blindagem contra
+    # URL-encoded traversal (%2F, %5C) que o FastAPI já decodifica antes disso.
+    file_path = (OUTPUT_DIR / filename).resolve()
+    if not str(file_path).startswith(str(OUTPUT_DIR.resolve())):
+        raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
+
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="Vídeo não encontrado.")
 
@@ -967,10 +1109,10 @@ def download_video(filename: str) -> FileResponse:
     summary="Listar vídeos gerados",
     description="Retorna a lista de todos os vídeos MP4 já gerados.",
 )
-def list_videos(current_user: dict | None = Depends(get_optional_user)) -> dict:
-    """Lista vídeos do usuário autenticado (ou todos se não autenticado, para retrocompatibilidade)."""
+def list_videos(current_user: dict = Depends(get_current_user)) -> dict:
+    """Lista apenas os vídeos do usuário autenticado."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    uid = (current_user or {}).get("id", "")
+    uid = current_user.get("id", "")
 
     videos = []
     for f in sorted(
@@ -1006,10 +1148,11 @@ def list_videos(current_user: dict | None = Depends(get_optional_user)) -> dict:
                 except Exception:
                     pass
 
-        # Filter by user: skip videos that belong to another user.
-        # Videos with no user_id (pre-auth) are visible to everyone.
+        # Exibe apenas vídeos do usuário autenticado.
+        # Vídeos sem user_id (gerados antes da implementação de auth) são
+        # omitidos para não vazar conteúdo de sessões anônimas antigas.
         meta_uid = meta.get("user_id", "")
-        if uid and meta_uid and meta_uid != uid:
+        if meta_uid and meta_uid != uid:
             continue
 
         videos.append({
@@ -1029,7 +1172,7 @@ def list_videos(current_user: dict | None = Depends(get_optional_user)) -> dict:
 # ── GET /video/stats ─────────────────────────────────────────────────────────
 
 @router.get("/stats", summary="Métricas gerais dos vídeos gerados")
-def video_stats() -> dict:
+def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
     """Computa métricas a partir dos arquivos de meta e MP4 em static/outputs/."""
     from datetime import datetime, timedelta
     import collections

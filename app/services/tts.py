@@ -1,6 +1,6 @@
 """
 Serviço de Text-to-Speech.
-Ordem de prioridade: ElevenLabs (se configurado) → edge-tts → gTTS (fallback)
+Ordem de prioridade: XTTS v2 local (voice_mode=local) → ElevenLabs → edge-tts → gTTS
 """
 import logging
 import os
@@ -9,6 +9,219 @@ import sys
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+# ── XTTS v2 local ─────────────────────────────────────────────────────────────
+_XTTS_SPEAKER_WAV = Path(__file__).parent.parent / "static" / "tts_local" / "locutor_brasil.wav"
+_XTTS_CACHE_DIR   = Path.home() / "AppData" / "Local" / "tts"
+_XTTS_MODEL_DIR   = _XTTS_CACHE_DIR / "tts_models--multilingual--multi-dataset--xtts_v2"
+_XTTS_MODEL_FILE  = _XTTS_MODEL_DIR / "model.pth"  # arquivo principal ~1.8 GB
+
+_xtts_model      = None   # singleton
+_xtts_loading    = False  # evita carregamento paralelo
+
+
+def _xtts_model_ready() -> bool:
+    """Retorna True somente se o modelo já está completamente baixado."""
+    return _XTTS_MODEL_FILE.exists() and _XTTS_MODEL_FILE.stat().st_size > 100_000_000
+
+
+def _load_xtts():
+    """
+    Carrega o modelo XTTS v2 em CPU com timeout de 600s.
+    Falha imediatamente se o modelo não estiver baixado para não travar o pipeline.
+    """
+    global _xtts_model, _xtts_loading
+    if _xtts_model is not None:
+        return _xtts_model
+
+    if not _xtts_model_ready():
+        raise RuntimeError(
+            "Modelo XTTS v2 não está baixado ainda.\n"
+            "Execute no terminal para baixar (~2.5 GB):\n"
+            "  py -3.12 -c \"from TTS.api import TTS; TTS('tts_models/multilingual/multi-dataset/xtts_v2')\"\n"
+            "Aguarde o download completo e tente novamente."
+        )
+
+    if _xtts_loading:
+        raise RuntimeError("XTTS v2: carregamento já em andamento, aguarde.")
+
+    import concurrent.futures
+    _xtts_loading = True
+    try:
+        from TTS.api import TTS as _TTS
+        logger.info("XTTS v2: carregando modelo em CPU...")
+
+        def _do_load():
+            os.environ["COQUI_TTS_AGREED"] = "1"  # bypass prompt de licença
+            return _TTS(
+                model_name="tts_models/multilingual/multi-dataset/xtts_v2",
+                gpu=False,
+                progress_bar=False,
+            )
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(_do_load)
+            try:
+                _xtts_model = future.result(timeout=600)
+            except concurrent.futures.TimeoutError:
+                raise RuntimeError("XTTS v2: timeout ao carregar modelo (>600s)")
+        logger.info("XTTS v2: modelo pronto.")
+    finally:
+        _xtts_loading = False
+    return _xtts_model
+
+
+def gerar_narracao_local(texto_roteiro: str, output_path: Path, language: str = "pt") -> Path:
+    """
+    Clona a voz de locutor_brasil.wav e narra texto_roteiro localmente via XTTS v2.
+
+    - Requer: app/static/tts_local/locutor_brasil.wav (10-30s de voz limpa)
+    - Sem GPU: usa CPU (geração ~3-5x tempo real em CPU)
+    - Retorna: Path do arquivo .wav gerado
+
+    Em caso de falha retorna None e loga o erro sem travar o pipeline.
+    """
+    output_path = Path(output_path).with_suffix(".wav")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if not _XTTS_SPEAKER_WAV.exists():
+        raise RuntimeError(
+            f"Arquivo de referência não encontrado: {_XTTS_SPEAKER_WAV}\n"
+            "Cole seu áudio de 10-30s em app/static/tts_local/locutor_brasil.wav"
+        )
+
+    try:
+        tts = _load_xtts()
+        logger.info(f"XTTS v2: gerando narração ({len(texto_roteiro.split())} palavras)...")
+        tts.tts_to_file(
+            text=texto_roteiro,
+            speaker_wav=str(_XTTS_SPEAKER_WAV),
+            language=language,
+            file_path=str(output_path),
+        )
+        if not output_path.exists() or output_path.stat().st_size < 1000:
+            raise RuntimeError("XTTS v2 gerou arquivo vazio.")
+        logger.info(f"XTTS v2: {output_path.name} ({output_path.stat().st_size // 1024} KB)")
+        return output_path
+    except Exception as e:
+        raise RuntimeError(f"XTTS v2 falhou: {e}")
+
+
+def gerar_narracao_hf_space(texto_roteiro: str, output_path: Path, language: str = "pt") -> Path:
+    """
+    Gera narração via HuggingFace Space (XTTS v2, Gradio 5).
+
+    Requer no .env:
+        HF_SPACE_URL=https://morais-01-voice-clone.hf.space
+        HF_TOKEN=hf_...  (necessário para Space privado)
+    """
+    import json
+    import time
+    import requests as _req
+
+    space_url = os.getenv("HF_SPACE_URL", "").rstrip("/")
+    hf_token  = os.getenv("HF_TOKEN", "")
+
+    if not space_url:
+        raise RuntimeError("HF_SPACE_URL não configurado no .env")
+
+    output_path = Path(output_path).with_suffix(".wav")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    submit_headers = {"Content-Type": "application/json"}
+    if hf_token:
+        submit_headers["Authorization"] = f"Bearer {hf_token}"
+
+    logger.info(f"HF Space: enviando {len(texto_roteiro.split())} palavras para {space_url}...")
+
+    # Gradio 5: POST /gradio_api/call/predict → {"event_id": "..."}
+    event_id = None
+    for attempt in range(3):
+        try:
+            resp = _req.post(
+                f"{space_url}/gradio_api/call/predict",
+                json={"data": [texto_roteiro.strip(), language]},
+                headers=submit_headers,
+                timeout=30,
+            )
+            if resp.status_code == 503 and attempt < 2:
+                logger.warning(f"HF Space dormindo, aguardando 30s... (tentativa {attempt+1}/3)")
+                time.sleep(30)
+                continue
+            resp.raise_for_status()
+            event_id = resp.json()["event_id"]
+            break
+        except _req.exceptions.Timeout:
+            if attempt < 2:
+                time.sleep(10)
+                continue
+            raise RuntimeError("HF Space: timeout ao submeter job")
+
+    if not event_id:
+        raise RuntimeError("HF Space: falhou ao submeter job após 3 tentativas")
+
+    # Gradio 5: GET /gradio_api/call/predict/{event_id} → SSE stream
+    # Primeira chamada pode demorar até 8 min (download do modelo + geração em CPU)
+    poll_headers = {}
+    if hf_token:
+        poll_headers["Authorization"] = f"Bearer {hf_token}"
+
+    result_data = None
+    deadline = time.time() + 600
+
+    with _req.get(
+        f"{space_url}/gradio_api/call/predict/{event_id}",
+        headers=poll_headers,
+        stream=True,
+        timeout=620,
+    ) as sse_resp:
+        sse_resp.raise_for_status()
+        current_event = None
+        for line in sse_resp.iter_lines(decode_unicode=True):
+            if time.time() > deadline:
+                raise RuntimeError("HF Space: timeout aguardando resultado (>600s)")
+            if not line:
+                continue
+            if line.startswith("event:"):
+                current_event = line[6:].strip()
+            elif line.startswith("data:"):
+                data_str = line[5:].strip()
+                if current_event == "complete":
+                    result_data = json.loads(data_str)
+                    break
+                elif current_event == "error":
+                    raise RuntimeError(f"HF Space erro: {data_str}")
+
+    if result_data is None:
+        raise RuntimeError("HF Space: SSE encerrou sem resultado 'complete'")
+
+    # Extrai URL do áudio do resultado Gradio 5
+    # Usa sempre o campo "path" para construir a URL — o campo "url" pode conter
+    # um prefixo /g/ inválido introduzido pelo proxy do HF Space
+    audio_info = result_data[0] if result_data else None
+    if isinstance(audio_info, dict):
+        file_path = audio_info.get("path", "")
+        audio_url = f"{space_url}/gradio_api/file={file_path}" if file_path else ""
+    elif isinstance(audio_info, str):
+        audio_url = audio_info if audio_info.startswith("http") else f"{space_url}/gradio_api/file={audio_info}"
+    else:
+        raise RuntimeError(f"HF Space: formato inesperado: {result_data}")
+
+    if not audio_url:
+        raise RuntimeError(f"HF Space: URL de áudio não encontrada em {result_data}")
+
+    logger.info(f"HF Space: baixando áudio de {audio_url}...")
+    dl_headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
+    audio_resp = _req.get(audio_url, headers=dl_headers, timeout=60)
+    audio_resp.raise_for_status()
+
+    output_path.write_bytes(audio_resp.content)
+    if output_path.stat().st_size < 1000:
+        raise RuntimeError("HF Space: áudio retornado está vazio")
+
+    logger.info(f"HF Space: {output_path.name} ({output_path.stat().st_size // 1024} KB)")
+    return output_path
+
 
 # ── Personas de narrador ──────────────────────────────────────────────────────
 # Cada persona define: voice (feminina/masculina), rate, pitch, script_style
@@ -206,14 +419,17 @@ def _elevenlabs_tts(
         or _EL_VOICES.get(voice_gender, _EL_VOICES["feminina"]).get("default")
     )
 
-    model_id = os.getenv("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2")
+    # eleven_turbo_v2_5 é o modelo gratuito mais capaz (suporta pt-BR via language_code)
+    # eleven_multilingual_v2 exige plano Starter (pago) — não usar como padrão
+    model_id = os.getenv("ELEVENLABS_MODEL_ID", "eleven_turbo_v2_5")
     lang_code = _EL_LANG_MAP.get(language, "pt")
 
     settings = _EL_SETTINGS.get(narrator, {"stability": 0.55, "similarity_boost": 0.75, "style": 0.0})
+    # language_code só é válido em modelos turbo/flash; multilingual_v2 auto-detecta
+    _models_with_lang_code = {"eleven_turbo_v2_5", "eleven_turbo_v2", "eleven_flash_v2_5", "eleven_flash_v2"}
     payload = {
         "text": text,
         "model_id": model_id,
-        "language_code": lang_code,   # obrigatório no eleven_v3; ignorado em v2
         "voice_settings": {
             "stability":        settings["stability"],
             "similarity_boost": settings["similarity_boost"],
@@ -221,6 +437,8 @@ def _elevenlabs_tts(
             "use_speaker_boost": True,
         },
     }
+    if model_id in _models_with_lang_code:
+        payload["language_code"] = lang_code
     headers = {"Accept": "audio/mpeg", "Content-Type": "application/json", "xi-api-key": api_key}
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 
@@ -230,6 +448,8 @@ def _elevenlabs_tts(
             resp = _req.post(url, headers=headers, json=payload, timeout=90)
             if resp.status_code == 401:
                 raise RuntimeError(f"ElevenLabs: API key inválida ou expirada (401). Verifique ELEVENLABS_API_KEY.")
+            if resp.status_code == 402:
+                raise RuntimeError(f"ElevenLabs: cota de caracteres esgotada ou plano insuficiente (402). Verifique sua conta em elevenlabs.io.")
             if resp.status_code == 429:
                 raise RuntimeError(f"ElevenLabs: cota esgotada (429). Usando fallback.")
             resp.raise_for_status()
@@ -303,6 +523,49 @@ def _gtts_fallback(text: str, output_path: Path, language: str = "pt-BR") -> Pat
     return mp3_path
 
 
+_LOCAL_AUDIO_PATH = Path(__file__).parent.parent / "static" / "audio" / "default_narration.mp3"
+
+
+def _use_local_audio(output_path: Path, target_duration: int = 0) -> Path:
+    """
+    Retorna o áudio local padrão adaptado à duração solicitada.
+    Se target_duration > duração do arquivo, loopa com ffmpeg.
+    Se target_duration <= duração, corta com ffmpeg.
+    Se target_duration == 0, copia direto.
+    """
+    import shutil
+    if not _LOCAL_AUDIO_PATH.exists():
+        raise RuntimeError(f"USE_LOCAL_AUDIO=true mas arquivo não encontrado: {_LOCAL_AUDIO_PATH}")
+    dest = Path(output_path).with_suffix(".mp3")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    if target_duration <= 0:
+        shutil.copy2(_LOCAL_AUDIO_PATH, dest)
+        logger.info(f"Áudio local copiado: {dest.name} ({dest.stat().st_size // 1024} KB)")
+        return dest
+
+    # Adapta duração via ffmpeg: loop infinito → trim em target_duration
+    try:
+        import shutil as _sh
+        ffmpeg = _sh.which("ffmpeg") or "ffmpeg"
+        result = subprocess.run([
+            ffmpeg, "-y",
+            "-stream_loop", "-1",
+            "-i", str(_LOCAL_AUDIO_PATH),
+            "-t", str(target_duration),
+            "-ar", "44100", "-ac", "2",
+            "-b:a", "192k",
+            str(dest),
+        ], capture_output=True, text=True, timeout=60)
+        if result.returncode != 0 or not dest.exists() or dest.stat().st_size < 1000:
+            raise RuntimeError(result.stderr[:200])
+        logger.info(f"Áudio local {target_duration}s: {dest.name} ({dest.stat().st_size // 1024} KB)")
+    except Exception as e:
+        logger.warning(f"ffmpeg loop falhou ({e}), copiando sem adaptação...")
+        shutil.copy2(_LOCAL_AUDIO_PATH, dest)
+    return dest
+
+
 def generate_audio(
     text: str,
     output_path: Path,
@@ -311,6 +574,7 @@ def generate_audio(
     speed: str = "normal",
     narrator: str = "",
     pitch: str = "+0Hz",
+    target_duration: int = 0,
 ) -> Path:
     """
     Gera narração MP3 usando edge-tts.
@@ -320,6 +584,10 @@ def generate_audio(
     """
     output_path = Path(output_path).with_suffix(".mp3")
     output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # ── Áudio local (bypass de todas as APIs) ────────────────────────────────
+    if os.getenv("USE_LOCAL_AUDIO", "").strip().lower() == "true":
+        return _use_local_audio(output_path, target_duration)
 
     # Resolve perfil de narrador
     profile = NARRATOR_PROFILES.get(narrator)

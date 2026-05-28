@@ -1039,8 +1039,26 @@
           <div style="font-size:11px;color:var(--muted);margin-top:6px;" id="narratorNote"></div>
         </div>
 
+        <!-- Motor de voz -->
+        <div class="form-group">
+          <label>Motor de Voz</label>
+          <div style="display:flex;gap:8px;">
+            <div id="vmApi" onclick="selectVoiceMode('api')"
+              style="flex:1;padding:10px 12px;border-radius:8px;border:1.5px solid var(--accent);background:rgba(255,215,0,.06);cursor:pointer;text-align:center;">
+              <div style="font-size:13px;font-weight:700;color:var(--text);">API (padrão)</div>
+              <div style="font-size:11px;color:var(--muted);">ElevenLabs / edge-tts</div>
+            </div>
+            <div id="vmLocal" onclick="selectVoiceMode('local')"
+              style="flex:1;padding:10px 12px;border-radius:8px;border:1.5px solid rgba(255,255,255,.12);background:transparent;cursor:pointer;text-align:center;">
+              <div style="font-size:13px;font-weight:700;color:var(--text);">Minha Voz</div>
+              <div style="font-size:11px;color:var(--muted);">XTTS v2 local</div>
+            </div>
+          </div>
+          <input type="hidden" id="voice_mode" value="api" />
+        </div>
+
         <div class="row">
-          <div class="form-group">
+          <div class="form-group" id="voiceGroup">
             <label>Voz</label>
             <select id="voice">
               <option value="feminina">Feminina (Francisca)</option>
@@ -1760,6 +1778,10 @@
     });
     const note = document.getElementById('narratorNote');
     if (note) note.textContent = _narratorMap[value]?.note || '';
+    // Esconde o dropdown de voz para todos os narradores exceto apresentador,
+    // pois cada narrador já define sua própria voz internamente
+    const voiceGroup = document.getElementById('voiceGroup');
+    if (voiceGroup) voiceGroup.style.display = value === 'apresentador' ? '' : 'none';
   }
 
   // ── Language picker ────────────────────────────────────────────────────────
@@ -1875,7 +1897,25 @@
       logo_size:    document.getElementById('logo_size').value,
       youtube_channel_id: document.getElementById('youtubeChannelId').value,
       youtube_privacy:    document.getElementById('youtubePrivacy').value,
+      voice_mode:         document.getElementById('voice_mode').value,
     };
+  }
+
+  function selectVoiceMode(mode) {
+    document.getElementById('voice_mode').value = mode;
+    const api   = document.getElementById('vmApi');
+    const local = document.getElementById('vmLocal');
+    if (mode === 'local') {
+      local.style.border  = '1.5px solid var(--accent)';
+      local.style.background = 'rgba(255,215,0,.06)';
+      api.style.border    = '1.5px solid rgba(255,255,255,.12)';
+      api.style.background = 'transparent';
+    } else {
+      api.style.border    = '1.5px solid var(--accent)';
+      api.style.background = 'rgba(255,215,0,.06)';
+      local.style.border  = '1.5px solid rgba(255,255,255,.12)';
+      local.style.background = 'transparent';
+    }
   }
 
   // ── Compartilhar vídeo ────────────────────────────────────────────────────
@@ -2173,8 +2213,10 @@
     // Abre SSE antes do POST para garantir que a queue existe no servidor
     let es = null;
     let sseResolved = false;
+    let _sseResolve = null;
 
     const ssePromise = new Promise((resolve) => {
+      _sseResolve = resolve;
       es = new EventSource('/video/progress/' + jobId);
       _renderEs = es;
 
@@ -2220,6 +2262,15 @@
         body: JSON.stringify(payload),
         signal: _renderAbort?.signal,
       });
+
+      // Se o POST falhar (4xx/5xx), desbloqueia o ssePromise imediatamente
+      // para evitar que o Promise.all fique travado aguardando eventos SSE que nunca virão.
+      fetchPromise.then((resp) => {
+        if (!resp.ok && !sseResolved && _sseResolve) {
+          sseResolved = true;
+          _sseResolve({ ok: null });
+        }
+      }).catch(() => {});
 
       // Aguarda SSE (principal) ou POST (fallback)
       const [sseResult, fetchResp] = await Promise.all([ssePromise, fetchPromise]);

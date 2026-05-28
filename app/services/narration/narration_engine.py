@@ -52,6 +52,11 @@ def generate_narration(
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # ── Áudio local (bypass de todas as APIs) ─────────────────────────────────
+    if _os.getenv("USE_LOCAL_AUDIO", "").strip().lower() == "true":
+        from app.services.tts import _use_local_audio
+        return _use_local_audio(output_path)
+
     profile  = get_profile(narrator_key)
     use_ssml = profile.get("use_ssml", False)
 
