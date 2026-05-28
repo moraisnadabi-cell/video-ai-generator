@@ -1,0 +1,60 @@
+# Variáveis de ambiente requeridas no arquivo .env:
+#
+#   HF_SPACE_URL          — URL do HuggingFace Space para clonagem de voz (XTTS v2)
+#   HF_TOKEN              — Token de autenticação do HuggingFace
+#   GROQ_API_KEY          — Chave da Groq API (roteiros, análise viral, captions)
+#   PEXELS_API_KEY        — Chave da Pexels API (fundos de vídeo)
+#   REPLICATE_API_TOKEN   — Token Replicate (TTS backup)
+#   ELEVENLABS_API_KEY    — Chave ElevenLabs (TTS premium)
+#   SUPABASE_URL          — URL do projeto Supabase
+#   SUPABASE_ANON_KEY     — Chave anônima do Supabase
+#   YOUTUBE_CLIENT_ID     — OAuth 2.0 Client ID (Google Cloud Console)
+#   YOUTUBE_CLIENT_SECRET — OAuth 2.0 Client Secret
+#   TIKTOK_CLIENT_KEY     — App Key do TikTok Developer Portal
+#   TIKTOK_CLIENT_SECRET  — App Secret do TikTok
+#   TIKTOK_REDIRECT_URI   — URI de callback registrada no TikTok
+#   USE_LOCAL_AUDIO       — "true" para usar narração local (sem API)
+#   VIDEO_MAX_AGE_DAYS    — Dias até limpeza automática de vídeos (padrão 7)
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: video_ai_generator
+    restart: unless-stopped
+
+    ports:
+      - "8000:8000"
+
+    # Carrega TODAS as variáveis do .env local
+    env_file:
+      - .env
+
+    # Sobrescrições específicas do ambiente Docker
+    environment:
+      # SQLite persistido no volume nomeado (evita perda de dados ao recriar o container)
+      DATABASE_URL: sqlite+aiosqlite:////data/social_integration.db
+      # URL base usada para derivar redirect URIs OAuth
+      BASE_URL: http://localhost:8000
+
+    volumes:
+      # Arquivos gerados persistem entre reinicializações do container
+      - ./app/static/outputs:/app/app/static/outputs
+      - ./app/static/logos:/app/app/static/logos
+      - ./app/static/music:/app/app/static/music
+      - ./app/static/audio:/app/app/static/audio
+      - ./app/static/tts_local:/app/app/static/tts_local
+      # Volume nomeado para o banco SQLite
+      - video_ai_db:/data
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+volumes:
+  video_ai_db:
+    driver: local

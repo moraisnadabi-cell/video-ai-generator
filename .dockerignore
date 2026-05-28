@@ -1,0 +1,71 @@
+# ── Controle de versão ──────────────────────────────────────────────────────
+.git
+.gitignore
+.github
+
+# ── Cache Python ────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── Ambientes virtuais ───────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ── Segredos — injetados via env_file no docker-compose ─────────────────────
+.env
+.env.*
+*.env
+credentials*.json
+oauth_tokens*.json
+*_token.json
+*_secret.json
+service_account*.json
+
+# ── Mídia gerada em runtime (montada como volumes) ───────────────────────────
+app/static/outputs/
+app/static/audio/
+app/static/tts_local/
+app/static/logos/
+app/static/music/
+
+# ── Arquivos de teste e debug ────────────────────────────────────────────────
+test_*.py
+test_*.mp3
+test_*.mp4
+test_*.json
+check_db*.py
+dbg_*.mp3
+sample.*
+fallback_narration.mp3
+
+# ── HuggingFace Space (serviço separado, não faz parte do container) ─────────
+hf_space/
+
+# ── Banco SQLite de desenvolvimento ──────────────────────────────────────────
+*.db
+*.db-shm
+*.db-wal
+social_integration.db
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+app.log
+
+# ── IDEs ─────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Sistema operacional ───────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
