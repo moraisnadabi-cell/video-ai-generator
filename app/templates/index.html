@@ -2261,32 +2261,39 @@
         job_id: jobId,
         voice_mode: document.getElementById('voice_mode').value,
       };
+      // Fire-and-forget: não aguardamos o body aqui.
+      // O SSE já entrega download_url no evento 'done'.
+      // Só lemos o body do fetch se o SSE falhar (ok===null).
+      let _fetchResp = null;
       const fetchPromise = fetch('/video/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
         signal: _renderAbort?.signal,
-      });
+      }).then(r => { _fetchResp = r; return r; }).catch(() => null);
 
-      // Se o POST falhar (4xx/5xx), desbloqueia o ssePromise imediatamente
-      // para evitar que o Promise.all fique travado aguardando eventos SSE que nunca virão.
+      // Se o POST falhar (4xx/5xx) rapidamente, desbloqueia o SSE imediatamente.
       fetchPromise.then((resp) => {
-        if (!resp.ok && !sseResolved && _sseResolve) {
+        if (resp && !resp.ok && !sseResolved && _sseResolve) {
           sseResolved = true;
           _sseResolve({ ok: null });
         }
       }).catch(() => {});
 
-      // Aguarda SSE (principal) ou POST (fallback)
-      const [sseResult, fetchResp] = await Promise.all([ssePromise, fetchPromise]);
+      // SSE é a fonte de verdade. O fetch só é lido em caso de fallback.
+      const sseResult = await ssePromise;
 
-      const postData = await fetchResp.json();
-      const finalScript = postData.script || document.getElementById('scriptEditor').value.trim();
-
+      const finalScript = document.getElementById('scriptEditor').value.trim();
       let downloadUrl;
+
       if (sseResult.ok === true && sseResult.download_url) {
+        // Caminho feliz: SSE entregou o resultado sem precisar ler o body do fetch.
         downloadUrl = sseResult.download_url;
       } else {
+        // SSE falhou ou perdeu conexão: lê o body do fetch como fallback.
+        const fetchResp = await fetchPromise;
+        if (!fetchResp) throw new Error('Conexão perdida durante a geração. Tente novamente.');
+        const postData = await fetchResp.json().catch(() => ({}));
         if (!fetchResp.ok) throw new Error(postData.detail || 'Erro na renderização');
         downloadUrl = postData.download_url;
       }
