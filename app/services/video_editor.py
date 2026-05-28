@@ -827,12 +827,13 @@ def create_video(
 
         if has_voice and has_music:
             logger.info("Mixando voz + música...")
+            # [voc] e [mus] são labels de áudio; evita conflito com label [v] de vídeo
             cmd_mix = [
                 ffmpeg, "-y",
                 "-i", str(video_only), "-i", str(audio_path), "-i", str(music_path),
                 "-filter_complex",
-                f"[1:a]aresample=44100,volume=1.0[v];[2:a]aresample=44100,volume={music_volume:.2f}[m];[v][m]amix=inputs=2:duration=first[a]",
-                "-map", "0:v", "-map", "[a]",
+                f"[1:a]volume=1.0[voc];[2:a]volume={music_volume:.2f}[mus];[voc][mus]amix=inputs=2:duration=first:dropout_transition=3[aout]",
+                "-map", "0:v:0", "-map", "[aout]",
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
                 "-ar", "44100", "-ac", "2",
                 "-shortest", "-movflags", "+faststart", str(out_path),
@@ -858,8 +859,6 @@ def create_video(
                 "-shortest", "-movflags", "+faststart", str(out_path),
             ]
         else:
-            # Sem voz e sem música: adiciona faixa silenciosa para que
-            # concat_with_intro_outro consiga acessar [i:a] em todas as partes.
             logger.warning("Sem voz e sem música — adicionando faixa silenciosa")
             cmd_mix = [
                 ffmpeg, "-y",
@@ -872,9 +871,10 @@ def create_video(
             ]
 
         r2 = subprocess.run(cmd_mix, capture_output=True, text=True, timeout=300)
+        if r2.stderr:
+            logger.info(f"Mix ffmpeg: {r2.stderr[-400:]}")
         if r2.returncode != 0:
-            logger.warning(f"Mix falhou (code {r2.returncode}): {r2.stderr[-600:]}")
-            # Fallback com faixa silenciosa para preservar compatibilidade de áudio
+            logger.warning(f"Mix falhou (code {r2.returncode}) — tentando fallback silencioso")
             r_silent = subprocess.run([
                 ffmpeg, "-y",
                 "-i", str(video_only),
@@ -886,6 +886,26 @@ def create_video(
             ], capture_output=True, text=True, timeout=120)
             if r_silent.returncode != 0:
                 shutil.copy2(video_only, out_path)
+        elif has_voice:
+            # Verifica se o áudio foi realmente gravado no arquivo de saída
+            r_probe = subprocess.run([
+                ffmpeg, "-i", str(out_path),
+            ], capture_output=True, text=True, timeout=10)
+            probe_out = r_probe.stderr
+            if "Audio:" not in probe_out:
+                logger.error(f"Mix reportou sucesso mas saída não tem áudio! Remixando sem filter_complex...")
+                r_plain = subprocess.run([
+                    ffmpeg, "-y",
+                    "-i", str(video_only), "-i", str(audio_path),
+                    "-map", "0:v:0", "-map", "1:a:0",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+                    "-ar", "44100", "-ac", "2",
+                    "-shortest", "-movflags", "+faststart", str(out_path),
+                ], capture_output=True, text=True, timeout=300)
+                if r_plain.returncode != 0:
+                    logger.error(f"Remix também falhou: {r_plain.stderr[-300:]}")
+            else:
+                logger.info("Áudio verificado no arquivo de saída ✓")
 
     kb = out_path.stat().st_size // 1024
     logger.info(f"Vídeo pronto: {out_path.name} ({kb} KB)")
