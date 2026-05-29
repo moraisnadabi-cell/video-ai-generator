@@ -1,107 +1,67 @@
-# Video AI Generator — Dependências
-# Python 3.12+ (testado em 3.12 e 3.14) | Instale com: pip install -r requirements.txt
-#
-# Política de versões:
-#   - Pacotes diretos com CVE ativo: fixados na versão mínima segura (>=X.Y.Z)
-#   - Pacotes sem CVE: mantidos no pin original para reprodutibilidade
-#   - Transitivas críticas: pins explícitas para sobrepor resolução do pip
 
-# ── Web Framework ──────────────────────────────────────
-# fastapi>=0.115.5 permite starlette>=0.40.0 (fix CVE-2024-47874)
 fastapi>=0.115.5
 uvicorn[standard]==0.30.6
 
-# ── Templates & Arquivos Estáticos ─────────────────────
-# Jinja2 3.1.6 — fix CVE-2024-56326, CVE-2024-56201, CVE-2025-27516
 Jinja2>=3.1.6
 aiofiles==24.1.0
 
-# ── Variáveis de Ambiente ──────────────────────────────
-# python-dotenv 1.2.2 — fix CVE-2026-28684
 python-dotenv>=1.2.2
 
-# ── IA — Groq API (gratuito, Llama 3) ─────────────────
 groq==1.2.0
 
-# ── IA — Replicate API (opcional, backup) ──────────────
 replicate==0.34.1
 
-# ── Processamento de Imagem (gera frames do vídeo) ─────
-# Pillow 12.2.0 — fix CVE-2026-25990, CVE-2026-40192, CVE-2026-42310, CVE-2026-42311
-# API compatível: código usa Image.Resampling via getattr (já preparado para 10+)
 Pillow>=12.2.0
 
-# ── Validação de Dados ─────────────────────────────────
-# pydantic>=2.10.0 tem wheels pré-compilados para Python 3.14 (cp314)
-# 2.9.2 exigia pydantic-core==2.23.4 que não tem wheel cp314
 pydantic>=2.10.0
 pydantic-settings>=2.5.2
 
-# ── HTTP ───────────────────────────────────────────────
 httpx==0.27.2
-# requests 2.33.0 — fix CVE-2024-47081 (credential leak), CVE-2026-25645
+
 requests>=2.33.0
 
-# ── Suporte a Upload de Arquivos ───────────────────────
-# python-multipart 0.0.27 — fix CVE-2024-53981 (ReDoS), CVE-2026-24486,
-#   CVE-2026-40347, CVE-2026-42561 — CRÍTICO: é o parser de multipart/form-data
 python-multipart>=0.0.27
 
-# ── Social Integration Engine ──────────────────────────
-# ORM async (PostgreSQL em prod, SQLite em dev)
 sqlalchemy==2.0.36
 aiosqlite==0.20.0
-# asyncpg==0.30.0 não tem wheel cp314 — pin removido para pip encontrar versão compatível
+
 asyncpg>=0.30.0
 
-# Parsing de duração ISO 8601 (YouTube)
-isodate==0.7.2
 
-# ── Estatística e ML (Phase 17 causal testing) ────────
+isodate==0.7.2
 scipy==1.17.1
 anthropic>=0.40.0
 
-# ── Text-to-Speech ────────────────────────────────────
+
 edge-tts>=6.1.12
 gTTS>=2.5.1
 
-# ── XTTS v2 — clonagem de voz via HF Space (sem dependências locais) ──
-# O app chama o HF Space morais-01/voice-clone via API REST.
-# coqui-tts, torch e transformers são instalados SOMENTE no hf_space/.
-# NÃO adicionar aqui — Railway e outros deploys em nuvem não suportam
-# os 2GB+ de dependências do torch.
+
 numpy>=1.26.0
 
-# ── Autenticação — Supabase ────────────────────────────
 supabase>=2.0.0
 
-# ── Cloud Storage — Cloudflare R2 (compatível S3) ─────
+
 boto3>=1.26.0
 
-# ── Monitoramento — Sentry ─────────────────────────────
+
 sentry-sdk[fastapi]>=2.0.0
 
-# ── Compatibilidade Python beta ───────────────────────
-# packaging 26.0 usava possessive quantifiers com bug no Python 3.12.0b3
-# Python 3.14 usa setuptools>=82 que já corrigiu — mantemos o pin por segurança
+
 packaging<26
 
-# ── Pins de transitivas com conflito ou CVE ativo ─────
-# Forçam versões seguras mesmo que pacotes acima não as especifiquem
-# click — gTTS 2.5.4 exige click<8.2; typer (dep do coqui-tts) exige >=8.2.1.
-# Conflito irresolvível entre transitivas. Mantemos 8.1.x que satisfaz gTTS
-# (TTS é core do app). Typer é CLI do coqui-tts, nunca invocado pelo servidor.
+
 click>=8.1,<8.2
-# starlette — CVE-2024-47874 (SSRF em StaticFiles)
-starlette>=0.40.0
-# urllib3 — PYSEC-2026-142, PYSEC-2026-141
+
+starlette>=0.40.0,<2.0.0
+
 urllib3>=2.7.0
-# idna — CVE-2026-45409
+
 idna>=3.15
-# langchain-core / langsmith (transitivas do anthropic)
+
 langchain-core>=1.2.28
 langsmith>=0.7.31
 
-# ── NOTA: FFmpeg deve ser instalado separadamente ──────
+#  NOTA: FFmpeg deve ser instalado separadamente 
 # Download Windows: https://github.com/BtbN/FFmpeg-Builds/releases
 # Descompacte e adicione a pasta 'bin' ao PATH do sistema

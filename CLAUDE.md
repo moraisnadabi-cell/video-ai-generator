@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Running the Project
 
 ```bash
-# Always use Python 3.12 — py -3.12 is the correct interpreter on this machine
+# Always use Python 3.12 stable — py -3.12 is the correct interpreter on this machine
+# NOTE: 3.12.0b3 (beta) is broken (orjson DLL failure). Install Python 3.12.10+ stable.
 py -3.12 -m uvicorn app.main:app --reload
 
 # Production (Railway) uses Dockerfile; local dev uses the above

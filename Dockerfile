@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 LABEL description="Video AI Generator — FastAPI + FFmpeg + IA"
 
@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # ── Dependências Python ────────────────────────────────────────────────────
-# Todos os pacotes têm wheels pré-compilados para Python 3.11:
+# Todos os pacotes têm wheels pré-compilados para Python 3.12:
 # scipy, asyncpg, pydantic-core, Pillow, numpy.
 # coqui-tts/torch NÃO estão aqui — ficam somente no hf_space/.
 COPY requirements.txt .
