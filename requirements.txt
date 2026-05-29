@@ -65,12 +65,11 @@ anthropic>=0.40.0
 edge-tts>=6.1.12
 gTTS>=2.5.1
 
-# ── XTTS v2 — clonagem de voz local (100% offline, sem API) ──
-# Instale torch ANTES: pip install torch==2.4.0+cpu torchaudio==2.4.0+cpu --index-url https://download.pytorch.org/whl/cpu
-coqui-tts==0.27.5
-transformers>=4.48.0,<5.0.0
-# numpy<2 bloqueava Python 3.14 — numpy 1.x não tem wheel cp314.
-# numpy 2.x é compatível com o uso do projeto (Image frames, scipy).
+# ── XTTS v2 — clonagem de voz via HF Space (sem dependências locais) ──
+# O app chama o HF Space morais-01/voice-clone via API REST.
+# coqui-tts, torch e transformers são instalados SOMENTE no hf_space/.
+# NÃO adicionar aqui — Railway e outros deploys em nuvem não suportam
+# os 2GB+ de dependências do torch.
 numpy>=1.26.0
 
 # ── Autenticação — Supabase ────────────────────────────
