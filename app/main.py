@@ -108,24 +108,46 @@ async def lifespan(app: FastAPI):
     _main_loop = asyncio.get_event_loop()
 
     # ── Banco de dados ──────────────────────────────────────────────
-    from app.database import init_db
-    await init_db()
+    try:
+        from app.database import init_db
+        await init_db()
+    except Exception as e:
+        logger.error(f"[startup] DB init falhou (continuando): {e}")
 
     # ── Scheduler de analytics (Phase 1 Engine) ─────────────────────
-    from app.services.analytics.scheduler import start as start_scheduler, stop as stop_scheduler
-    start_scheduler()
+    try:
+        from app.services.analytics.scheduler import start as start_scheduler, stop as stop_scheduler
+        start_scheduler()
+    except Exception as e:
+        logger.warning(f"[startup] Scheduler falhou (continuando): {e}")
+        stop_scheduler = lambda: None  # noqa: E731
 
     # ── Diagnóstico de configuração OAuth ───────────────────────────
-    from app.integrations.tiktok.config import log_oauth_config
-    log_oauth_config()
+    try:
+        from app.integrations.tiktok.config import log_oauth_config
+        log_oauth_config()
+    except Exception as e:
+        logger.warning(f"[startup] TikTok config falhou (continuando): {e}")
 
     # ── Live Reaction System (Phase 8) ──────────────────────────────
-    from app.services.realtime import live_reactions as _lr
-    _lr.start()
+    try:
+        from app.services.realtime import live_reactions as _lr
+        _lr.start()
+    except Exception as e:
+        logger.warning(f"[startup] LiveReactions falhou (continuando): {e}")
+        class _lr:  # noqa: N801
+            @staticmethod
+            def stop(): pass
 
     # ── Execution Queue Engine (Phase 11) ────────────────────────────
-    from app.services.operations import execution_queue as _eq
-    _eq.start()
+    try:
+        from app.services.operations import execution_queue as _eq
+        _eq.start()
+    except Exception as e:
+        logger.warning(f"[startup] ExecutionQueue falhou (continuando): {e}")
+        class _eq:  # noqa: N801
+            @staticmethod
+            def stop(): pass
 
     # ── Limpeza inicial de arquivos antigos ─────────────────────────────
     try:

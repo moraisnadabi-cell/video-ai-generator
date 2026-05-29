@@ -2,8 +2,10 @@
 builder = "dockerfile"
 
 [deploy]
-startCommand = "uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1"
+# sh -c garante expansão do $PORT pelo shell antes de passar ao uvicorn
+startCommand = "sh -c 'uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1'"
 healthcheckPath = "/health"
-healthcheckTimeout = 120
+# 300s para o app completar todos os serviços de startup antes de declarar falha
+healthcheckTimeout = 300
 restartPolicyType = "on_failure"
 restartPolicyMaxRetries = 3
