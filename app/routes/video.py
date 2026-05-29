@@ -706,14 +706,22 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                 _ffmpeg = _ff()
                 _conv = subprocess.run([
                     _ffmpeg, "-y", "-i", str(_wav_path),
+                    "-c:a", "libmp3lame",
                     "-ar", "44100", "-ac", "2", "-b:a", "192k",
                     str(audio_path),
-                ], capture_output=True, timeout=60)
-                _dlog(f"FFmpeg rc={_conv.returncode} | mp3_existe={audio_path.exists()} | mp3_size={audio_path.stat().st_size if audio_path.exists() else 0}")
-                if _conv.returncode != 0:
-                    raise RuntimeError(f"FFmpeg WAV→MP3 falhou (code {_conv.returncode}): {_conv.stderr[-200:]}")
-                if not audio_path.exists() or audio_path.stat().st_size < 1000:
-                    raise RuntimeError(f"FFmpeg gerou MP3 vazio: {audio_path}")
+                ], capture_output=True, timeout=120)
+                _dlog(f"FFmpeg rc={_conv.returncode} stderr={_conv.stderr[-200:] if _conv.stderr else ''}")
+                _dlog(f"mp3_existe={audio_path.exists()} mp3_size={audio_path.stat().st_size if audio_path.exists() else 0}")
+                if _conv.returncode != 0 or not audio_path.exists() or audio_path.stat().st_size < 1000:
+                    # Tenta fallback sem codec explícito (algumas instalações FFmpeg não têm libmp3lame)
+                    _conv2 = subprocess.run([
+                        _ffmpeg, "-y", "-i", str(_wav_path),
+                        "-ar", "44100", "-ac", "2", "-b:a", "192k",
+                        str(audio_path),
+                    ], capture_output=True, timeout=120)
+                    _dlog(f"FFmpeg fallback rc={_conv2.returncode} mp3={audio_path.stat().st_size if audio_path.exists() else 0}")
+                    if _conv2.returncode != 0 or not audio_path.exists() or audio_path.stat().st_size < 1000:
+                        raise RuntimeError(f"FFmpeg WAV→MP3 falhou. stderr={_conv2.stderr[-300:]}")
                 _wav_path.unlink(missing_ok=True)
                 _dlog(f"CONCLUIDO: mp3={audio_path.stat().st_size//1024}KB")
             else:
