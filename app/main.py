@@ -383,7 +383,7 @@ async def diag_index(request: Request):
         f"BASE_DIR: {BASE_DIR}",
     ]
     try:
-        templates.TemplateResponse("index.html", {"request": request})
+        templates.TemplateResponse(request, "index.html")
         info.append("TemplateResponse: OK")
     except Exception as e:
         info.append(f"TemplateResponse ERRO: {type(e).__name__}: {e}")
@@ -394,7 +394,7 @@ async def diag_index(request: Request):
 # ── Página inicial (frontend HTML) ────────────────────────────────────────────
 @app.get("/", include_in_schema=False)
 async def index(request: Request):
-    response = templates.TemplateResponse("index.html", {"request": request})
+    response = templates.TemplateResponse(request, "index.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     response.headers["tiktok-developers-site-verification"] = "m5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn"
     return response
@@ -473,8 +473,7 @@ async def watch_video(request: Request, filename: str):
     thumb_name = f"thumb_{stem}.jpg"
     thumb_url  = f"/static/outputs/{thumb_name}" if (output_dir / thumb_name).exists() else None
 
-    response = templates.TemplateResponse("watch.html", {
-        "request":      request,
+    response = templates.TemplateResponse(request, "watch.html", context={
         "filename":     filename,
         "video_url":    f"/static/outputs/{filename}",
         "download_url": f"/video/download/{filename}",
@@ -489,28 +488,28 @@ async def watch_video(request: Request, filename: str):
 
 @app.get("/batch", include_in_schema=False)
 async def batch_page(request: Request):
-    response = templates.TemplateResponse("batch.html", {"request": request})
+    response = templates.TemplateResponse(request, "batch.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
 
 
 @app.get("/dashboard", include_in_schema=False)
 async def dashboard(request: Request):
-    response = templates.TemplateResponse("dashboard.html", {"request": request})
+    response = templates.TemplateResponse(request, "dashboard.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
 
 
 @app.get("/privacy", include_in_schema=False)
 async def privacy(request: Request):
-    response = templates.TemplateResponse("privacy.html", {"request": request})
+    response = templates.TemplateResponse(request, "privacy.html")
     response.headers["Cache-Control"] = "public, max-age=3600"
     return response
 
 
 @app.get("/terms", include_in_schema=False)
 async def terms(request: Request):
-    response = templates.TemplateResponse("terms.html", {"request": request})
+    response = templates.TemplateResponse(request, "terms.html")
     response.headers["Cache-Control"] = "public, max-age=3600"
     return response
 
