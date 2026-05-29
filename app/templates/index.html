@@ -1417,6 +1417,23 @@
 
     <div id="errorPhase2"></div>
 
+    <!-- Motor de voz — visível na Fase 2 para escolher antes de renderizar -->
+    <div class="form-group" style="margin-bottom:12px;">
+      <label style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">Motor de Voz</label>
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        <div id="vmApi2" onclick="selectVoiceMode('api')"
+          style="flex:1;padding:10px 12px;border-radius:8px;border:1.5px solid var(--accent);background:rgba(255,215,0,.06);cursor:pointer;text-align:center;">
+          <div style="font-size:13px;font-weight:700;color:var(--text);">API (padrão)</div>
+          <div style="font-size:11px;color:var(--muted);">ElevenLabs / edge-tts</div>
+        </div>
+        <div id="vmLocal2" onclick="selectVoiceMode('local')"
+          style="flex:1;padding:10px 12px;border-radius:8px;border:1.5px solid rgba(255,255,255,.12);background:transparent;cursor:pointer;text-align:center;">
+          <div style="font-size:13px;font-weight:700;color:var(--text);">Minha Voz</div>
+          <div style="font-size:11px;color:var(--muted);">XTTS v2 — sua voz clonada</div>
+        </div>
+      </div>
+    </div>
+
     <div class="btn-row" id="phase2Buttons">
       <button class="btn btn-ghost" onclick="backToPhase1()" style="width:auto;flex:0 0 auto;padding:15px 22px;">
         ← Voltar
@@ -1903,19 +1920,23 @@
 
   function selectVoiceMode(mode) {
     document.getElementById('voice_mode').value = mode;
-    const api   = document.getElementById('vmApi');
-    const local = document.getElementById('vmLocal');
-    if (mode === 'local') {
-      local.style.border  = '1.5px solid var(--accent)';
-      local.style.background = 'rgba(255,215,0,.06)';
-      api.style.border    = '1.5px solid rgba(255,255,255,.12)';
-      api.style.background = 'transparent';
-    } else {
-      api.style.border    = '1.5px solid var(--accent)';
-      api.style.background = 'rgba(255,215,0,.06)';
-      local.style.border  = '1.5px solid rgba(255,255,255,.12)';
-      local.style.background = 'transparent';
-    }
+    // Sincroniza os dois seletores (Fase 1: vmApi/vmLocal, Fase 2: vmApi2/vmLocal2)
+    [['vmApi','vmLocal'],['vmApi2','vmLocal2']].forEach(([apiId, localId]) => {
+      const api   = document.getElementById(apiId);
+      const local = document.getElementById(localId);
+      if (!api || !local) return;
+      if (mode === 'local') {
+        local.style.border     = '1.5px solid var(--accent)';
+        local.style.background = 'rgba(255,215,0,.06)';
+        api.style.border       = '1.5px solid rgba(255,255,255,.12)';
+        api.style.background   = 'transparent';
+      } else {
+        api.style.border       = '1.5px solid var(--accent)';
+        api.style.background   = 'rgba(255,215,0,.06)';
+        local.style.border     = '1.5px solid rgba(255,255,255,.12)';
+        local.style.background = 'transparent';
+      }
+    });
   }
 
   // ── Compartilhar vídeo ────────────────────────────────────────────────────

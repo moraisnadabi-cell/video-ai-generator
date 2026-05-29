@@ -521,6 +521,48 @@ def get_tts_info() -> dict:
     }
 
 
+# ── GET /video/test-voice ────────────────────────────────────────────────────
+
+@router.get("/test-voice", summary="Testa pipeline XTTS de ponta a ponta")
+def test_voice_pipeline() -> dict:
+    """Chama o HF Space, converte WAV→MP3 e retorna diagnóstico completo."""
+    import time as _time
+    from pathlib import Path as _Path
+    result: dict = {}
+    try:
+        from app.services.tts import gerar_narracao_hf_space, get_audio_duration
+        from app.services.video_editor import _find_ffmpeg as _ff
+        import subprocess as _sp
+
+        script = "Voce consegue ganhar mais dinheiro em 30 dias seguindo este metodo simples."
+        wav = OUTPUT_DIR / "test_voice_diag.wav"
+        mp3 = OUTPUT_DIR / "test_voice_diag.mp3"
+
+        result["script_chars"] = len(script)
+        result["space_url"] = os.getenv("HF_SPACE_URL", "NAO_CONFIGURADO")
+
+        t0 = _time.time()
+        gerar_narracao_hf_space(script, wav, language="pt")
+        result["wav_kb"] = wav.stat().st_size // 1024
+        result["hf_elapsed_s"] = round(_time.time() - t0, 1)
+
+        ffmpeg = _ff()
+        r = _sp.run([ffmpeg, "-y", "-i", str(wav),
+                     "-ar", "44100", "-ac", "2", "-b:a", "192k", str(mp3)],
+                    capture_output=True, text=True, timeout=60)
+        wav.unlink(missing_ok=True)
+        result["ffmpeg_ok"] = r.returncode == 0
+        if mp3.exists():
+            result["mp3_kb"] = mp3.stat().st_size // 1024
+            result["mp3_duration_s"] = round(get_audio_duration(mp3), 1)
+            result["listen_url"] = f"/static/outputs/test_voice_diag.mp3"
+        result["status"] = "OK"
+    except Exception as e:
+        result["status"] = "FALHOU"
+        result["error"] = str(e)
+    return result
+
+
 # ── POST /video/analyze-script ───────────────────────────────────────────────
 
 @router.post("/analyze-script", summary="Analisar potencial viral do roteiro")
@@ -651,17 +693,29 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                 from app.services.tts import gerar_narracao_hf_space
                 _lang_xtts = request.language.split("-")[0]  # "pt-BR" → "pt"
                 _wav_path = audio_path.with_suffix(".wav")
+                _diag = Path(__file__).parent.parent.parent / "diag_pipeline.log"
+                def _dlog(msg):
+                    with open(_diag, "a", encoding="utf-8") as _f:
+                        import datetime as _dt
+                        _f.write(f"{_dt.datetime.now().strftime('%H:%M:%S')} [{video_id}] {msg}\n")
+                _dlog(f"START _use_local=True voice_mode={getattr(request,'voice_mode','?')}")
+                _dlog(f"wav_path={_wav_path} | audio_path={audio_path}")
                 gerar_narracao_hf_space(script, _wav_path, language=_lang_xtts)
-                # Converte WAV → MP3 44100Hz para compatibilidade com o pipeline
+                _dlog(f"WAV gerado: existe={_wav_path.exists()} tamanho={_wav_path.stat().st_size if _wav_path.exists() else 0}")
                 from app.services.video_editor import _find_ffmpeg as _ff
                 _ffmpeg = _ff()
-                subprocess.run([
+                _conv = subprocess.run([
                     _ffmpeg, "-y", "-i", str(_wav_path),
                     "-ar", "44100", "-ac", "2", "-b:a", "192k",
                     str(audio_path),
-                ], capture_output=True, timeout=60, check=True)
+                ], capture_output=True, timeout=60)
+                _dlog(f"FFmpeg rc={_conv.returncode} | mp3_existe={audio_path.exists()} | mp3_size={audio_path.stat().st_size if audio_path.exists() else 0}")
+                if _conv.returncode != 0:
+                    raise RuntimeError(f"FFmpeg WAV→MP3 falhou (code {_conv.returncode}): {_conv.stderr[-200:]}")
+                if not audio_path.exists() or audio_path.stat().st_size < 1000:
+                    raise RuntimeError(f"FFmpeg gerou MP3 vazio: {audio_path}")
                 _wav_path.unlink(missing_ok=True)
-                logger.info(f"[{video_id}] XTTS v2: {audio_path.stat().st_size // 1024} KB")
+                _dlog(f"CONCLUIDO: mp3={audio_path.stat().st_size//1024}KB")
             else:
                 narrator_key = request.narrator or "apresentador"
                 from app.services.narration.narrator_profiles import get_profile as _gp
@@ -693,7 +747,13 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
             _emit(jid, "tts", "Narração gerada ✓", 30)
             logger.info(f"[{video_id}] Áudio: {audio_path.stat().st_size // 1024} KB")
         except Exception as e:
-            logger.warning(f"[{video_id}] TTS falhou: {e}")
+            import traceback as _tb
+            _err_log = Path(__file__).parent.parent.parent / "xtts_error.log"
+            with open(_err_log, "a", encoding="utf-8") as _f:
+                _f.write(f"\n=== {video_id} | voice_mode={getattr(request,'voice_mode','?')} ===\n")
+                _f.write(f"{type(e).__name__}: {e}\n")
+                _f.write(_tb.format_exc())
+            logger.warning(f"[{video_id}] TTS falhou ({type(e).__name__}): {e}")
             if FALLBACK_AUDIO.exists():
                 try:
                     _apply_fallback_audio(FALLBACK_AUDIO, audio_path, request.duration)
