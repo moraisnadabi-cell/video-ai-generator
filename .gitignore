@@ -23,6 +23,22 @@ app/static/outputs/*.json
 app/static/outputs/*.srt
 app/static/outputs/*.mp3
 
+# Segredos — nunca commitar tokens, chaves ou credenciais
+*token*.txt
+*TOKEN*.txt
+*secret*.txt
+*SECRET*.txt
+*credential*.json
+*oauth*.json
+*_token.json
+*.pem
+*.p12
+*.pfx
+service_account*.json
+tiktok*.txt
+replicate*.txt
+elevenlabs*.txt
+
 # Arquivos de teste
 test_*.mp3
 test_*.mp4
