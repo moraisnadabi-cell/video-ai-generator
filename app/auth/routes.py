@@ -22,6 +22,11 @@ def _base_url() -> str:
     return os.getenv("BASE_URL", "http://localhost:8000").rstrip("/")
 
 
+def _is_https() -> bool:
+    """Cookies com secure=True só funcionam em HTTPS. Em dev local (HTTP) usa False."""
+    return _base_url().startswith("https")
+
+
 def _pkce_pair() -> tuple[str, str]:
     """Returns (code_verifier, code_challenge) for PKCE S256."""
     verifier = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
@@ -52,7 +57,7 @@ async def login():
         value=verifier,
         max_age=_VERIFIER_MAX_AGE,
         httponly=True,
-        secure=True,
+        secure=_is_https(),
         samesite="lax",
     )
     return response
