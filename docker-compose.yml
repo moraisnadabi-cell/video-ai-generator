@@ -1,20 +1,15 @@
-# Variáveis de ambiente requeridas no arquivo .env:
+# Variáveis de ambiente requeridas no arquivo .env (veja .env.example):
 #
-#   HF_SPACE_URL          — URL do HuggingFace Space para clonagem de voz (XTTS v2)
-#   HF_TOKEN              — Token de autenticação do HuggingFace
-#   GROQ_API_KEY          — Chave da Groq API (roteiros, análise viral, captions)
-#   PEXELS_API_KEY        — Chave da Pexels API (fundos de vídeo)
-#   REPLICATE_API_TOKEN   — Token Replicate (TTS backup)
-#   ELEVENLABS_API_KEY    — Chave ElevenLabs (TTS premium)
+#   GROQ_API_KEY          — Geração de roteiros via Llama 3 (obrigatório)
+#   HF_SPACE_URL          — URL do HuggingFace Space XTTS v2 (voz clonada)
+#   HF_TOKEN              — Token HuggingFace (Space privado)
 #   SUPABASE_URL          — URL do projeto Supabase
 #   SUPABASE_ANON_KEY     — Chave anônima do Supabase
-#   YOUTUBE_CLIENT_ID     — OAuth 2.0 Client ID (Google Cloud Console)
-#   YOUTUBE_CLIENT_SECRET — OAuth 2.0 Client Secret
-#   TIKTOK_CLIENT_KEY     — App Key do TikTok Developer Portal
-#   TIKTOK_CLIENT_SECRET  — App Secret do TikTok
-#   TIKTOK_REDIRECT_URI   — URI de callback registrada no TikTok
-#   USE_LOCAL_AUDIO       — "true" para usar narração local (sem API)
-#   VIDEO_MAX_AGE_DAYS    — Dias até limpeza automática de vídeos (padrão 7)
+#   PEXELS_API_KEY        — Fundos de vídeo reais (opcional)
+#   YOUTUBE_CLIENT_ID/SECRET — OAuth YouTube
+#   TIKTOK_CLIENT_KEY/SECRET — OAuth TikTok
+#   R2_ACCOUNT_ID/ACCESS_KEY_ID/SECRET_ACCESS_KEY/BUCKET_NAME/PUBLIC_DOMAIN — Storage R2
+#   SENTRY_DSN            — Monitoramento de erros (opcional)
 
 services:
   app:
