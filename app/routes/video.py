@@ -680,80 +680,35 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
             _emit(jid, "script", "Roteiro gerado ✓", 12)
 
         # ── 2. Narração TTS ───────────────────────────────────────────────
-        _use_local = (
-            getattr(request, "voice_mode", "api") == "local"
-            or os.getenv("USE_LOCAL_AUDIO", "").strip().lower() == "true"
+        from app.services.audio_pipeline import generate_audio_for_video, resolve_voice_mode
+        from app.services.video_editor import _find_ffmpeg as _find_ff
+
+        _effective_mode = resolve_voice_mode(getattr(request, "voice_mode", "api"))
+        _emit(
+            jid, "tts",
+            "Gerando narração com voz clonada..." if _effective_mode == "local" else "Gerando narração emocional...",
+            18,
         )
-        _emit(jid, "tts", "Gerando narração com voz clonada..." if _use_local else "Gerando narração emocional...", 18)
         actual_duration = request.duration
         final_audio_path = None
         try:
-            if _use_local:
-                # ── XTTS v2 via HF Space (ZeroGPU, zero custo) ───────────
-                from app.services.tts import gerar_narracao_hf_space
-                _lang_xtts = request.language.split("-")[0]  # "pt-BR" → "pt"
-                _wav_path = audio_path.with_suffix(".wav")
-                _diag = Path(__file__).parent.parent.parent / "diag_pipeline.log"
-                def _dlog(msg):
-                    with open(_diag, "a", encoding="utf-8") as _f:
-                        import datetime as _dt
-                        _f.write(f"{_dt.datetime.now().strftime('%H:%M:%S')} [{video_id}] {msg}\n")
-                _dlog(f"START _use_local=True voice_mode={getattr(request,'voice_mode','?')}")
-                _dlog(f"wav_path={_wav_path} | audio_path={audio_path}")
-                gerar_narracao_hf_space(script, _wav_path, language=_lang_xtts)
-                _dlog(f"WAV gerado: existe={_wav_path.exists()} tamanho={_wav_path.stat().st_size if _wav_path.exists() else 0}")
-                from app.services.video_editor import _find_ffmpeg as _ff
-                _ffmpeg = _ff()
-                _conv = subprocess.run([
-                    _ffmpeg, "-y", "-i", str(_wav_path),
-                    "-c:a", "libmp3lame",
-                    "-ar", "44100", "-ac", "2", "-b:a", "192k",
-                    str(audio_path),
-                ], capture_output=True, timeout=120)
-                _dlog(f"FFmpeg rc={_conv.returncode} stderr={_conv.stderr[-200:] if _conv.stderr else ''}")
-                _dlog(f"mp3_existe={audio_path.exists()} mp3_size={audio_path.stat().st_size if audio_path.exists() else 0}")
-                if _conv.returncode != 0 or not audio_path.exists() or audio_path.stat().st_size < 1000:
-                    # Tenta fallback sem codec explícito (algumas instalações FFmpeg não têm libmp3lame)
-                    _conv2 = subprocess.run([
-                        _ffmpeg, "-y", "-i", str(_wav_path),
-                        "-ar", "44100", "-ac", "2", "-b:a", "192k",
-                        str(audio_path),
-                    ], capture_output=True, timeout=120)
-                    _dlog(f"FFmpeg fallback rc={_conv2.returncode} mp3={audio_path.stat().st_size if audio_path.exists() else 0}")
-                    if _conv2.returncode != 0 or not audio_path.exists() or audio_path.stat().st_size < 1000:
-                        raise RuntimeError(f"FFmpeg WAV→MP3 falhou. stderr={_conv2.stderr[-300:]}")
-                _wav_path.unlink(missing_ok=True)
-                _dlog(f"CONCLUIDO: mp3={audio_path.stat().st_size//1024}KB")
+            _result = generate_audio_for_video(
+                script=script,
+                output_mp3=audio_path,
+                voice_mode=_effective_mode,
+                language=request.language,
+                voice=request.voice,
+                speed=request.speed,
+                narrator=request.narrator or "apresentador",
+                target_duration=request.duration,
+                ffmpeg=_find_ff(),
+            )
+            if _result and _result.exists() and _result.stat().st_size > 1000:
+                final_audio_path = _result
+                _emit(jid, "tts", "Narração gerada ✓", 30)
+                logger.info(f"[{video_id}] Áudio ({_effective_mode}): {_result.stat().st_size // 1024} KB")
             else:
-                narrator_key = request.narrator or "apresentador"
-                from app.services.narration.narrator_profiles import get_profile as _gp
-                from app.services.narration.narration_engine import generate_narration
-                _prof = _gp(narrator_key)
-                if _prof.get("use_ssml", False):
-                    try:
-                        from app.services.video_editor import _find_ffmpeg as _ff
-                        generate_narration(
-                            text=script,
-                            output_path=audio_path,
-                            narrator_key=narrator_key,
-                            language=request.language,
-                            ffmpeg=_ff(),
-                            enhance=True,
-                        )
-                    except Exception as _ssml_err:
-                        logger.warning(f"[{video_id}] SSML falhou ({_ssml_err}), usando generate_audio...")
-                        generate_audio(script, audio_path, language=request.language,
-                                       voice=request.voice, speed=request.speed,
-                                       narrator=request.narrator,
-                                       target_duration=request.duration)
-                else:
-                    generate_audio(script, audio_path, language=request.language,
-                                   voice=request.voice, speed=request.speed,
-                                   narrator=request.narrator,
-                                   target_duration=request.duration)
-            final_audio_path = audio_path
-            _emit(jid, "tts", "Narração gerada ✓", 30)
-            logger.info(f"[{video_id}] Áudio: {audio_path.stat().st_size // 1024} KB")
+                raise RuntimeError(f"generate_audio_for_video retornou sem arquivo válido (mode={_effective_mode})")
         except Exception as e:
             import traceback as _tb
             _err_log = Path(__file__).parent.parent.parent / "xtts_error.log"
