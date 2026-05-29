@@ -609,7 +609,7 @@ def analyze_script_route(body: AnalyzeScriptRequest) -> dict:
         "cria um vídeo vertical 1080x1920 com texto animado e exporta MP4."
     ),
 )
-def generate_video(request: VideoRequest, current_user: dict | None = Depends(get_optional_user)) -> VideoResponse:
+def generate_video(request: VideoRequest, current_user: dict = Depends(get_current_user)) -> VideoResponse:
     """
     Pipeline completo de geração de vídeo:
       1. Gera roteiro via Replicate API
@@ -865,6 +865,19 @@ def generate_video(request: VideoRequest, current_user: dict | None = Depends(ge
         except Exception as e:
             logger.warning(f"[{video_id}] Thumbnail falhou: {e}")
 
+        # ── Upload para Cloudflare R2 (se configurado) ───────────────────
+        r2_url = None
+        try:
+            from app.services.cloud_storage import upload_video as _r2_upload, r2_enabled
+            if r2_enabled():
+                _uid = current_user.get("id", "") if current_user else ""
+                r2_url = _r2_upload(output_path, _uid)
+                if r2_url:
+                    logger.info(f"[{video_id}] R2: {r2_url}")
+                    output_path.unlink(missing_ok=True)  # libera disco local
+        except Exception as e:
+            logger.warning(f"[{video_id}] R2 upload falhou (usando local): {e}")
+
         try:
             meta = {
                 "topic":         request.topic,
@@ -875,14 +888,15 @@ def generate_video(request: VideoRequest, current_user: dict | None = Depends(ge
                 "caption_style": request.caption_style,
                 "filename":      filename,
                 "created_at":    timestamp,
-                "user_id":       current_user.get("id", ""),
+                "user_id":       current_user.get("id", "") if current_user else "",
+                "r2_url":        r2_url or "",
             }
             meta_path = OUTPUT_DIR / f"meta_{video_id}_{timestamp}.json"
             meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         except Exception as e:
             logger.warning(f"[{video_id}] Meta falhou: {e}")
 
-        download_url = f"/video/download/{filename}"
+        download_url = r2_url or f"/video/download/{filename}"
         _emit(jid, "done", "Vídeo pronto! 🎉", 100, download_url=download_url)
         logger.info(f"[{video_id}] Concluído: {filename}")
 
@@ -1102,14 +1116,25 @@ def export_platforms(filename: str) -> dict:
     summary="Baixar vídeo gerado",
     description="Retorna o arquivo MP4 para download direto.",
 )
-def download_video(filename: str) -> FileResponse:
-    """Serve o arquivo MP4 para download."""
-    # Valida nome antes do resolve() para rejeitar cedo casos óbvios
+def download_video(filename: str):
+    """Serve o arquivo MP4. Se disponível no R2, redireciona para lá."""
     if not filename.endswith(".mp4") or "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
 
-    # resolve() expande symlinks e normaliza separadores — blindagem contra
-    # URL-encoded traversal (%2F, %5C) que o FastAPI já decodifica antes disso.
+    # Verifica se há URL R2 no meta JSON e redireciona
+    stem = filename.replace(".mp4", "")
+    parts = stem.replace("video_", "", 1).rsplit("_", 1)
+    if len(parts) == 2:
+        meta_path = next(OUTPUT_DIR.glob(f"meta_{parts[0]}_{parts[1]}.json"), None)
+        if meta_path and meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                if r2_url := meta.get("r2_url"):
+                    from fastapi.responses import RedirectResponse
+                    return RedirectResponse(url=r2_url, status_code=302)
+            except Exception:
+                pass
+
     file_path = (OUTPUT_DIR / filename).resolve()
     if not str(file_path).startswith(str(OUTPUT_DIR.resolve())):
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
@@ -1266,17 +1291,40 @@ def gallery():
 # ── DELETE /video/delete/{filename} ──────────────────────────────────────────
 
 @router.delete("/delete/{filename}", summary="Apagar vídeo")
-def delete_video(filename: str):
-    """Apaga um vídeo e seus arquivos associados (.srt)."""
+def delete_video(filename: str, current_user: dict = Depends(get_current_user)):
+    """Apaga um vídeo e seus arquivos associados. Só o dono pode apagar."""
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
 
+    # Verifica propriedade via meta JSON
+    stem = filename.replace(".mp4", "")
+    parts = stem.replace("video_", "", 1).rsplit("_", 1)
+    if len(parts) == 2:
+        vid_id, ts = parts[0], parts[1]
+        meta_path = next(OUTPUT_DIR.glob(f"meta_{vid_id}_{ts}.json"), None)
+        if meta_path and meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                owner_id = meta.get("user_id", "")
+                if owner_id and owner_id != current_user.get("id", ""):
+                    raise HTTPException(status_code=403, detail="Sem permissão para apagar este vídeo.")
+            except HTTPException:
+                raise
+            except Exception:
+                pass
+
     deleted = []
+    stem = filename.replace(".mp4", "")
     for ext in [".mp4", ".srt"]:
         f = OUTPUT_DIR / (filename.replace(".mp4", ext))
         if f.exists():
             f.unlink()
             deleted.append(f.name)
+    # Remove meta e thumbnail associados
+    for f in OUTPUT_DIR.glob(f"meta_*_{stem.split('_')[-1]}.json"):
+        f.unlink()
+    for f in OUTPUT_DIR.glob(f"thumb_{stem}.*"):
+        f.unlink()
 
     if not deleted:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")

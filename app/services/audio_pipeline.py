@@ -134,10 +134,14 @@ def generate_api_audio(
     target_duration: int = 0,
 ) -> bool:
     """
-    Gera narração via APIs externas (ElevenLabs → edge-tts → gTTS).
+    Gera narração via APIs externas (edge-tts → gTTS).
+    ElevenLabs desativado — chave expirada. edge-tts é o motor primário.
     Retorna True se o MP3 final foi criado com sucesso.
     """
     from app.services.tts import generate_audio
+    # Garante que ElevenLabs não é tentado independente da configuração
+    import os as _os
+    _el_key_original = _os.environ.pop("ELEVENLABS_API_KEY", None)
 
     output_mp3 = Path(output_mp3)
     try:
@@ -158,6 +162,10 @@ def generate_api_audio(
     except Exception as e:
         logger.error(f"[AudioPipeline] API falhou: {type(e).__name__}: {e}")
         return False
+    finally:
+        # Restaura a variável de ambiente original se existia
+        if _el_key_original is not None:
+            _os.environ["ELEVENLABS_API_KEY"] = _el_key_original
 
 
 def generate_audio_for_video(

@@ -75,6 +75,12 @@ numpy>=1.26.0
 # ── Autenticação — Supabase ────────────────────────────
 supabase>=2.0.0
 
+# ── Cloud Storage — Cloudflare R2 (compatível S3) ─────
+boto3>=1.26.0
+
+# ── Monitoramento — Sentry ─────────────────────────────
+sentry-sdk[fastapi]>=2.0.0
+
 # ── Compatibilidade Python beta ───────────────────────
 # packaging 26.0 usava possessive quantifiers com bug no Python 3.12.0b3
 # Python 3.14 usa setuptools>=82 que já corrigiu — mantemos o pin por segurança

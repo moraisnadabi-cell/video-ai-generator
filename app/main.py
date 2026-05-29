@@ -26,6 +26,22 @@ import collections
 # Carrega o .env ANTES de qualquer import de serviço
 load_dotenv()
 
+# ── Sentry (monitoramento de erros em produção) ────────────────────────────────
+if _sentry_dsn := os.getenv("SENTRY_DSN"):
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.starlette import StarletteIntegration
+        from sentry_sdk.integrations.fastapi import FastApiIntegration
+        sentry_sdk.init(
+            dsn=_sentry_dsn,
+            environment=os.getenv("ENV", "development"),
+            integrations=[StarletteIntegration(), FastApiIntegration()],
+            traces_sample_rate=0.05,
+            send_default_pii=False,
+        )
+    except ImportError:
+        pass  # sentry-sdk não instalado em dev
+
 # ── Configuração de logs ───────────────────────────────────────────────────────
 logging.basicConfig(
     level=logging.INFO,
