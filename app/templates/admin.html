@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Video AI Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #08080f;
+      --surface:  rgba(255,255,255,.05);
+      --border:   rgba(255,255,255,.10);
+      --accent:   #FFD700;
+      --accent2:  #FF6B35;
+      --text:     #e8e8f0;
+      --muted:    #7070a0;
+      --danger:   #ff5555;
+      --success:  #4ade80;
+      --warning:  #fbbf24;
+      --info:     #60a5fa;
+      --radius:   14px;
+      --sidebar:  220px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    .header {
+      height: 56px;
+      background: rgba(255,255,255,.03);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .header-brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 800; font-size: 16px;
+      background: linear-gradient(135deg,var(--accent),var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header-brand span { font-size: 20px; }
+    .admin-badge {
+      background: linear-gradient(135deg,var(--accent),var(--accent2));
+      color: #000; font-size: 10px; font-weight: 800;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      padding: 2px 10px; border-radius: 20px;
+    }
+    .header-user {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .header-user img {
+      width: 30px; height: 30px; border-radius: 50%;
+      object-fit: cover; border: 2px solid var(--accent);
+    }
+    .header-user .uname {
+      font-size: 13px; font-weight: 600; color: var(--text);
+      max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .btn-logout {
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      background: none; border: 1px solid var(--border);
+      border-radius: 20px; padding: 4px 12px; cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-logout:hover { color: var(--danger); border-color: var(--danger); }
+
+    /* ── Layout ── */
+    .layout {
+      display: flex;
+      margin-top: 56px;
+      min-height: calc(100vh - 56px);
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: var(--sidebar);
+      background: rgba(255,255,255,.02);
+      border-right: 1px solid var(--border);
+      padding: 20px 0;
+      position: fixed;
+      top: 56px; bottom: 0; left: 0;
+      overflow-y: auto;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 20px;
+      font-size: 13px; font-weight: 500; color: var(--muted);
+      cursor: pointer; transition: all .2s;
+      border-left: 3px solid transparent;
+      text-decoration: none;
+    }
+    .nav-item:hover { color: var(--text); background: var(--surface); }
+    .nav-item.active {
+      color: var(--accent);
+      background: rgba(255,215,0,.07);
+      border-left-color: var(--accent);
+    }
+    .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+    .nav-section {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: var(--muted);
+      padding: 16px 20px 6px;
+    }
+
+    /* ── Main content ── */
+    .main {
+      margin-left: var(--sidebar);
+      flex: 1;
+      padding: 28px 32px;
+    }
+    .page-title {
+      font-size: 22px; font-weight: 800; margin-bottom: 24px;
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    /* ── Stats cards ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .stat-label {
+      font-size: 11px; font-weight: 600; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+    }
+    .stat-value {
+      font-size: 28px; font-weight: 800;
+      background: linear-gradient(135deg,var(--accent),var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    /* ── Chart bar ── */
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 28px;
+    }
+    .chart-title {
+      font-size: 13px; font-weight: 700; color: var(--muted);
+      margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1px;
+    }
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 80px;
+    }
+    .bar-col { display: flex; flex-direction: column; align-items: center; flex: 1; height: 100%; }
+    .bar {
+      width: 100%;
+      background: linear-gradient(to top, var(--accent), var(--accent2));
+      border-radius: 4px 4px 0 0;
+      min-height: 4px;
+      transition: opacity .2s;
+    }
+    .bar:hover { opacity: .8; }
+    .bar-label {
+      font-size: 9px; color: var(--muted); margin-top: 4px;
+      white-space: nowrap;
+    }
+
+    /* ── Table ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-size: 14px; font-weight: 700; }
+    .search-input {
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      color: var(--text);
+      font-size: 13px;
+      width: 220px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-input::placeholder { color: var(--muted); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; padding: 10px 16px;
+      font-size: 11px; font-weight: 700; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 12px 16px;
+      font-size: 13px; color: var(--text);
+      border-bottom: 1px solid rgba(255,255,255,.04);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+
+    .avatar-sm {
+      width: 28px; height: 28px; border-radius: 50%;
+      object-fit: cover; border: 1px solid var(--border);
+      vertical-align: middle; margin-right: 8px;
+    }
+    .avatar-placeholder {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 50%;
+      background: linear-gradient(135deg,var(--accent),var(--accent2));
+      color: #000; font-size: 11px; font-weight: 800;
+      vertical-align: middle; margin-right: 8px;
+    }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 20px;
+      font-size: 11px; font-weight: 700; letter-spacing: .5px;
+    }
+    .badge-admin {
+      background: rgba(255,215,0,.15); color: var(--accent);
+      border: 1px solid rgba(255,215,0,.3);
+    }
+    .badge-user {
+      background: rgba(96,165,250,.12); color: var(--info);
+      border: 1px solid rgba(96,165,250,.25);
+    }
+    .badge-active {
+      background: rgba(74,222,128,.12); color: var(--success);
+      border: 1px solid rgba(74,222,128,.25);
+    }
+    .badge-suspended {
+      background: rgba(255,85,85,.12); color: var(--danger);
+      border: 1px solid rgba(255,85,85,.25);
+    }
+
+    /* ── Action buttons ── */
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 10px; border-radius: 6px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      border: 1px solid transparent; transition: all .2s;
+      white-space: nowrap;
+    }
+    .btn-suspend { background: rgba(255,215,0,.1); color: var(--accent); border-color: rgba(255,215,0,.3); }
+    .btn-suspend:hover { background: rgba(255,215,0,.2); }
+    .btn-activate { background: rgba(74,222,128,.1); color: var(--success); border-color: rgba(74,222,128,.3); }
+    .btn-activate:hover { background: rgba(74,222,128,.2); }
+    .btn-promote { background: rgba(96,165,250,.1); color: var(--info); border-color: rgba(96,165,250,.3); }
+    .btn-promote:hover { background: rgba(96,165,250,.2); }
+    .btn-demote { background: rgba(251,191,36,.1); color: var(--warning); border-color: rgba(251,191,36,.3); }
+    .btn-demote:hover { background: rgba(251,191,36,.2); }
+    .btn-delete { background: rgba(255,85,85,.1); color: var(--danger); border-color: rgba(255,85,85,.3); }
+    .btn-delete:hover { background: rgba(255,85,85,.2); }
+
+    /* ── Pagination ── */
+    .pagination {
+      display: flex; align-items: center; gap: 8px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      font-size: 13px; color: var(--muted);
+    }
+    .page-btn {
+      padding: 4px 10px; border-radius: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); cursor: pointer; font-size: 12px;
+      transition: all .2s;
+    }
+    .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .page-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Audit log ── */
+    .action-tag {
+      display: inline-block; padding: 2px 8px; border-radius: 4px;
+      font-size: 10px; font-weight: 700; font-family: monospace;
+      background: rgba(255,255,255,.07); color: var(--muted);
+    }
+
+    /* ── Filter bar ── */
+    .filter-bar {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    }
+    .filter-select {
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .toast-item {
+      background: rgba(20,20,35,.95);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 13px;
+      min-width: 240px;
+      animation: slideIn .3s ease;
+      box-shadow: 0 4px 24px rgba(0,0,0,.4);
+    }
+    .toast-item.success { border-left: 3px solid var(--success); }
+    .toast-item.error   { border-left: 3px solid var(--danger); }
+    @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } }
+
+    /* ── Confirm modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 500;
+      background: rgba(0,0,0,.7);
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal {
+      background: #0f0f1a;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 28px;
+      max-width: 380px;
+      width: 90%;
+      text-align: center;
+    }
+    .modal h3 { font-size: 18px; margin-bottom: 10px; }
+    .modal p { font-size: 13px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+    .modal-actions { display: flex; gap: 10px; justify-content: center; }
+    .btn-cancel {
+      padding: 10px 22px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .btn-confirm-danger {
+      padding: 10px 22px; border-radius: 10px;
+      background: var(--danger); border: none;
+      color: #fff; cursor: pointer; font-size: 13px; font-weight: 700;
+    }
+
+    /* ── Loading / empty states ── */
+    .loading-row td { text-align: center; color: var(--muted); padding: 32px; }
+    .empty-state {
+      text-align: center; color: var(--muted);
+      padding: 40px; font-size: 14px;
+    }
+
+    /* ── Sections ── */
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; padding: 16px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .search-input { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="header-brand"><span>🎬</span>Video AI</div>
+    <div class="admin-badge">ADMIN</div>
+  </div>
+  <div class="header-user" id="headerUser" style="display:none">
+    <img id="headerAvatar" src="" alt="" onerror="this.style.display='none'" />
+    <span class="uname" id="headerName"></span>
+    <a href="/" class="btn-logout" style="text-decoration:none">← App</a>
+    <button class="btn-logout" onclick="logout()">Sair</button>
+  </div>
+</header>
+
+<!-- Layout -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="nav-section">Visão Geral</div>
+    <a class="nav-item active" onclick="showSection('dashboard')" href="#">
+      <span class="nav-icon">📊</span> Dashboard
+    </a>
+    <div class="nav-section">Gestão</div>
+    <a class="nav-item" onclick="showSection('users')" href="#">
+      <span class="nav-icon">👥</span> Usuários
+    </a>
+    <div class="nav-section">Segurança</div>
+    <a class="nav-item" onclick="showSection('audit')" href="#">
+      <span class="nav-icon">📋</span> Auditoria
+    </a>
+    <div style="height:20px"></div>
+    <a class="nav-item" href="/">
+      <span class="nav-icon">↩</span> Voltar ao App
+    </a>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── DASHBOARD ── -->
+    <div id="section-dashboard" class="section active">
+      <div class="page-title">📊 Dashboard</div>
+
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><div class="stat-label">Carregando...</div><div class="stat-value">—</div></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">Vídeos gerados — últimos 7 dias</div>
+        <div class="bar-chart" id="barChart">
+          <div class="empty-state">Carregando...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── USERS ── -->
+    <div id="section-users" class="section">
+      <div class="page-title">👥 Usuários</div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title" id="usersCount">—</span>
+          <input class="search-input" id="userSearch" type="text"
+            placeholder="Buscar por email ou nome…"
+            oninput="debounceUserSearch(this.value)" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Usuário</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Vídeos</th>
+                <th>Cadastro</th>
+                <th>Último acesso</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="usersBody">
+              <tr class="loading-row"><td colspan="7">Carregando usuários…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="usersPagination">
+          <button class="page-btn" id="usersPrev" onclick="loadUsers(_usersPage - 1)" disabled>← Anterior</button>
+          <span id="usersPageInfo">Página 1</span>
+          <button class="page-btn" id="usersNext" onclick="loadUsers(_usersPage + 1)">Próxima →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── AUDIT ── -->
+    <div id="section-audit" class="section">
+      <div class="page-title">📋 Log de Auditoria</div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title" id="auditCount">—</span>
+          <div class="filter-bar">
+            <select class="filter-select" id="auditFilter" onchange="loadAudit(1)">
+              <option value="">Todas as ações</option>
+              <option value="user_login">Login</option>
+              <option value="user_logout">Logout</option>
+              <option value="user_suspended">Suspensão</option>
+              <option value="user_activated">Reativação</option>
+              <option value="user_role_changed">Mudança de role</option>
+              <option value="user_deleted">Exclusão</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Quando</th>
+                <th>Usuário</th>
+                <th>Ação</th>
+                <th>Recurso / IP</th>
+                <th>Detalhes</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody">
+              <tr class="loading-row"><td colspan="5">Carregando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="auditPagination">
+          <button class="page-btn" id="auditPrev" onclick="loadAudit(_auditPage - 1)" disabled>← Anterior</button>
+          <span id="auditPageInfo">Página 1</span>
+          <button class="page-btn" id="auditNext" onclick="loadAudit(_auditPage + 1)">Próxima →</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast container -->
+<div id="toast"></div>
+
+<!-- Confirm modal -->
+<div class="modal-overlay hidden" id="confirmModal">
+  <div class="modal">
+    <h3 id="modalTitle">Confirmar ação</h3>
+    <p id="modalBody">Tem certeza?</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-confirm-danger" id="modalConfirmBtn">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Estado ────────────────────────────────────────────────────────────────
+  let _currentUser = null;
+  let _usersPage = 1;
+  let _usersTotal = 0;
+  let _usersSearch = '';
+  let _auditPage = 1;
+  let _auditTotal = 0;
+  let _debounceTimer = null;
+
+  // ── Init ─────────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', async () => {
+    await loadCurrentUser();
+    await loadStats();
+  });
+
+  async function loadCurrentUser() {
+    try {
+      const res = await fetch('/auth/me');
+      if (!res.ok) { window.location.href = '/auth/login?next=/admin'; return; }
+      _currentUser = await res.json();
+      if (_currentUser.role !== 'admin') {
+        document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;color:#e8e8f0;flex-direction:column;gap:16px"><div style="font-size:48px">🚫</div><h2>Acesso negado</h2><p style="color:#7070a0">Você não tem permissão para acessar esta área.</p><a href="/" style="background:linear-gradient(135deg,#FFD700,#FF6B35);color:#000;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700">Voltar ao app</a></div>';
+        return;
+      }
+      document.getElementById('headerUser').style.display = 'flex';
+      document.getElementById('headerName').textContent = _currentUser.name || _currentUser.email;
+      if (_currentUser.avatar) document.getElementById('headerAvatar').src = _currentUser.avatar;
+    } catch(e) {
+      window.location.href = '/auth/login';
+    }
+  }
+
+  // ── Seções ───────────────────────────────────────────────────────────────
+  function showSection(name) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('section-' + name).classList.add('active');
+    event.currentTarget.classList.add('active');
+
+    if (name === 'users') loadUsers(1);
+    if (name === 'audit') loadAudit(1);
+  }
+
+  // ── Dashboard stats ───────────────────────────────────────────────────────
+  async function loadStats() {
+    try {
+      const res = await fetch('/api/admin/stats');
+      if (!res.ok) throw new Error(res.statusText);
+      const d = await res.json();
+
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="stat-card">
+          <div class="stat-label">Usuários totais</div>
+          <div class="stat-value">${d.total_users}</div>
+          <div class="stat-sub">${d.active_users_7d} ativos nos últimos 7 dias</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Vídeos gerados</div>
+          <div class="stat-value">${d.total_videos}</div>
+          <div class="stat-sub">arquivos meta no disco</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Armazenamento usado</div>
+          <div class="stat-value">${d.storage_used_mb}<span style="font-size:14px;color:#7070a0"> MB</span></div>
+          <div class="stat-sub">${d.storage_free_mb} MB livres</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Usuários ativos (7d)</div>
+          <div class="stat-value">${d.active_users_7d}</div>
+          <div class="stat-sub">de ${d.total_users} cadastrados</div>
+        </div>
+      `;
+
+      // Bar chart
+      const days = Object.entries(d.videos_by_day);
+      const maxVal = Math.max(...days.map(([,v]) => v), 1);
+      document.getElementById('barChart').innerHTML = days.map(([day, count]) => {
+        const pct = Math.round((count / maxVal) * 100);
+        const label = day.slice(5); // MM-DD
+        return `<div class="bar-col">
+          <div class="bar" style="height:${Math.max(pct,5)}%" title="${count} vídeos em ${day}"></div>
+          <div class="bar-label">${label}<br><b>${count}</b></div>
+        </div>`;
+      }).join('');
+    } catch(e) {
+      document.getElementById('statsGrid').innerHTML = '<div class="empty-state">Erro ao carregar estatísticas.</div>';
+    }
+  }
+
+  // ── Usuários ──────────────────────────────────────────────────────────────
+  function debounceUserSearch(val) {
+    clearTimeout(_debounceTimer);
+    _usersSearch = val;
+    _debounceTimer = setTimeout(() => loadUsers(1), 400);
+  }
+
+  async function loadUsers(page = 1) {
+    _usersPage = page;
+    const tbody = document.getElementById('usersBody');
+    tbody.innerHTML = '<tr class="loading-row"><td colspan="7">Carregando…</td></tr>';
+
+    try {
+      const params = new URLSearchParams({ page, limit: 20, search: _usersSearch });
+      const res = await fetch('/api/admin/users?' + params);
+      if (!res.ok) throw new Error(res.statusText);
+      const d = await res.json();
+      _usersTotal = d.total;
+
+      document.getElementById('usersCount').textContent = `${d.total} usuário(s)`;
+
+      if (!d.users.length) {
+        tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state">Nenhum usuário encontrado.</div></td></tr>';
+      } else {
+        tbody.innerHTML = d.users.map(u => renderUserRow(u)).join('');
+      }
+
+      const totalPages = Math.ceil(_usersTotal / 20);
+      document.getElementById('usersPageInfo').textContent = `Página ${page} de ${totalPages || 1}`;
+      document.getElementById('usersPrev').disabled = page <= 1;
+      document.getElementById('usersNext').disabled = page >= totalPages;
+    } catch(e) {
+      tbody.innerHTML = `<tr class="loading-row"><td colspan="7">Erro: ${e.message}</td></tr>`;
+    }
+  }
+
+  function renderUserRow(u) {
+    const avatarEl = u.avatar_url
+      ? `<img class="avatar-sm" src="${u.avatar_url}" alt="" onerror="this.style.display='none'" />`
+      : `<span class="avatar-placeholder">${(u.name || u.email || '?')[0].toUpperCase()}</span>`;
+
+    const roleBadge = u.role === 'admin'
+      ? `<span class="badge badge-admin">Admin</span>`
+      : `<span class="badge badge-user">User</span>`;
+
+    const statusBadge = u.status === 'active'
+      ? `<span class="badge badge-active">Ativo</span>`
+      : `<span class="badge badge-suspended">Suspenso</span>`;
+
+    const joined = u.created_at ? new Date(u.created_at).toLocaleDateString('pt-BR') : '—';
+    const seen = u.last_seen ? timeAgo(u.last_seen) : '—';
+
+    const isSelf = _currentUser && u.id === _currentUser.id;
+
+    const actions = [];
+    if (!isSelf) {
+      if (u.status === 'active') {
+        actions.push(`<button class="btn btn-suspend" onclick="doSuspend('${u.id}','${escHtml(u.email)}')">⏸ Suspender</button>`);
+      } else {
+        actions.push(`<button class="btn btn-activate" onclick="doActivate('${u.id}','${escHtml(u.email)}')">▶ Ativar</button>`);
+      }
+      if (u.role === 'user') {
+        actions.push(`<button class="btn btn-promote" onclick="doRole('${u.id}','${escHtml(u.email)}','admin')">⬆ Admin</button>`);
+      } else if (u.role === 'admin') {
+        actions.push(`<button class="btn btn-demote" onclick="doRole('${u.id}','${escHtml(u.email)}','user')">⬇ User</button>`);
+      }
+      actions.push(`<button class="btn btn-delete" onclick="doDelete('${u.id}','${escHtml(u.email)}')">🗑 Excluir</button>`);
+    } else {
+      actions.push('<span style="color:var(--muted);font-size:11px">Você</span>');
+    }
+
+    return `<tr>
+      <td>${avatarEl}<span>${escHtml(u.name || u.email)}<br><span style="font-size:11px;color:var(--muted)">${escHtml(u.email)}</span></span></td>
+      <td>${roleBadge}</td>
+      <td>${statusBadge}</td>
+      <td>${u.videos_count}</td>
+      <td>${joined}</td>
+      <td>${seen}</td>
+      <td><div class="actions">${actions.join('')}</div></td>
+    </tr>`;
+  }
+
+  // ── User actions ─────────────────────────────────────────────────────────
+  async function doSuspend(userId, email) {
+    confirm2(`Suspender ${email}?`, `O usuário perderá acesso imediatamente.`, async () => {
+      await adminAction('POST', `/api/admin/users/${userId}/suspend`, null,
+        'Usuário suspenso com sucesso.', 'Erro ao suspender usuário.');
+      loadUsers(_usersPage);
+    });
+  }
+
+  async function doActivate(userId, email) {
+    confirm2(`Reativar ${email}?`, `O usuário voltará a ter acesso ao sistema.`, async () => {
+      await adminAction('POST', `/api/admin/users/${userId}/activate`, null,
+        'Usuário reativado.', 'Erro ao reativar usuário.');
+      loadUsers(_usersPage);
+    });
+  }
+
+  async function doRole(userId, email, newRole) {
+    const label = newRole === 'admin' ? 'promover a Admin' : 'rebaixar a User';
+    confirm2(`${label.charAt(0).toUpperCase() + label.slice(1)}?`, `Isso altera as permissões de ${email}.`, async () => {
+      await adminAction('POST', `/api/admin/users/${userId}/role`, { role: newRole },
+        `Role alterado para ${newRole}.`, 'Erro ao alterar role.');
+      loadUsers(_usersPage);
+    });
+  }
+
+  async function doDelete(userId, email) {
+    confirm2(`Excluir ${email}?`, `Esta ação é irreversível. O perfil será removido permanentemente.`, async () => {
+      await adminAction('DELETE', `/api/admin/users/${userId}`, null,
+        'Usuário excluído.', 'Erro ao excluir usuário.');
+      loadUsers(_usersPage);
+    });
+  }
+
+  async function adminAction(method, url, body, successMsg, errorMsg) {
+    try {
+      const opts = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast(err.detail || errorMsg, 'error');
+        return false;
+      }
+      toast(successMsg, 'success');
+      return true;
+    } catch(e) {
+      toast(errorMsg, 'error');
+      return false;
+    }
+  }
+
+  // ── Audit logs ────────────────────────────────────────────────────────────
+  async function loadAudit(page = 1) {
+    _auditPage = page;
+    const tbody = document.getElementById('auditBody');
+    tbody.innerHTML = '<tr class="loading-row"><td colspan="5">Carregando…</td></tr>';
+
+    try {
+      const action = document.getElementById('auditFilter').value;
+      const params = new URLSearchParams({ page, limit: 50, action });
+      const res = await fetch('/api/admin/audit-logs?' + params);
+      if (!res.ok) throw new Error(res.statusText);
+      const d = await res.json();
+      _auditTotal = d.total;
+
+      document.getElementById('auditCount').textContent = `${d.total} registro(s)`;
+
+      if (!d.logs.length) {
+        tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state">Nenhum registro encontrado.</div></td></tr>';
+      } else {
+        tbody.innerHTML = d.logs.map(l => {
+          const when = l.created_at ? new Date(l.created_at).toLocaleString('pt-BR') : '—';
+          const details = l.details ? (() => { try { return JSON.stringify(JSON.parse(l.details), null, 0); } catch(e) { return l.details; } })() : '—';
+          return `<tr>
+            <td style="font-size:11px;white-space:nowrap">${when}</td>
+            <td style="font-size:12px">${escHtml(l.user_email || l.user_id || '—')}</td>
+            <td><span class="action-tag">${escHtml(l.action)}</span></td>
+            <td style="font-size:11px;color:var(--muted)">${escHtml(l.resource || '—')}<br>${escHtml(l.ip_address || '')}</td>
+            <td style="font-size:11px;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(details)}">${escHtml(details)}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      const totalPages = Math.ceil(_auditTotal / 50);
+      document.getElementById('auditPageInfo').textContent = `Página ${page} de ${totalPages || 1}`;
+      document.getElementById('auditPrev').disabled = page <= 1;
+      document.getElementById('auditNext').disabled = page >= totalPages;
+    } catch(e) {
+      tbody.innerHTML = `<tr class="loading-row"><td colspan="5">Erro: ${e.message}</td></tr>`;
+    }
+  }
+
+  // ── Auth ─────────────────────────────────────────────────────────────────
+  async function logout() {
+    await fetch('/auth/logout', { method: 'POST' });
+    window.location.href = '/auth/login';
+  }
+
+  // ── Confirm modal ─────────────────────────────────────────────────────────
+  let _confirmCallback = null;
+  function confirm2(title, body, cb) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').textContent = body;
+    _confirmCallback = cb;
+    document.getElementById('confirmModal').classList.remove('hidden');
+    document.getElementById('modalConfirmBtn').onclick = () => { closeModal(); cb(); };
+  }
+  function closeModal() {
+    document.getElementById('confirmModal').classList.add('hidden');
+  }
+
+  // ── Toast ─────────────────────────────────────────────────────────────────
+  function toast(msg, type = 'success') {
+    const el = document.createElement('div');
+    el.className = `toast-item ${type}`;
+    el.textContent = (type === 'success' ? '✓ ' : '✗ ') + msg;
+    document.getElementById('toast').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function escHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function timeAgo(iso) {
+    const diff = Date.now() - new Date(iso).getTime();
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return 'agora';
+    if (m < 60) return `${m}m atrás`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h atrás`;
+    const d = Math.floor(h / 24);
+    return `${d}d atrás`;
+  }
+</script>
+</body>
+</html>

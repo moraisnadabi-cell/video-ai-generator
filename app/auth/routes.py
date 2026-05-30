@@ -36,7 +36,7 @@ def _pkce_pair() -> tuple[str, str]:
 
 
 @router.get("/login", include_in_schema=True, summary="Inicia login com Google via Supabase")
-async def login():
+async def login(request: Request, next: str = "/"):
     """Redireciona o browser para o fluxo OAuth do Google via Supabase (PKCE)."""
     supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
     redirect_to  = f"{_base_url()}/auth/callback"
@@ -51,15 +51,28 @@ async def login():
     })
     oauth_url = f"{supabase_url}/auth/v1/authorize?{params}"
 
+    _https = _is_https()
+    # Só salva next se for caminho interno válido
+    _safe_next = next if next.startswith("/") and " " not in next else "/"
+
     response = RedirectResponse(url=oauth_url, status_code=302)
     response.set_cookie(
         key="pkce_verifier",
         value=verifier,
         max_age=_VERIFIER_MAX_AGE,
         httponly=True,
-        secure=_is_https(),
+        secure=_https,
         samesite="lax",
     )
+    if _safe_next != "/":
+        response.set_cookie(
+            key="login_next",
+            value=_safe_next,
+            max_age=_VERIFIER_MAX_AGE,
+            httponly=True,
+            secure=_https,
+            samesite="lax",
+        )
     return response
 
 
@@ -68,11 +81,14 @@ async def callback(request: Request):
     """
     Supabase redireciona aqui após autenticação com Google.
     Troca o code por sessão via chamada direta ao endpoint PKCE do Supabase.
+    Respeita o parâmetro ?next= para redirecionar de volta à página solicitada.
     """
     import httpx
 
     code          = request.query_params.get("code")
     code_verifier = request.cookies.get("pkce_verifier")
+    # Guarda para onde redirecionar após login (padrão: página inicial)
+    next_url      = request.cookies.get("login_next", "/")
 
     if not code:
         return HTMLResponse(_error_html("Código de autorização não recebido."), status_code=400)
@@ -105,14 +121,61 @@ async def callback(request: Request):
         logger.info("[Auth] Login bem-sucedido | user=%s email=%s",
                     user_data.get("id"), user_data.get("email"))
 
-        response = RedirectResponse(url="/", status_code=302)
+        # Upsert de perfil + audit — fire-and-forget
+        try:
+            _uid   = user_data.get("id", "")
+            _email = user_data.get("email", "")
+            _name  = (user_data.get("user_metadata") or {}).get("full_name", "")
+            import os as _os
+            _admin_set = {e.strip().lower() for e in _os.getenv("ADMIN_EMAIL","").split(",") if e.strip()}
+            _role  = "admin" if _email.lower() in _admin_set else "user"
+
+            from sqlalchemy import select as _sel
+            from app.database import get_db_ctx as _ctx
+            from app.models.user_profile import UserProfile as _UP
+            from datetime import datetime as _dt
+
+            async with _ctx() as _s:
+                _r = await _s.execute(_sel(_UP).where(_UP.id == _uid))
+                _p = _r.scalar_one_or_none()
+                if _p is None:
+                    _p = _UP(id=_uid, email=_email, name=_name or None,
+                             role=_role, status="active",
+                             created_at=_dt.utcnow(), last_seen=_dt.utcnow())
+                    _s.add(_p)
+                else:
+                    _p.last_seen = _dt.utcnow()
+                    # Só promove, nunca rebaixa automaticamente via callback
+                    if _email.lower() in _admin_set and _p.role != "admin":
+                        _p.role = "admin"
+                await _s.commit()
+                logger.info("[Auth] Perfil upsert OK | email=%s role=%s", _email, _p.role)
+        except Exception as _upe:
+            logger.warning("[Auth] Falha no upsert de perfil no callback: %s", _upe)
+
+        try:
+            from app.services.audit import log_action as _log
+            await _log(
+                "user_login",
+                user_id=user_data.get("id"),
+                user_email=user_data.get("email"),
+                ip_address=request.client.host if request.client else None,
+            )
+        except Exception:
+            pass
+
+        _https = _is_https()
+        # Sanitiza next_url: só permite caminhos relativos internos
+        _safe_next = next_url if next_url.startswith("/") and " " not in next_url else "/"
+        response = RedirectResponse(url=_safe_next, status_code=302)
         response.delete_cookie("pkce_verifier")
+        response.delete_cookie("login_next")
         response.set_cookie(
             key="sb_access_token",
             value=access_token,
             max_age=_COOKIE_MAX_AGE,
             httponly=True,
-            secure=True,
+            secure=_https,
             samesite="lax",
         )
         response.set_cookie(
@@ -120,7 +183,7 @@ async def callback(request: Request):
             value=refresh_token,
             max_age=_COOKIE_MAX_AGE * 4,
             httponly=True,
-            secure=True,
+            secure=_https,
             samesite="lax",
         )
         return response
@@ -162,7 +225,7 @@ async def refresh(request: Request):
             value=session.session.access_token,
             max_age=_COOKIE_MAX_AGE,
             httponly=True,
-            secure=True,
+            secure=_is_https(),
             samesite="lax",
         )
         return response

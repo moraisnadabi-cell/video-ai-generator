@@ -1,0 +1,297 @@
+"""API do painel administrativo. Todas as rotas exigem role 'admin'."""
+from __future__ import annotations
+import json
+import shutil
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select, func, delete
+
+from app.auth.rbac import require_admin
+from app.database import get_db_ctx
+
+router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+_OUTPUT_DIR = Path(__file__).parent.parent / "static" / "outputs"
+
+
+# ── Estatísticas gerais ───────────────────────────────────────────────────────
+
+@router.get("/stats")
+async def get_stats(admin: dict = Depends(require_admin)):
+    """Métricas gerais da plataforma."""
+    from app.models.user_profile import UserProfile
+
+    total_bytes = sum(
+        f.stat().st_size for f in _OUTPUT_DIR.iterdir() if f.is_file()
+    ) if _OUTPUT_DIR.exists() else 0
+    free_bytes = shutil.disk_usage(_OUTPUT_DIR).free
+
+    now = datetime.utcnow()
+    daily: dict[str, int] = {}
+    for i in range(7):
+        day = (now - timedelta(days=i)).strftime("%Y-%m-%d")
+        daily[day] = 0
+
+    total_videos = 0
+    for f in _OUTPUT_DIR.glob("meta_*.json"):
+        try:
+            mtime = datetime.utcfromtimestamp(f.stat().st_mtime)
+            day = mtime.strftime("%Y-%m-%d")
+            if day in daily:
+                daily[day] += 1
+            total_videos += 1
+        except Exception:
+            pass
+
+    async with get_db_ctx() as session:
+        total_users = (
+            await session.execute(select(func.count(UserProfile.id)))
+        ).scalar() or 0
+        active_cutoff = now - timedelta(days=7)
+        active_users = (
+            await session.execute(
+                select(func.count(UserProfile.id)).where(
+                    UserProfile.last_seen >= active_cutoff
+                )
+            )
+        ).scalar() or 0
+
+    return {
+        "total_users": total_users,
+        "total_videos": total_videos,
+        "active_users_7d": active_users,
+        "storage_used_mb": round(total_bytes / (1024 * 1024), 1),
+        "storage_free_mb": round(free_bytes / (1024 * 1024), 1),
+        "videos_by_day": dict(sorted(daily.items())),
+    }
+
+
+# ── Gestão de usuários ────────────────────────────────────────────────────────
+
+@router.get("/users")
+async def list_users(
+    page: int = 1,
+    limit: int = 20,
+    search: str = "",
+    admin: dict = Depends(require_admin),
+):
+    """Lista todos os usuários com paginação e busca."""
+    from app.models.user_profile import UserProfile
+
+    offset = (page - 1) * limit
+
+    async with get_db_ctx() as session:
+        base_q = select(UserProfile)
+        count_q = select(func.count(UserProfile.id))
+
+        if search:
+            like = f"%{search}%"
+            base_q = base_q.where(
+                UserProfile.email.ilike(like) | UserProfile.name.ilike(like)
+            )
+            count_q = count_q.where(
+                UserProfile.email.ilike(like) | UserProfile.name.ilike(like)
+            )
+
+        total = (await session.execute(count_q)).scalar() or 0
+        result = await session.execute(
+            base_q.order_by(UserProfile.created_at.desc()).offset(offset).limit(limit)
+        )
+        users = result.scalars().all()
+
+    # Contar vídeos por usuário (de metafiles em disco)
+    video_counts: dict[str, int] = {}
+    for f in _OUTPUT_DIR.glob("meta_*.json"):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            uid = data.get("user_id", "")
+            video_counts[uid] = video_counts.get(uid, 0) + 1
+        except Exception:
+            pass
+
+    return {
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "users": [
+            {
+                "id": u.id,
+                "email": u.email,
+                "name": u.name or "",
+                "avatar_url": u.avatar_url or "",
+                "role": u.role,
+                "status": u.status,
+                "created_at": u.created_at.isoformat() if u.created_at else None,
+                "last_seen": u.last_seen.isoformat() if u.last_seen else None,
+                "videos_count": video_counts.get(u.id, 0),
+            }
+            for u in users
+        ],
+    }
+
+
+@router.post("/users/{user_id}/suspend")
+async def suspend_user(user_id: str, admin: dict = Depends(require_admin)):
+    """Suspende um usuário (impede login futuro)."""
+    from app.models.user_profile import UserProfile
+    from app.services.audit import log_action
+
+    async with get_db_ctx() as session:
+        result = await session.execute(
+            select(UserProfile).where(UserProfile.id == user_id)
+        )
+        profile = result.scalar_one_or_none()
+        if not profile:
+            raise HTTPException(status_code=404, detail="Usuário não encontrado")
+        if profile.role == "admin":
+            raise HTTPException(status_code=403, detail="Não é possível suspender um administrador")
+        profile.status = "suspended"
+        await session.commit()
+        target_email = profile.email
+
+    await log_action(
+        "user_suspended",
+        user_id=admin["id"],
+        user_email=admin["email"],
+        resource=user_id,
+        details={"target_email": target_email},
+    )
+    return {"status": "suspended"}
+
+
+@router.post("/users/{user_id}/activate")
+async def activate_user(user_id: str, admin: dict = Depends(require_admin)):
+    """Reativa uma conta suspensa."""
+    from app.models.user_profile import UserProfile
+    from app.services.audit import log_action
+
+    async with get_db_ctx() as session:
+        result = await session.execute(
+            select(UserProfile).where(UserProfile.id == user_id)
+        )
+        profile = result.scalar_one_or_none()
+        if not profile:
+            raise HTTPException(status_code=404, detail="Usuário não encontrado")
+        profile.status = "active"
+        await session.commit()
+        target_email = profile.email
+
+    await log_action(
+        "user_activated",
+        user_id=admin["id"],
+        user_email=admin["email"],
+        resource=user_id,
+        details={"target_email": target_email},
+    )
+    return {"status": "active"}
+
+
+@router.post("/users/{user_id}/role")
+async def change_user_role(
+    user_id: str, body: dict, admin: dict = Depends(require_admin)
+):
+    """Altera o role de um usuário (admin/user)."""
+    from app.models.user_profile import UserProfile
+    from app.services.audit import log_action
+
+    new_role = body.get("role", "")
+    if new_role not in ("admin", "user"):
+        raise HTTPException(status_code=400, detail="Role inválido. Use 'admin' ou 'user'")
+
+    async with get_db_ctx() as session:
+        result = await session.execute(
+            select(UserProfile).where(UserProfile.id == user_id)
+        )
+        profile = result.scalar_one_or_none()
+        if not profile:
+            raise HTTPException(status_code=404, detail="Usuário não encontrado")
+        old_role = profile.role
+        profile.role = new_role
+        await session.commit()
+        target_email = profile.email
+
+    await log_action(
+        "user_role_changed",
+        user_id=admin["id"],
+        user_email=admin["email"],
+        resource=user_id,
+        details={"target_email": target_email, "from": old_role, "to": new_role},
+    )
+    return {"role": new_role}
+
+
+@router.delete("/users/{user_id}")
+async def delete_user(user_id: str, admin: dict = Depends(require_admin)):
+    """Remove permanentemente um usuário do sistema."""
+    from app.models.user_profile import UserProfile
+    from app.services.audit import log_action
+
+    if user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="Você não pode excluir sua própria conta")
+
+    async with get_db_ctx() as session:
+        result = await session.execute(
+            select(UserProfile).where(UserProfile.id == user_id)
+        )
+        profile = result.scalar_one_or_none()
+        if not profile:
+            raise HTTPException(status_code=404, detail="Usuário não encontrado")
+        target_email = profile.email
+        await session.execute(delete(UserProfile).where(UserProfile.id == user_id))
+        await session.commit()
+
+    await log_action(
+        "user_deleted",
+        user_id=admin["id"],
+        user_email=admin["email"],
+        resource=user_id,
+        details={"target_email": target_email},
+    )
+    return {"status": "deleted"}
+
+
+# ── Logs de auditoria ─────────────────────────────────────────────────────────
+
+@router.get("/audit-logs")
+async def get_audit_logs(
+    page: int = 1,
+    limit: int = 50,
+    action: str = "",
+    admin: dict = Depends(require_admin),
+):
+    """Lista registros de auditoria com paginação e filtro por ação."""
+    from app.models.audit_log import AuditLog
+
+    offset = (page - 1) * limit
+
+    async with get_db_ctx() as session:
+        base_q = select(AuditLog).order_by(AuditLog.created_at.desc())
+        count_q = select(func.count(AuditLog.id))
+
+        if action:
+            base_q = base_q.where(AuditLog.action == action)
+            count_q = count_q.where(AuditLog.action == action)
+
+        total = (await session.execute(count_q)).scalar() or 0
+        result = await session.execute(base_q.offset(offset).limit(limit))
+        logs = result.scalars().all()
+
+    return {
+        "total": total,
+        "page": page,
+        "logs": [
+            {
+                "id": lg.id,
+                "user_id": lg.user_id,
+                "user_email": lg.user_email,
+                "action": lg.action,
+                "resource": lg.resource,
+                "ip_address": lg.ip_address,
+                "details": lg.details,
+                "created_at": lg.created_at.isoformat() if lg.created_at else None,
+            }
+            for lg in logs
+        ],
+    }

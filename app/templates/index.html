@@ -837,6 +837,7 @@
 <div id="userBar">
   <img id="userAvatar" src="" alt="" onerror="this.style.display='none'" />
   <span id="userName" class="uname"></span>
+  <a id="adminLink" href="/admin" class="logout-btn" style="display:none;text-decoration:none">Admin</a>
   <button class="logout-btn" onclick="doLogout()">Sair</button>
 </div>
 
@@ -2931,6 +2932,7 @@
         document.getElementById('userName').textContent = u.name || u.email || 'Usuário';
         const avatar = document.getElementById('userAvatar');
         if (u.avatar) { avatar.src = u.avatar; avatar.style.display = 'block'; }
+        if (u.role === 'admin') document.getElementById('adminLink').style.display = '';
         document.getElementById('userBar').classList.add('visible');
         document.getElementById('loginBanner').style.display = 'none';
       } else {

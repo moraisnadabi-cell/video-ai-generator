@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import collections
@@ -43,12 +43,16 @@ if _sentry_dsn := os.getenv("SENTRY_DSN"):
         pass  # sentry-sdk não instalado em dev
 
 # ── Configuração de logs ───────────────────────────────────────────────────────
+from logging.handlers import RotatingFileHandler as _RotatingFileHandler
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     handlers=[
         logging.StreamHandler(),
-        logging.FileHandler("app.log", encoding="utf-8"),
+        _RotatingFileHandler(
+            "app.log", maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8"
+        ),
     ],
 )
 logger = logging.getLogger(__name__)
@@ -333,8 +337,10 @@ from app.routes import business_intel_routes                          # noqa: E4
 from app.routes import enterprise_routes                              # noqa: E402
 from app.routes import global_mesh_routes                             # noqa: E402
 from app.auth import routes as auth_routes                            # noqa: E402
+from app.routes import admin as admin_routes                          # noqa: E402
 
 app.include_router(auth_routes.router)
+app.include_router(admin_routes.router)
 app.include_router(video_routes.router, prefix="/video", tags=["video"])
 app.include_router(social_routes.router)
 app.include_router(analytics_routes.router)
@@ -493,6 +499,14 @@ async def batch_page(request: Request):
     return response
 
 
+@app.get("/admin", include_in_schema=False)
+async def admin_page(request: Request):
+    """Painel administrativo. Auth e verificação de role tratados pelo JS do template."""
+    response = templates.TemplateResponse(request, "admin.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
 @app.get("/dashboard", include_in_schema=False)
 async def dashboard(request: Request):
     response = templates.TemplateResponse(request, "dashboard.html")
@@ -543,6 +557,71 @@ async def health():
         "generation_slot_available": slot_available,
         "max_concurrent_videos": _MAX_CONCURRENT,
     }
+
+
+# ── Diagnóstico de auth/admin (remover após configurar) ──────────────────────
+@app.get("/_admin_diag", include_in_schema=False)
+async def admin_diag(request: Request):
+    """Endpoint temporário de diagnóstico — mostra email/role do usuário logado."""
+    import traceback as _tb
+    result: dict = {}
+    token = request.cookies.get("sb_access_token")
+    result["has_token"] = bool(token)
+    if not token:
+        result["error"] = "Nenhum cookie sb_access_token encontrado. Faça login primeiro."
+        return result
+    try:
+        from app.auth.supabase_client import get_supabase
+        sb = get_supabase()
+        resp = sb.auth.get_user(token)
+        if resp and resp.user:
+            u = resp.user
+            result["supabase_id"]    = u.id
+            result["supabase_email"] = u.email
+            result["supabase_meta"]  = u.user_metadata
+        else:
+            result["supabase_error"] = "get_user retornou sem usuário"
+            return result
+    except Exception as e:
+        result["supabase_error"] = f"{type(e).__name__}: {e}"
+        return result
+
+    import os
+    result["ADMIN_EMAIL_env"] = os.getenv("ADMIN_EMAIL", "(não definido)")
+    result["email_is_admin"] = (u.email or "").lower() in {
+        x.strip().lower() for x in os.getenv("ADMIN_EMAIL", "").split(",") if x.strip()
+    }
+
+    try:
+        from sqlalchemy import select, text
+        from app.database import get_db_ctx
+        from app.models.user_profile import UserProfile
+        async with get_db_ctx() as session:
+            r = await session.execute(select(UserProfile).where(UserProfile.id == u.id))
+            profile = r.scalar_one_or_none()
+            if profile:
+                result["db_profile"] = {"role": profile.role, "status": profile.status, "email": profile.email}
+            else:
+                result["db_profile"] = None
+                # Tenta inserir agora para ver o erro
+                try:
+                    from datetime import datetime as _dt
+                    role = "admin" if result["email_is_admin"] else "user"
+                    p = UserProfile(
+                        id=u.id, email=u.email or "", name="test", role=role,
+                        status="active", created_at=_dt.utcnow(), last_seen=_dt.utcnow()
+                    )
+                    session.add(p)
+                    await session.commit()
+                    result["insert_test"] = "SUCESSO - perfil criado"
+                    result["insert_role"] = role
+                except Exception as ie:
+                    result["insert_test"] = f"FALHOU: {type(ie).__name__}: {ie}"
+                    result["insert_traceback"] = _tb.format_exc()[-500:]
+    except Exception as e:
+        result["db_error"] = f"{type(e).__name__}: {e}"
+
+    return result
 
 
 # ── Handler global de exceções não tratadas ──────────────────────────────────
