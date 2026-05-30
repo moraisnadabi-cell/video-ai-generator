@@ -2951,16 +2951,16 @@
           const voice = info.narrator_voices[el.dataset.narrator];
           if (voice) { el.textContent = voice; el.style.display = 'block'; }
         });
-        // Atualiza o select de voz para mostrar nomes ElevenLabs
+        // Atualiza o select de voz para mostrar nomes ElevenLabs (masculina como padrão)
         const voiceEl = document.getElementById('voice');
         if (voiceEl) {
           const lang = document.getElementById('language')?.value || 'pt-BR';
           if (lang === 'en') {
-            voiceEl.innerHTML = '<option value="feminina">Feminine — Rachel / Bella</option><option value="masculina">Masculine — Adam / Antoni</option>';
+            voiceEl.innerHTML = '<option value="masculina" selected>Masculine — Adam / Antoni</option><option value="feminina">Feminine — Rachel / Bella</option>';
           } else if (lang === 'es') {
-            voiceEl.innerHTML = '<option value="feminina">Femenina — Rachel / Bella</option><option value="masculina">Masculino — Adam / Antoni</option>';
+            voiceEl.innerHTML = '<option value="masculina" selected>Masculino — Adam / Antoni</option><option value="feminina">Femenina — Rachel / Bella</option>';
           } else {
-            voiceEl.innerHTML = '<option value="feminina">Feminina — Rachel / Bella</option><option value="masculina">Masculino — Adam / Antoni</option>';
+            voiceEl.innerHTML = '<option value="masculina" selected>Masculino — Adam / Antoni</option><option value="feminina">Feminina — Rachel / Bella</option>';
           }
         }
       }
