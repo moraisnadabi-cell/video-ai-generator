@@ -1937,9 +1937,14 @@
         local.style.background = 'transparent';
       }
     });
-    // Esconde dropdown Voz (Masc/Fem) quando modo local — irrelevante para XTTS
+    // Esconde dropdown Voz + badges ElevenLabs quando modo local (irrelevante para XTTS)
     const vg = document.getElementById('voiceGroup');
     if (vg) vg.style.display = mode === 'local' ? 'none' : '';
+    const elBadge = document.getElementById('elBadge');
+    if (elBadge) elBadge.style.display = mode === 'local' ? 'none' : '';
+    document.querySelectorAll('.narrator-el-voice').forEach(el => {
+      el.style.display = mode === 'local' ? 'none' : '';
+    });
   }
 
   // ── Compartilhar vídeo ────────────────────────────────────────────────────
