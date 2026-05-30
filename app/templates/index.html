@@ -2063,7 +2063,7 @@
     document.getElementById('variantsWrap').classList.add('hidden');
 
     try {
-      const r = await fetch('/video/scripts', {
+      const r = await fetchWithAuth('/video/scripts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cachedParams),
@@ -2303,12 +2303,16 @@
       // O SSE já entrega download_url no evento 'done'.
       // Só lemos o body do fetch se o SSE falhar (ok===null).
       let _fetchResp = null;
-      const fetchPromise = fetch('/video/generate', {
+      const fetchPromise = fetchWithAuth('/video/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
         signal: _renderAbort?.signal,
-      }).then(r => { _fetchResp = r; return r; }).catch(() => null);
+      }).then(r => { _fetchResp = r; return r; }).catch(err => {
+        // fetchWithAuth lança Error quando refresh falha — propaga para o catch externo
+        if (err instanceof Error) throw err;
+        return null;
+      });
 
       // Se o POST falhar (4xx/5xx) rapidamente, desbloqueia o SSE imediatamente.
       fetchPromise.then((resp) => {
@@ -2904,7 +2908,36 @@
     return _origFetchVariants.apply(this, arguments);
   };
 
-  // ── Auth: user bar & login banner ────────────────────────────────────────
+  // ── Auth helpers ──────────────────────────────────────────────────────────
+  // Tenta renovar a sessão Supabase quando o access token expirou.
+  // Retorna true se o refresh teve sucesso.
+  async function _tryRefreshSession() {
+    try {
+      const r = await fetch('/auth/refresh', { credentials: 'include' });
+      return r.ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Wrapper de fetch que intercepta 401: tenta refresh e retenta uma vez.
+  // Se o refresh falhar, mostra o banner de login e lança erro legível.
+  async function fetchWithAuth(url, options = {}) {
+    const opts = { credentials: 'include', ...options };
+    let resp = await fetch(url, opts);
+    if (resp.status === 401) {
+      const refreshed = await _tryRefreshSession();
+      if (refreshed) {
+        resp = await fetch(url, opts);
+      } else {
+        document.getElementById('loginBanner').style.display = 'flex';
+        document.getElementById('userBar').classList.remove('visible');
+        throw new Error('Sessão expirada. Faça login novamente.');
+      }
+    }
+    return resp;
+  }
+
   async function initAuth() {
     try {
       const res = await fetch('/auth/me', { credentials: 'include' });
