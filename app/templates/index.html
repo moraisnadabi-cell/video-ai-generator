@@ -1065,12 +1065,6 @@
               <option value="feminina">Feminina (Francisca)</option>
             </select>
           </div>
-          <div class="form-group" id="voiceLocalTag" style="display:none;">
-            <label>Voz</label>
-            <div style="padding:9px 12px;border-radius:8px;border:1.5px solid rgba(255,215,0,.35);background:rgba(255,215,0,.06);font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px;">
-              <span>🎙️</span><span>Sua voz clonada (XTTS v2)</span>
-            </div>
-          </div>
           <div class="form-group">
             <label>Velocidade da Voz</label>
             <select id="speed">
@@ -1943,17 +1937,8 @@
         local.style.background = 'transparent';
       }
     });
-    // Alterna dropdown Voz ↔ tag "Sua voz clonada" conforme o modo
-    const vg  = document.getElementById('voiceGroup');
-    const vlt = document.getElementById('voiceLocalTag');
-    if (vg)  vg.style.display  = mode === 'local' ? 'none' : '';
-    if (vlt) vlt.style.display = mode === 'local' ? '' : 'none';
-    // Esconde badges ElevenLabs quando modo local (irrelevante para XTTS)
-    const elBadge = document.getElementById('elBadge');
-    if (elBadge) elBadge.style.display = mode === 'local' ? 'none' : '';
-    document.querySelectorAll('.narrator-el-voice').forEach(el => {
-      el.style.display = mode === 'local' ? 'none' : '';
-    });
+    // Voz e narradores sempre visíveis independente do modo
+    // (quando HF Space não está ativo, ambos os modos usam edge-tts)
   }
 
   // ── Compartilhar vídeo ────────────────────────────────────────────────────
