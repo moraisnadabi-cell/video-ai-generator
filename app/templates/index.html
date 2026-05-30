@@ -1061,8 +1061,8 @@
           <div class="form-group" id="voiceGroup">
             <label>Voz</label>
             <select id="voice">
+              <option value="masculina" selected>Masculina (Antonio)</option>
               <option value="feminina">Feminina (Francisca)</option>
-              <option value="masculina">Masculina (Antonio)</option>
             </select>
           </div>
           <div class="form-group">
@@ -1937,6 +1937,9 @@
         local.style.background = 'transparent';
       }
     });
+    // Esconde dropdown Voz (Masc/Fem) quando modo local — irrelevante para XTTS
+    const vg = document.getElementById('voiceGroup');
+    if (vg) vg.style.display = mode === 'local' ? 'none' : '';
   }
 
   // ── Compartilhar vídeo ────────────────────────────────────────────────────
