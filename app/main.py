@@ -327,6 +327,17 @@ app.include_router(api_public_routes.router)
 from app.routes import factory as factory_routes         # noqa: E402
 app.include_router(factory_routes.router)
 
+# Monetização, onboarding, channel intelligence e pipeline autônomo
+# (routers cujas PÁGINAS já eram servidas, mas as APIs não estavam registradas)
+from app.routes import billing as billing_routes              # noqa: E402
+from app.routes import onboarding as onboarding_routes        # noqa: E402
+from app.routes import channel_intel as channel_intel_routes  # noqa: E402
+from app.routes import pipeline as pipeline_routes            # noqa: E402
+app.include_router(billing_routes.router)
+app.include_router(onboarding_routes.router)
+app.include_router(channel_intel_routes.router)
+app.include_router(pipeline_routes.router)
+
 
 # ── Diagnóstico temporário da rota / ─────────────────────────────────────────
 @app.get("/_diag", include_in_schema=False)
