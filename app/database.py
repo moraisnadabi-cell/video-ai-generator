@@ -56,6 +56,7 @@ async def init_db() -> None:
     import app.models.user_profile       # noqa: F401
     import app.models.audit_log          # noqa: F401
     import app.models.allowed_email      # noqa: F401
+    import app.models.video              # noqa: F401
     import app.models.social.channel    # noqa: F401
     import app.models.social.video      # noqa: F401
     import app.models.social.analytics  # noqa: F401

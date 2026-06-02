@@ -84,6 +84,23 @@ def upload_video(local_path: Path, user_id: str = "") -> Optional[str]:
         return None
 
 
+def upload_thumbnail(local_path: Path, user_id: str = "") -> Optional[str]:
+    """Faz upload de uma thumbnail (jpg) para o R2. Retorna URL pública ou None."""
+    client = _get_client()
+    if client is None:
+        return None
+    key = _object_key(local_path.name, user_id)
+    try:
+        client.upload_file(
+            str(local_path), _R2_BUCKET, key,
+            ExtraArgs={"ContentType": "image/jpeg"},
+        )
+        return _public_url(key)
+    except Exception as e:
+        logger.error(f"[R2] Upload thumb falhou para {local_path.name}: {e}")
+        return None
+
+
 def delete_video(filename: str, user_id: str = "") -> bool:
     """
     Remove o vídeo do R2.

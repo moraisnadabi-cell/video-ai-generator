@@ -118,6 +118,17 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"[startup] DB init falhou (continuando): {e}")
 
+    # ── Migração: importa meta_*.json do disco para a tabela videos ──────────
+    try:
+        from app.database import get_db_ctx
+        from app.services.video_store import import_disk_meta
+        async with get_db_ctx() as _db:
+            _n = await import_disk_meta(_db)
+        if _n:
+            logger.info(f"[startup] video_store: {_n} meta(s) importados para o DB")
+    except Exception as e:
+        logger.warning(f"[startup] import de metas falhou (continuando): {e}")
+
     # ── Scheduler de analytics (Phase 1 Engine) ─────────────────────
     try:
         from app.services.analytics.scheduler import start as start_scheduler, stop as stop_scheduler

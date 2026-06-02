@@ -879,6 +879,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                     logo_out.unlink(missing_ok=True)
 
         # ── 8. Thumbnail + metadados ──────────────────────────────────────
+        _thumb = None
         try:
             from app.services.video_editor import _find_ffmpeg as _ff2
             _thumb = extract_thumbnail(output_path, _ff2())
@@ -887,19 +888,38 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
         except Exception as e:
             logger.warning(f"[{video_id}] Thumbnail falhou: {e}")
 
+        _uid = current_user.get("id", "") if current_user else ""
+
+        # Tamanho do arquivo (capturado ANTES de qualquer remoção local p/ R2)
+        size_mb = None
+        try:
+            size_mb = round(output_path.stat().st_size / (1024 * 1024), 2)
+        except Exception:
+            pass
+
         # ── Upload para Cloudflare R2 (se configurado) ───────────────────
         r2_url = None
+        thumb_url = f"/static/outputs/thumb_{output_path.stem}.jpg" if _thumb else None
         try:
-            from app.services.cloud_storage import upload_video as _r2_upload, r2_enabled
+            from app.services.cloud_storage import (
+                upload_video as _r2_upload, upload_thumbnail as _r2_thumb, r2_enabled,
+            )
             if r2_enabled():
-                _uid = current_user.get("id", "") if current_user else ""
                 r2_url = _r2_upload(output_path, _uid)
                 if r2_url:
                     logger.info(f"[{video_id}] R2: {r2_url}")
-                    output_path.unlink(missing_ok=True)  # libera disco local
+                if _thumb:
+                    _turl = _r2_thumb(_thumb, _uid)
+                    if _turl:
+                        thumb_url = _turl
+                        _thumb.unlink(missing_ok=True)  # thumb já está no R2
+                # libera o MP4 local só se não for usado no upload do YouTube
+                if r2_url and not request.youtube_channel_id:
+                    output_path.unlink(missing_ok=True)
         except Exception as e:
             logger.warning(f"[{video_id}] R2 upload falhou (usando local): {e}")
 
+        meta = {}
         try:
             meta = {
                 "topic":         request.topic,
@@ -910,13 +930,22 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                 "caption_style": request.caption_style,
                 "filename":      filename,
                 "created_at":    timestamp,
-                "user_id":       current_user.get("id", "") if current_user else "",
+                "user_id":       _uid,
                 "r2_url":        r2_url or "",
+                "thumb_url":     thumb_url or "",
+                "size_mb":       size_mb,
             }
             meta_path = OUTPUT_DIR / f"meta_{video_id}_{timestamp}.json"
             meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         except Exception as e:
             logger.warning(f"[{video_id}] Meta falhou: {e}")
+
+        # Persiste no banco (fonte da verdade da listagem; sobrevive a redeploys)
+        try:
+            from app.services.video_store import record_meta_sync
+            record_meta_sync(meta)
+        except Exception as e:
+            logger.warning(f"[{video_id}] Registro no DB falhou: {e}")
 
         download_url = r2_url or f"/video/download/{filename}"
         _emit(jid, "done", "Vídeo pronto! 🎉", 100, download_url=download_url)
@@ -1138,12 +1167,23 @@ def export_platforms(filename: str) -> dict:
     summary="Baixar vídeo gerado",
     description="Retorna o arquivo MP4 para download direto.",
 )
-def download_video(filename: str):
-    """Serve o arquivo MP4. Se disponível no R2, redireciona para lá."""
+async def download_video(filename: str):
+    """Serve o MP4. Se houver no R2 (registrado no DB), redireciona; senão serve local."""
     if not filename.endswith(".mp4") or "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
 
-    # Verifica se há URL R2 no meta JSON e redireciona
+    # 1) Banco: se houver r2_url, redireciona (sobrevive a redeploys)
+    try:
+        from app.database import get_db_ctx
+        from app.services.video_store import get_video
+        async with get_db_ctx() as db:
+            v = await get_video(filename, db)
+        if v and v.r2_url:
+            return RedirectResponse(url=v.r2_url, status_code=302)
+    except Exception:
+        pass
+
+    # 2) Fallback: r2_url no meta JSON local (compatibilidade)
     stem = filename.replace(".mp4", "")
     parts = stem.replace("video_", "", 1).rsplit("_", 1)
     if len(parts) == 2:
@@ -1152,7 +1192,6 @@ def download_video(filename: str):
             try:
                 meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 if r2_url := meta.get("r2_url"):
-                    from fastapi.responses import RedirectResponse
                     return RedirectResponse(url=r2_url, status_code=302)
             except Exception:
                 pass
@@ -1179,123 +1218,49 @@ def download_video(filename: str):
     summary="Listar vídeos gerados",
     description="Retorna a lista de todos os vídeos MP4 já gerados.",
 )
-def list_videos(current_user: dict = Depends(get_current_user)) -> dict:
-    """Lista apenas os vídeos do usuário autenticado."""
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+async def list_videos(current_user: dict = Depends(get_current_user)) -> dict:
+    """Lista apenas os vídeos do usuário autenticado, a partir do banco (persistente)."""
+    from app.database import get_db_ctx
+    from app.services.video_store import list_for_user
     uid = current_user.get("id", "")
-
-    videos = []
-    for f in sorted(
-        OUTPUT_DIR.glob("video_*.mp4"),
-        key=lambda x: x.stat().st_mtime,
-        reverse=True,
-    ):
-        stat  = f.stat()
-        stem  = f.stem  # ex: video_abc123_1779999999
-
-        # Thumbnail
-        thumb_path = OUTPUT_DIR / f"thumb_{stem}.jpg"
-        thumb_url  = f"/static/outputs/thumb_{stem}.jpg" if thumb_path.exists() else None
-
-        # Gera thumbnail se ausente
-        if not thumb_url:
-            try:
-                from app.services.video_editor import _find_ffmpeg, extract_thumbnail
-                t = extract_thumbnail(f, _find_ffmpeg())
-                if t:
-                    thumb_url = f"/static/outputs/{t.name}"
-            except Exception:
-                pass
-
-        # Metadados
-        parts = stem.split("_")  # ["video", id, ts]
-        meta  = {}
-        if len(parts) == 3:
-            meta_path = OUTPUT_DIR / f"meta_{parts[1]}_{parts[2]}.json"
-            if meta_path.exists():
-                try:
-                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-                except Exception:
-                    pass
-
-        # Exibe APENAS vídeos do usuário autenticado. Qualquer vídeo cujo user_id
-        # não bata exatamente com o do usuário (incluindo meta SEM user_id, de
-        # sessões antigas/anônimas) é omitido para não vazar conteúdo entre contas.
-        meta_uid = meta.get("user_id", "")
-        if meta_uid != uid:
-            continue
-
-        videos.append({
-            "filename":     f.name,
-            "size_mb":      round(stat.st_size / (1024 * 1024), 2),
-            "download_url": f"/video/download/{f.name}",
-            "created_at":   int(stat.st_mtime),
-            "thumbnail_url": thumb_url,
-            "topic":         meta.get("topic", ""),
-            "style":         meta.get("style", ""),
-            "duration":      meta.get("duration", 30),
-        })
-
+    async with get_db_ctx() as db:
+        videos = await list_for_user(uid, db)
     return {"total": len(videos), "videos": videos}
 
 
 # ── GET /video/stats ─────────────────────────────────────────────────────────
 
 @router.get("/stats", summary="Métricas gerais dos vídeos gerados")
-def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
-    """Computa métricas a partir dos arquivos de meta e MP4 em static/outputs/."""
+async def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
+    """Métricas dos vídeos do usuário autenticado, a partir do banco (persistente)."""
     from datetime import datetime, timedelta
     import collections
+    from app.database import get_db_ctx
+    from app.services.video_store import rows_for_user
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     uid = current_user.get("id", "")
+    async with get_db_ctx() as db:
+        rows = await rows_for_user(uid, db)
 
-    def _owned_by_user(f) -> bool:
-        parts = f.stem.split("_")  # video_{id}_{ts}
-        if len(parts) != 3:
-            return False
-        mp = OUTPUT_DIR / f"meta_{parts[1]}_{parts[2]}.json"
-        try:
-            m = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
-        except Exception:
-            m = {}
-        return m.get("user_id", "") == uid
-
-    # Estatísticas apenas dos vídeos do usuário autenticado (isolamento por conta).
-    mp4_files = [f for f in OUTPUT_DIR.glob("video_*.mp4") if _owned_by_user(f)]
-
-    total_videos  = len(mp4_files)
-    total_size_mb = round(sum(f.stat().st_size for f in mp4_files) / (1024 * 1024), 1)
+    total_videos  = len(rows)
+    total_size_mb = round(sum((r.size_mb or 0) for r in rows), 1)
 
     styles       = collections.Counter()
     caption_styles = collections.Counter()
     topics       = []
     scores       = []
     durations    = []
+    day_counts   = collections.Counter()
 
-    for f in mp4_files:
-        parts = f.stem.split("_")  # video_{id}_{ts}
-        if len(parts) != 3:
-            continue
-        meta_path = OUTPUT_DIR / f"meta_{parts[1]}_{parts[2]}.json"
-        if meta_path.exists():
-            try:
-                m = json.loads(meta_path.read_text(encoding="utf-8"))
-                if m.get("style"):      styles[m["style"]] += 1
-                if m.get("caption_style"): caption_styles[m["caption_style"]] += 1
-                if m.get("topic"):      topics.append(m["topic"])
-                if m.get("viral_score"): scores.append(float(m["viral_score"]))
-                if m.get("duration"):   durations.append(int(m["duration"]))
-            except Exception:
-                pass
+    for r in rows:
+        if r.style:         styles[r.style] += 1
+        if r.caption_style: caption_styles[r.caption_style] += 1
+        if r.topic:         topics.append(r.topic)
+        if r.viral_score is not None: scores.append(float(r.viral_score))
+        if r.duration:      durations.append(int(r.duration))
+        if r.created_at:    day_counts[r.created_at.date()] += 1
 
-    # Atividade: últimos 30 dias
-    today    = datetime.now().date()
-    day_counts = collections.Counter()
-    for f in mp4_files:
-        d = datetime.fromtimestamp(f.stat().st_mtime).date()
-        day_counts[d] += 1
-
+    today    = datetime.utcnow().date()
     activity = []
     for i in range(29, -1, -1):
         day = today - timedelta(days=i)
@@ -1330,42 +1295,43 @@ async def gallery(request: Request):
 # ── DELETE /video/delete/{filename} ──────────────────────────────────────────
 
 @router.delete("/delete/{filename}", summary="Apagar vídeo")
-def delete_video(filename: str, current_user: dict = Depends(get_current_user)):
-    """Apaga um vídeo e seus arquivos associados. Só o dono pode apagar."""
+async def delete_video(filename: str, current_user: dict = Depends(get_current_user)):
+    """Apaga um vídeo: registro no DB + arquivo no R2 + cópias locais. Só o dono."""
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
 
-    # Verifica propriedade via meta JSON
-    stem = filename.replace(".mp4", "")
-    parts = stem.replace("video_", "", 1).rsplit("_", 1)
-    if len(parts) == 2:
-        vid_id, ts = parts[0], parts[1]
-        meta_path = next(OUTPUT_DIR.glob(f"meta_{vid_id}_{ts}.json"), None)
-        if meta_path and meta_path.exists():
-            try:
-                meta = json.loads(meta_path.read_text(encoding="utf-8"))
-                owner_id = meta.get("user_id", "")
-                if owner_id and owner_id != current_user.get("id", ""):
-                    raise HTTPException(status_code=403, detail="Sem permissão para apagar este vídeo.")
-            except HTTPException:
-                raise
-            except Exception:
-                pass
+    uid = current_user.get("id", "")
+    from app.database import get_db_ctx
+    from app.services.video_store import delete_for_user
 
+    async with get_db_ctx() as db:
+        status = await delete_for_user(filename, uid, db)
+    if status == "forbidden":
+        raise HTTPException(status_code=403, detail="Sem permissão para apagar este vídeo.")
+
+    stem = filename[:-4] if filename.endswith(".mp4") else filename
+
+    # Remove do R2 (mp4 + thumbnail), se configurado
+    try:
+        from app.services.cloud_storage import delete_video as _r2_del
+        _r2_del(filename, uid)
+        _r2_del(f"thumb_{stem}.jpg", uid)
+    except Exception:
+        pass
+
+    # Remove cópias locais (se existirem)
     deleted = []
-    stem = filename.replace(".mp4", "")
-    for ext in [".mp4", ".srt"]:
-        f = OUTPUT_DIR / (filename.replace(".mp4", ext))
+    for name in (filename, filename.replace(".mp4", ".srt")):
+        f = OUTPUT_DIR / name
         if f.exists():
             f.unlink()
             deleted.append(f.name)
-    # Remove meta e thumbnail associados
     for f in OUTPUT_DIR.glob(f"meta_*_{stem.split('_')[-1]}.json"):
         f.unlink()
     for f in OUTPUT_DIR.glob(f"thumb_{stem}.*"):
         f.unlink()
 
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+    if status == "not_found" and not deleted:
+        raise HTTPException(status_code=404, detail="Vídeo não encontrado.")
 
-    return {"deleted": deleted}
+    return {"deleted": deleted or [filename]}
