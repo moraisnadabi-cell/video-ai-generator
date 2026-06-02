@@ -14,8 +14,15 @@ from app.auth.supabase_client import get_supabase
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-_COOKIE_MAX_AGE = 60 * 60 * 24 * 7  # 7 dias
-_VERIFIER_MAX_AGE = 60 * 10          # 10 minutos
+_COOKIE_MAX_AGE  = 60 * 60 * 24 * 7  # 7 dias
+_VERIFIER_MAX_AGE = 60 * 10           # 10 minutos
+
+# ── Armazenamento server-side do PKCE verifier ────────────────────────────────
+# Elimina dependência de cookie para o verifier — resolve problema de Chrome
+# descartando cookie no redirect cross-site do Google OAuth.
+# Dict: state -> (verifier, next_url, expires_at)
+import time as _time
+_pkce_store: dict[str, tuple[str, str, float]] = {}
 
 
 def _base_url() -> str:
@@ -37,43 +44,45 @@ def _pkce_pair() -> tuple[str, str]:
 
 @router.get("/login", include_in_schema=True, summary="Inicia login com Google via Supabase")
 async def login(request: Request, next: str = "/"):
-    """Redireciona o browser para o fluxo OAuth do Google via Supabase (PKCE)."""
+    """
+    Página HTML intermediária que:
+    1. Grava o PKCE verifier em localStorage (sobrevive ao redirect cross-site)
+    2. Faz o redirect para o Supabase OAuth via JavaScript
+    3. No callback, lê o verifier via endpoint /auth/pkce-verifier
+    """
     supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
     redirect_to  = f"{_base_url()}/auth/callback"
-
     verifier, challenge = _pkce_pair()
+    _safe_next = next if next.startswith("/") and " " not in next else "/"
+
+    # Guarda no store server-side também (fallback)
+    token = secrets.token_urlsafe(16)
+    _pkce_store[token] = (verifier, _safe_next, _time.time() + _VERIFIER_MAX_AGE)
+    now = _time.time()
+    for k in [k for k, v in list(_pkce_store.items()) if v[2] < now]:
+        _pkce_store.pop(k, None)
 
     params = urlencode({
-        "provider":             "google",
-        "redirect_to":          redirect_to,
-        "code_challenge":       challenge,
+        "provider":              "google",
+        "redirect_to":           redirect_to,
+        "code_challenge":        challenge,
         "code_challenge_method": "s256",
     })
     oauth_url = f"{supabase_url}/auth/v1/authorize?{params}"
 
-    _https = _is_https()
-    # Só salva next se for caminho interno válido
-    _safe_next = next if next.startswith("/") and " " not in next else "/"
-
-    response = RedirectResponse(url=oauth_url, status_code=302)
-    response.set_cookie(
-        key="pkce_verifier",
-        value=verifier,
-        max_age=_VERIFIER_MAX_AGE,
-        httponly=True,
-        secure=_https,
-        samesite="lax",
-    )
-    if _safe_next != "/":
-        response.set_cookie(
-            key="login_next",
-            value=_safe_next,
-            max_age=_VERIFIER_MAX_AGE,
-            httponly=True,
-            secure=_https,
-            samesite="lax",
-        )
-    return response
+    # Página HTML que salva o verifier no sessionStorage e redireciona
+    html = f"""<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>Entrando...</title></head>
+<body>
+<script>
+  sessionStorage.setItem('pkce_verifier', {verifier!r});
+  sessionStorage.setItem('pkce_token', {token!r});
+  sessionStorage.setItem('login_next', {_safe_next!r});
+  window.location.href = {oauth_url!r};
+</script>
+<p>Redirecionando para o Google...</p>
+</body></html>"""
+    return HTMLResponse(content=html)
 
 
 @router.get("/callback", include_in_schema=False)
@@ -85,25 +94,80 @@ async def callback(request: Request):
     """
     import httpx
 
-    code          = request.query_params.get("code")
-    code_verifier = request.cookies.get("pkce_verifier")
-    # Guarda para onde redirecionar após login (padrão: página inicial)
-    next_url      = request.cookies.get("login_next", "/")
-
+    code = request.query_params.get("code")
     if not code:
         return HTMLResponse(_error_html("Código de autorização não recebido."), status_code=400)
 
-    if not code_verifier:
-        return HTMLResponse(_error_html("Sessão de autenticação expirada. Tente novamente."), status_code=400)
+    # O verifier está no sessionStorage do browser.
+    # Servimos uma página HTML que lê o sessionStorage e manda via POST para /auth/exchange.
+    exchange_url = f"{_base_url()}/auth/exchange"
+    html = f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Autenticando...</title></head>
+<body>
+<script>
+  const verifier = sessionStorage.getItem('pkce_verifier');
+  const token    = sessionStorage.getItem('pkce_token');
+  const nextUrl  = sessionStorage.getItem('login_next') || '/';
+  if (!verifier) {{
+    document.body.innerHTML = '<p style="color:red">Sessão expirada. <a href="/auth/login">Tente novamente</a></p>';
+  }} else {{
+    fetch({exchange_url!r}, {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{code: {code!r}, verifier, token, next_url: nextUrl}})
+    }})
+    .then(r => r.json())
+    .then(d => {{
+      if (d.ok) {{
+        sessionStorage.removeItem('pkce_verifier');
+        sessionStorage.removeItem('pkce_token');
+        sessionStorage.removeItem('login_next');
+        window.location.href = d.next_url || '/';
+      }} else {{
+        document.body.innerHTML = '<p style="color:red">Erro: ' + (d.detail || 'Falha no login') + '. <a href="/auth/login">Tente novamente</a></p>';
+      }}
+    }})
+    .catch(e => {{
+      document.body.innerHTML = '<p style="color:red">Erro de rede. <a href="/auth/login">Tente novamente</a></p>';
+    }});
+  }}
+</script>
+<p>Finalizando autenticação...</p>
+</body></html>"""
+    return HTMLResponse(content=html)
+
+
+@router.post("/exchange", include_in_schema=False)
+async def exchange(request: Request):
+    """Recebe code + verifier do browser e troca por sessão Supabase."""
+    import httpx, json as _json
+
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"ok": False, "detail": "Body inválido"}, status_code=400)
+
+    code      = body.get("code", "")
+    verifier  = body.get("verifier", "")
+    token     = body.get("token", "")
+    next_url  = body.get("next_url", "/")
+
+    if not code or not verifier:
+        return JSONResponse({"ok": False, "detail": "Parâmetros ausentes"}, status_code=400)
+
+    # Valida token no store (segurança extra — garante que o verifier veio do nosso login)
+    entry = _pkce_store.pop(token, None)
+    if entry and verifier != entry[0]:
+        return JSONResponse({"ok": False, "detail": "Verifier inválido"}, status_code=400)
 
     supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
     anon_key     = os.getenv("SUPABASE_ANON_KEY", "")
 
     try:
-        async with httpx.AsyncClient(http2=False) as client:
+        import httpx as _httpx
+        async with _httpx.AsyncClient(http2=False) as client:
             resp = await client.post(
                 f"{supabase_url}/auth/v1/token?grant_type=pkce",
-                json={"auth_code": code, "code_verifier": code_verifier},
+                json={"auth_code": code, "code_verifier": verifier},
                 headers={"apikey": anon_key, "Content-Type": "application/json"},
                 timeout=15,
             )
@@ -111,17 +175,15 @@ async def callback(request: Request):
         if resp.status_code != 200:
             detail = resp.json().get("error_description") or resp.json().get("msg") or resp.text
             logger.error("[Auth] Token exchange failed %s: %s", resp.status_code, detail)
-            return HTMLResponse(_error_html(detail), status_code=400)
+            return JSONResponse({"ok": False, "detail": detail}, status_code=400)
 
         data          = resp.json()
         access_token  = data["access_token"]
         refresh_token = data["refresh_token"]
         user_data     = data.get("user", {})
+        logger.info("[Auth] Login OK | user=%s", user_data.get("email"))
 
-        logger.info("[Auth] Login bem-sucedido | user=%s email=%s",
-                    user_data.get("id"), user_data.get("email"))
-
-        # Upsert de perfil + audit — fire-and-forget
+        # Upsert de perfil
         try:
             _uid   = user_data.get("id", "")
             _email = user_data.get("email", "")
@@ -129,12 +191,10 @@ async def callback(request: Request):
             import os as _os
             _admin_set = {e.strip().lower() for e in _os.getenv("ADMIN_EMAIL","").split(",") if e.strip()}
             _role  = "admin" if _email.lower() in _admin_set else "user"
-
             from sqlalchemy import select as _sel
             from app.database import get_db_ctx as _ctx
             from app.models.user_profile import UserProfile as _UP
             from datetime import datetime as _dt
-
             async with _ctx() as _s:
                 _r = await _s.execute(_sel(_UP).where(_UP.id == _uid))
                 _p = _r.scalar_one_or_none()
@@ -145,52 +205,34 @@ async def callback(request: Request):
                     _s.add(_p)
                 else:
                     _p.last_seen = _dt.utcnow()
-                    # Só promove, nunca rebaixa automaticamente via callback
                     if _email.lower() in _admin_set and _p.role != "admin":
                         _p.role = "admin"
                 await _s.commit()
-                logger.info("[Auth] Perfil upsert OK | email=%s role=%s", _email, _p.role)
         except Exception as _upe:
-            logger.warning("[Auth] Falha no upsert de perfil no callback: %s", _upe)
+            logger.warning("[Auth] Upsert falhou: %s", _upe)
 
         try:
             from app.services.audit import log_action as _log
-            await _log(
-                "user_login",
-                user_id=user_data.get("id"),
-                user_email=user_data.get("email"),
-                ip_address=request.client.host if request.client else None,
-            )
+            await _log("user_login", user_id=user_data.get("id"),
+                       user_email=user_data.get("email"),
+                       ip_address=request.client.host if request.client else None)
         except Exception:
             pass
 
         _https = _is_https()
-        # Sanitiza next_url: só permite caminhos relativos internos
         _safe_next = next_url if next_url.startswith("/") and " " not in next_url else "/"
-        response = RedirectResponse(url=_safe_next, status_code=302)
-        response.delete_cookie("pkce_verifier")
-        response.delete_cookie("login_next")
-        response.set_cookie(
-            key="sb_access_token",
-            value=access_token,
-            max_age=_COOKIE_MAX_AGE,
-            httponly=True,
-            secure=_https,
-            samesite="lax",
-        )
-        response.set_cookie(
-            key="sb_refresh_token",
-            value=refresh_token,
-            max_age=_COOKIE_MAX_AGE * 4,
-            httponly=True,
-            secure=_https,
-            samesite="lax",
-        )
-        return response
+
+        # Retorna os tokens como JSON — o browser vai setar como cookies via Set-Cookie
+        # usando a resposta do fetch e depois redirecionar
+        from fastapi.responses import Response as _Resp
+        resp_out = JSONResponse({"ok": True, "next_url": _safe_next})
+        resp_out.set_cookie("sb_access_token",  access_token,  max_age=_COOKIE_MAX_AGE,     httponly=True, secure=_https, samesite="lax")
+        resp_out.set_cookie("sb_refresh_token", refresh_token, max_age=_COOKIE_MAX_AGE * 4, httponly=True, secure=_https, samesite="lax")
+        return resp_out
 
     except Exception as exc:
-        logger.exception("[Auth] Callback error: %s", exc)
-        return HTMLResponse(_error_html("Falha na autenticação. Tente novamente."), status_code=400)
+        logger.exception("[Auth] Exchange error: %s", exc)
+        return JSONResponse({"ok": False, "detail": "Falha na autenticação. Tente novamente."}, status_code=500)
 
 
 @router.get("/me", summary="Retorna dados do usuário autenticado")

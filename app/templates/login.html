@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Entrar — Video AI Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #08080f; --bg2: #0d0d1a;
+      --surface: rgba(255,255,255,.05); --surface2: rgba(255,255,255,.08);
+      --border: rgba(255,255,255,.10);
+      --accent: #FFD700; --accent2: #FF6B35;
+      --text: #e8e8f0; --muted: #7070a0;
+      --radius: 16px;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-image:
+        radial-gradient(ellipse at 20% 20%, rgba(120,60,220,.15) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(255,107,53,.10) 0%, transparent 50%);
+    }
+    .login-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      max-width: 880px;
+      width: 100%;
+      background: rgba(255,255,255,.03);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+    }
+    /* Left panel */
+    .login-left {
+      background: linear-gradient(160deg, rgba(120,60,220,.12), rgba(255,107,53,.08));
+      border-right: 1px solid var(--border);
+      padding: 48px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ll-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-bottom: 48px; }
+    .ll-logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+    .ll-logo-text { font-size: 16px; font-weight: 800; background: linear-gradient(135deg, #fff 30%, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .ll-tagline { flex: 1; }
+    .ll-tagline h2 { font-size: 26px; font-weight: 800; line-height: 1.3; margin-bottom: 16px; }
+    .ll-tagline h2 span { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .ll-tagline p { font-size: 14px; color: var(--muted); line-height: 1.7; }
+    .ll-features { margin-top: 40px; display: flex; flex-direction: column; gap: 14px; }
+    .ll-feature { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+    .ll-feature .dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; flex-shrink: 0; }
+    /* Right panel */
+    .login-right { padding: 48px 40px; display: flex; flex-direction: column; justify-content: center; }
+    .lr-header { margin-bottom: 36px; }
+    .lr-header h1 { font-size: 26px; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+    .lr-header p { font-size: 14px; color: var(--muted); }
+    .btn-google {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      padding: 14px 24px;
+      background: #fff;
+      color: #1f1f1f;
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all .2s;
+      margin-bottom: 24px;
+    }
+    .btn-google:hover { background: #f5f5f5; box-shadow: 0 4px 16px rgba(0,0,0,.3); transform: translateY(-1px); }
+    .divider { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .divider span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .info-note { background: rgba(255,215,0,.06); border: 1px solid rgba(255,215,0,.15); border-radius: 10px; padding: 14px 16px; font-size: 13px; color: rgba(255,215,0,.8); line-height: 1.5; margin-bottom: 28px; }
+    .lr-footer { font-size: 13px; color: var(--muted); text-align: center; }
+    .lr-footer a { color: var(--accent); text-decoration: none; }
+    .lr-footer a:hover { text-decoration: underline; }
+    .lr-legal { margin-top: 20px; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; opacity: .7; }
+    .lr-legal a { color: var(--muted); text-decoration: underline; }
+    /* Responsive */
+    @media (max-width: 680px) {
+      .login-wrap { grid-template-columns: 1fr; }
+      .login-left { display: none; }
+      .login-right { padding: 40px 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <!-- Left branding -->
+    <div class="login-left">
+      <a href="/" class="ll-logo">
+        <div class="ll-logo-icon">🎬</div>
+        <span class="ll-logo-text">Video AI Generator</span>
+      </a>
+      <div class="ll-tagline">
+        <h2>Crie vídeos profissionais com <span>inteligência artificial</span></h2>
+        <p>De ideia a vídeo publicado em minutos. Automatize toda a criação de conteúdo para YouTube e TikTok.</p>
+        <div class="ll-features">
+          <div class="ll-feature"><span class="dot"></span>Geração automática de roteiros com IA</div>
+          <div class="ll-feature"><span class="dot"></span>Narração por IA com clonagem de voz</div>
+          <div class="ll-feature"><span class="dot"></span>Vídeo Full HD renderizado automaticamente</div>
+          <div class="ll-feature"><span class="dot"></span>Publicação integrada no YouTube e TikTok</div>
+        </div>
+      </div>
+    </div>
+    <!-- Right form -->
+    <div class="login-right">
+      <div class="lr-header">
+        <h1>Bem-vindo de volta</h1>
+        <p>Entre com sua conta Google para acessar a plataforma.</p>
+      </div>
+
+      <a href="/auth/login?next=/app" class="btn-google">
+        <!-- Google logo SVG -->
+        <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.97 6.19C12.43 13.72 17.74 9.5 24 9.5z"/></svg>
+        Entrar com Google
+      </a>
+
+      <div class="divider"><span>acesso seguro via OAuth 2.0</span></div>
+
+      <div class="info-note">
+        Utilizamos autenticação Google segura. Seus dados nunca são compartilhados com terceiros.
+      </div>
+
+      <div class="lr-footer">
+        Não tem conta? <a href="/register">Criar conta grátis</a>
+      </div>
+      <div class="lr-legal">
+        Ao entrar, você concorda com os <a href="/terms">Termos de Uso</a>
+        e a <a href="/privacy">Política de Privacidade</a>.
+      </div>
+    </div>
+  </div>
+</body>
+</html>

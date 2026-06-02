@@ -274,6 +274,18 @@ def prepare_video_background(
     if not raw_clips:
         return None
 
+    # ── Score de qualidade: descarta clipes borrados/ruins (#8) ───────────────
+    try:
+        from app.services.image_quality_scorer import filter_clips_by_quality
+        filtered = filter_clips_by_quality(raw_clips, ffmpeg=ffmpeg)
+        if filtered:
+            removed = len(raw_clips) - len(filtered)
+            if removed:
+                logger.info(f"Score de imagem: {removed} clipe(s) descartado(s) por baixa qualidade")
+            raw_clips = filtered
+    except Exception as e:
+        logger.warning(f"Score de imagem falhou ({e}) — usando todos os clipes")
+
     # Processa todos em um único passo FFmpeg com transições xfade
     logger.info(f"Processando {len(raw_clips)} clipes + transições em 1 passo...")
     _build_one_pass_background(raw_clips, duration, output_path, ffmpeg)

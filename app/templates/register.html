@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Criar Conta — Video AI Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #08080f; --bg2: #0d0d1a;
+      --surface: rgba(255,255,255,.05); --surface2: rgba(255,255,255,.08);
+      --border: rgba(255,255,255,.10);
+      --accent: #FFD700; --accent2: #FF6B35;
+      --text: #e8e8f0; --muted: #7070a0;
+      --radius: 16px;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-image:
+        radial-gradient(ellipse at 80% 20%, rgba(255,107,53,.12) 0%, transparent 50%),
+        radial-gradient(ellipse at 20% 80%, rgba(120,60,220,.12) 0%, transparent 50%);
+    }
+    .reg-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      max-width: 920px;
+      width: 100%;
+      background: rgba(255,255,255,.03);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+    }
+    /* Left */
+    .reg-left {
+      padding: 48px 40px;
+      display: flex;
+      flex-direction: column;
+    }
+    .rl-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-bottom: 40px; }
+    .rl-logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+    .rl-logo-text { font-size: 16px; font-weight: 800; background: linear-gradient(135deg, #fff 30%, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .rl-left h2 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+    .rl-left p { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 32px; }
+    .plan-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,215,0,.1); border: 1px solid rgba(255,215,0,.25); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 24px; }
+    .feature-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+    .feature-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text); }
+    .fcheck { width: 20px; height: 20px; border-radius: 50%; background: rgba(74,222,128,.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+    .fcheck svg { width: 11px; height: 11px; color: #4ade80; }
+    .upgrade-note { margin-top: 32px; padding: 16px; background: rgba(255,215,0,.05); border: 1px solid rgba(255,215,0,.15); border-radius: 12px; }
+    .upgrade-note p { font-size: 13px; color: rgba(255,215,0,.8); line-height: 1.6; }
+    .upgrade-note a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    /* Right */
+    .reg-right {
+      padding: 48px 40px;
+      background: rgba(255,255,255,.02);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .rr-header { margin-bottom: 32px; }
+    .rr-header h1 { font-size: 26px; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+    .rr-header p { font-size: 14px; color: var(--muted); }
+    .terms-box {
+      background: rgba(255,255,255,.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 20px;
+    }
+    .terms-check { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+    .terms-check input[type="checkbox"] {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-radius: 5px;
+      background: transparent;
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-top: 1px;
+      position: relative;
+      transition: all .2s;
+    }
+    .terms-check input[type="checkbox"]:checked {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-color: transparent;
+    }
+    .terms-check input[type="checkbox"]:checked::after {
+      content: '';
+      position: absolute;
+      left: 4px; top: 1px;
+      width: 6px; height: 10px;
+      border: 2px solid #000;
+      border-top: none; border-left: none;
+      transform: rotate(45deg);
+    }
+    .terms-check label { font-size: 13px; color: var(--muted); line-height: 1.6; cursor: pointer; }
+    .terms-check label a { color: var(--accent); text-decoration: none; }
+    .terms-check label a:hover { text-decoration: underline; }
+    .btn-google {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      padding: 14px 24px;
+      background: #fff;
+      color: #1f1f1f;
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all .2s;
+      margin-bottom: 20px;
+      opacity: .4;
+      pointer-events: none;
+    }
+    .btn-google.enabled { opacity: 1; pointer-events: auto; }
+    .btn-google.enabled:hover { background: #f5f5f5; box-shadow: 0 4px 16px rgba(0,0,0,.3); transform: translateY(-1px); }
+    .terms-hint { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 20px; opacity: .7; }
+    .rr-footer { font-size: 13px; color: var(--muted); text-align: center; }
+    .rr-footer a { color: var(--accent); text-decoration: none; }
+    .rr-footer a:hover { text-decoration: underline; }
+    .divider { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .divider span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    @media (max-width: 700px) {
+      .reg-wrap { grid-template-columns: 1fr; }
+      .reg-left { display: none; }
+      .reg-right { padding: 40px 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="reg-wrap">
+    <!-- Left: plan info -->
+    <div class="reg-left">
+      <a href="/" class="rl-logo">
+        <div class="rl-logo-icon">🎬</div>
+        <span class="rl-logo-text">Video AI Generator</span>
+      </a>
+      <div class="rl-left">
+        <h2>Comece gratuitamente</h2>
+        <p>Crie sua conta e comece a produzir vídeos com IA hoje mesmo. Sem cartão de crédito necessário.</p>
+        <div class="plan-badge">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Plano Free incluído
+        </div>
+        <ul class="feature-list">
+          <li>
+            <span class="fcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+            5 vídeos por mês gratuitamente
+          </li>
+          <li>
+            <span class="fcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Geração de roteiros com Groq IA
+          </li>
+          <li>
+            <span class="fcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Narração automática por IA
+          </li>
+          <li>
+            <span class="fcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Renderização Full HD 1080×1920
+          </li>
+          <li>
+            <span class="fcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Download dos vídeos gerados
+          </li>
+        </ul>
+        <div class="upgrade-note">
+          <p>Precisa de mais capacidade? <a href="#planos">Confira os planos pagos</a> com vídeos ilimitados, publicação automática e analytics avançados.</p>
+        </div>
+      </div>
+    </div>
+    <!-- Right: form -->
+    <div class="reg-right">
+      <div class="rr-header">
+        <h1>Criar sua conta</h1>
+        <p>Leva menos de 1 minuto. Grátis para começar.</p>
+      </div>
+
+      <div class="terms-box">
+        <label class="terms-check">
+          <input type="checkbox" id="termsCheck" />
+          <span>Li e concordo com os <a href="/terms" target="_blank">Termos de Uso</a> e a <a href="/privacy" target="_blank">Política de Privacidade</a> do Video AI Generator.</span>
+        </label>
+      </div>
+
+      <p class="terms-hint" id="termsHint">Aceite os termos acima para continuar</p>
+
+      <a href="/auth/login?next=/app" class="btn-google" id="googleBtn">
+        <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.97 6.19C12.43 13.72 17.74 9.5 24 9.5z"/></svg>
+        Criar conta com Google
+      </a>
+
+      <div class="divider"><span>acesso seguro via OAuth 2.0</span></div>
+
+      <div class="rr-footer">
+        Já tem conta? <a href="/auth/login?next=/app">Entrar</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const checkbox = document.getElementById('termsCheck');
+    const btn = document.getElementById('googleBtn');
+    const hint = document.getElementById('termsHint');
+
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) {
+        btn.classList.add('enabled');
+        hint.style.opacity = '0';
+      } else {
+        btn.classList.remove('enabled');
+        hint.style.opacity = '.7';
+      }
+    });
+
+    // Prevent navigation if terms not accepted
+    btn.addEventListener('click', (e) => {
+      if (!checkbox.checked) {
+        e.preventDefault();
+        checkbox.parentElement.parentElement.style.borderColor = 'rgba(255,85,85,.5)';
+        setTimeout(() => {
+          checkbox.parentElement.parentElement.style.borderColor = '';
+        }, 1500);
+      }
+    });
+  </script>
+</body>
+</html>

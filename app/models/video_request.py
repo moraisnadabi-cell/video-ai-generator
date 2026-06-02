@@ -118,6 +118,10 @@ class VideoRequest(BaseModel):
         default="api",
         description="Motor de voz: api (ElevenLabs/edge-tts) | local (XTTS v2 clonagem local)",
     )
+    affiliate_link: str = Field(default="", max_length=500,
+        description="Link de afiliado — injetado no topo da descrição do YouTube.")
+    affiliate_pitch: str = Field(default="", max_length=200,
+        description="Frase de chamada do afiliado.")
 
     @field_validator("voice_mode")
     @classmethod
@@ -159,6 +163,53 @@ class VideoRequest(BaseModel):
             }
         }
     }
+
+
+class LongFormRequest(BaseModel):
+    """POST /video/generate-longform — vídeo longo narrado 16:9."""
+    topic: str = Field(..., min_length=3, max_length=500)
+    minutes: int = Field(default=6, ge=3, le=12)
+    language: str = Field(default="pt-BR", max_length=10)
+    voice: str = Field(default="masculina", max_length=80)
+    voice_mode: str = Field(default="api")
+    music: bool = Field(default=True)
+    music_volume: float = Field(default=0.12, ge=0.0, le=1.0)
+    color_grade: str = Field(default="cinematic")
+    job_id: str = Field(default="")
+    youtube_channel_id: str = Field(default="")
+    youtube_privacy: str = Field(default="unlisted", max_length=10)
+    affiliate_link: str = Field(default="", max_length=500)
+    affiliate_pitch: str = Field(default="", max_length=200)
+
+    @field_validator("voice_mode")
+    @classmethod
+    def _vm(cls, v: str) -> str:
+        if v not in _VALID_VOICE_MODES:
+            raise ValueError("voice_mode deve ser 'api' ou 'local'.")
+        return v
+
+    @field_validator("language")
+    @classmethod
+    def _lang(cls, v: str) -> str:
+        if v and v not in _VALID_LANGUAGES:
+            raise ValueError(f"language não reconhecido: '{v}'.")
+        return v
+
+
+class LongFormResponse(BaseModel):
+    """Resposta da geração de vídeo longo."""
+    success: bool
+    message: str
+    topic: str
+    title: Optional[str] = None
+    filename: Optional[str] = None
+    download_url: Optional[str] = None
+    duration_s: Optional[float] = None
+    chapters: Optional[list] = None
+    description: Optional[str] = None
+    monetization: Optional[dict] = None
+    youtube_video_id: Optional[str] = None
+    youtube_url: Optional[str] = None
 
 
 class VideoResponse(BaseModel):

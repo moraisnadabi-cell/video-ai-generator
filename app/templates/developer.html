@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal do Desenvolvedor — API White-label</title>
+<style>
+  :root{--bg:#08080f;--card:#12121f;--card2:#171728;--border:#24243a;--txt:#e8e8f0;
+        --muted:#8888a8;--gold:#FFD700;--orange:#FF6B35;--green:#22c55e;--red:#ef4444;--blue:#3b82f6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);padding:28px 18px;line-height:1.55}
+  .wrap{max-width:980px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:10px}
+  h1{font-size:25px}h1 span{color:var(--orange)}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:24px}
+  a.nav{color:var(--gold);text-decoration:none;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px;margin-bottom:20px}
+  .card h2{font-size:16px;margin-bottom:14px;color:var(--gold)}
+  label{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:10px 0 4px}
+  input,select{width:100%;background:var(--card2);border:1px solid var(--border);color:var(--txt);padding:10px 12px;border-radius:9px;font-size:14px}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  button{cursor:pointer;border:none;border-radius:9px;font-weight:600;font-size:14px;padding:11px 18px;transition:.15s}
+  .btn-primary{background:var(--orange);color:#fff}.btn-primary:hover{filter:brightness(1.1)}
+  .btn-sm{padding:6px 11px;font-size:12px}
+  .btn-red{background:transparent;border:1px solid var(--red);color:var(--red)}
+  .actions{margin-top:16px}
+  table{width:100%;border-collapse:collapse}
+  td,th{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase}
+  code,pre{font-family:'Cascadia Code',Consolas,monospace}
+  pre{background:#05050b;border:1px solid var(--border);border-radius:10px;padding:16px;overflow-x:auto;font-size:13px;color:#c8e0ff;white-space:pre-wrap}
+  .secret{background:#0a2818;border:1px solid var(--green);border-radius:10px;padding:14px;margin-top:14px;display:none}
+  .secret code{color:#7CFFB0;font-size:14px;word-break:break-all}
+  .pill{display:inline-block;background:var(--card2);border:1px solid var(--border);border-radius:20px;padding:2px 10px;font-size:11px;color:var(--muted)}
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--card2);border:1px solid var(--gold);padding:14px 18px;border-radius:10px;max-width:340px;font-size:14px;display:none;z-index:99}
+  .empty{color:var(--muted);text-align:center;padding:24px}
+  .muted{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Portal do <span>Desenvolvedor</span></h1>
+    <a class="nav" href="/hub">← Hub</a>
+  </header>
+  <div class="sub">Gere vídeos por IA via API, sob a sua marca. Ideal para agências revenderem aos clientes (white-label).</div>
+
+  <!-- Nova chave -->
+  <div class="card">
+    <h2>🔑 Nova API key</h2>
+    <div class="row">
+      <div><label>Nome (referência interna)</label><input id="kname" placeholder="Agência X — produção"></div>
+      <div><label>Marca (white-label, aparece no vídeo)</label><input id="kbrand" placeholder="AgênciaX Vídeos"></div>
+      <div><label>Limite (req/hora)</label><input id="krate" type="number" value="60" min="1" max="1000"></div>
+    </div>
+    <div class="actions"><button class="btn-primary" onclick="createKey()">Gerar chave</button></div>
+    <div class="secret" id="secret">
+      <div class="muted">Copie agora — esta chave NÃO será exibida novamente:</div>
+      <code id="secretval"></code>
+    </div>
+  </div>
+
+  <!-- Chaves -->
+  <div class="card">
+    <h2>📋 Minhas chaves</h2>
+    <div id="keys"><div class="empty">Carregando…</div></div>
+  </div>
+
+  <!-- Docs -->
+  <div class="card">
+    <h2>📖 Como usar a API</h2>
+    <p class="muted" style="margin-bottom:10px">Autentique com o header <code>X-API-Key</code>. Base: <code id="base"></code></p>
+    <label>Validar a chave</label>
+    <pre>curl -H "X-API-Key: SUA_CHAVE" <span class="b"></span>/api/v1/me</pre>
+    <label>Gerar um Short</label>
+    <pre>curl -X POST <span class="b"></span>/api/v1/generate \
+  -H "X-API-Key: SUA_CHAVE" -H "Content-Type: application/json" \
+  -d '{"topic":"3 dicas de produtividade","duration":30,"background":"real"}'</pre>
+    <label>Gerar um vídeo longo (16:9, monetizável)</label>
+    <pre>curl -X POST <span class="b"></span>/api/v1/generate-longform \
+  -H "X-API-Key: SUA_CHAVE" -H "Content-Type: application/json" \
+  -d '{"topic":"mistérios não resolvidos","minutes":6,"color_grade":"cinematic"}'</pre>
+    <p class="muted">O vídeo é gerado com a marca da chave no intro. Resposta inclui <code>download_url</code> e (se configurado) <code>youtube_url</code>.</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const BASE=location.origin;
+$('base').textContent=BASE; document.querySelectorAll('.b').forEach(e=>e.textContent=BASE);
+function toast(m,ok=true){const t=$('toast');t.textContent=m;t.style.borderColor=ok?'#FFD700':'#ef4444';t.style.display='block';setTimeout(()=>t.style.display='none',4500);}
+
+async function createKey(){
+  const body={name:$('kname').value||'default',brand_name:$('kbrand').value||null,rate_limit_per_hour:+$('krate').value};
+  try{
+    const r=await fetch('/api/v1/keys',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok){const e=await r.json();throw new Error(e.detail||r.status);}
+    const d=await r.json();
+    $('secret').style.display='block'; $('secretval').textContent=d.api_key;
+    toast('Chave criada! Copie o segredo agora.');
+    loadKeys();
+  }catch(e){toast('Erro: '+e.message,false);}
+}
+async function revoke(id){
+  if(!confirm('Revogar esta chave? Integrações que a usam vão parar.'))return;
+  await fetch('/api/v1/keys/'+id,{method:'DELETE',credentials:'include'});
+  toast('Chave revogada.');loadKeys();
+}
+async function loadKeys(){
+  const box=$('keys');
+  try{
+    const r=await fetch('/api/v1/keys',{credentials:'include'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    if(!d.keys.length){box.innerHTML='<div class="empty">Nenhuma chave ainda. Gere a primeira acima.</div>';return;}
+    box.innerHTML='<table><tr><th>Nome</th><th>Prefixo</th><th>Marca</th><th>Uso</th><th>Limite/h</th><th>Status</th><th></th></tr>'+
+      d.keys.map(k=>`<tr>
+        <td><b>${k.name}</b></td>
+        <td><code>${k.prefix}</code></td>
+        <td>${k.brand_name||'<span class="muted">—</span>'}</td>
+        <td>${k.request_count}</td>
+        <td>${k.rate_limit_per_hour}</td>
+        <td>${k.active?'<span style="color:var(--green)">ativa</span>':'<span class="muted">revogada</span>'}</td>
+        <td>${k.active?`<button class="btn-red btn-sm" onclick="revoke('${k.id}')">Revogar</button>`:''}</td>
+      </tr>`).join('')+'</table>';
+  }catch(e){box.innerHTML=`<div class="empty">Erro: ${e.message}</div>`;}
+}
+loadKeys();
+</script>
+</body>
+</html>

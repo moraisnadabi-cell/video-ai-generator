@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Cookies — Video AI Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #08080f; --surface: rgba(255,255,255,.05); --border: rgba(255,255,255,.10);
+      --accent: #FFD700; --accent2: #FF6B35; --text: #e8e8f0; --muted: #7070a0; --radius: 16px;
+    }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; background-image: radial-gradient(ellipse at 20% 10%, rgba(100,60,200,.10) 0%, transparent 55%), radial-gradient(ellipse at 80% 90%, rgba(255,100,50,.07) 0%, transparent 55%); line-height: 1.7; }
+    .page { max-width: 800px; margin: 0 auto; padding: 60px 24px 100px; }
+    nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(8,8,15,.85); backdrop-filter: blur(12px); z-index: 100; }
+    .nav-brand { font-size: 15px; font-weight: 800; background: linear-gradient(135deg, #fff 30%, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+    .nav-icon { width: 28px; height: 28px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .nav-links { display: flex; gap: 24px; }
+    .nav-links a { color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; transition: color .2s; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-links a.active { color: var(--accent); }
+    .doc-header { margin-bottom: 48px; padding-bottom: 32px; border-bottom: 1px solid var(--border); }
+    .badge { display: inline-block; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #000; font-size: 10px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; padding: 3px 12px; border-radius: 30px; margin-bottom: 20px; }
+    h1 { font-size: clamp(26px, 4vw, 36px); font-weight: 800; background: linear-gradient(135deg, #fff 40%, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 1.2; margin-bottom: 14px; }
+    .doc-meta { color: var(--muted); font-size: 13px; display: flex; gap: 20px; flex-wrap: wrap; }
+    .doc-meta span { display: flex; align-items: center; gap: 6px; }
+    .toc { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px 28px; margin-bottom: 48px; }
+    .toc-title { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 14px; }
+    .toc ol { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+    .toc a { color: var(--muted); font-size: 14px; text-decoration: none; transition: color .2s; }
+    .toc a:hover { color: var(--accent); }
+    .section { margin-bottom: 48px; scroll-margin-top: 80px; }
+    h2 { font-size: 20px; font-weight: 700; color: #fff; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+    h2::before { content: ''; display: inline-block; width: 4px; height: 20px; background: linear-gradient(180deg, var(--accent), var(--accent2)); border-radius: 2px; flex-shrink: 0; }
+    h3 { font-size: 15px; font-weight: 600; color: var(--text); margin: 20px 0 8px; }
+    p { color: rgba(232,232,240,.8); font-size: 14.5px; margin-bottom: 14px; }
+    ul, ol { padding-left: 20px; margin-bottom: 14px; }
+    li { color: rgba(232,232,240,.8); font-size: 14.5px; margin-bottom: 6px; }
+    code { background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 4px; font-size: 13px; font-family: monospace; }
+    .info-box { background: rgba(255,215,0,.06); border: 1px solid rgba(255,215,0,.2); border-radius: 12px; padding: 16px 20px; margin: 20px 0; }
+    .info-box p { margin: 0; color: rgba(255,215,0,.9); font-size: 13.5px; }
+    .cookie-table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13.5px; }
+    .cookie-table th { text-align: left; padding: 10px 14px; background: rgba(255,255,255,.05); color: var(--text); font-weight: 600; border-bottom: 1px solid var(--border); }
+    .cookie-table td { padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.04); color: rgba(232,232,240,.8); vertical-align: top; }
+    .cookie-table tr:last-child td { border-bottom: none; }
+    .tag-essential { background: rgba(74,222,128,.15); color: #4ade80; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .tag-func { background: rgba(255,215,0,.15); color: var(--accent); padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    footer { margin-top: 80px; padding-top: 32px; border-top: 1px solid var(--border); text-align: center; }
+    .footer-links { display: flex; justify-content: center; gap: 24px; margin-bottom: 16px; flex-wrap: wrap; }
+    .footer-links a { color: var(--muted); font-size: 13px; text-decoration: none; transition: color .2s; }
+    .footer-links a:hover { color: var(--accent); }
+    .footer-links a.active { color: var(--accent); }
+    .footer-copy { color: var(--muted); font-size: 12px; opacity: .6; }
+    @media (max-width: 600px) { .page { padding: 40px 16px 80px; } .nav-links { gap: 14px; } }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-brand">
+    <span class="nav-icon">🎬</span>
+    Video AI Generator
+  </a>
+  <div class="nav-links">
+    <a href="/">Início</a>
+    <a href="/privacy">Privacidade</a>
+    <a href="/terms">Termos</a>
+    <a href="/cookies" class="active">Cookies</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="doc-header">
+    <div class="badge">Documento Legal</div>
+    <h1>Política de Cookies</h1>
+    <div class="doc-meta">
+      <span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Última atualização: maio de 2025
+      </span>
+      <span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Versão 1.0
+      </span>
+    </div>
+  </div>
+
+  <div class="toc">
+    <div class="toc-title">Sumário</div>
+    <ol>
+      <li><a href="#o-que-sao">O que são cookies</a></li>
+      <li><a href="#como-usamos">Como utilizamos cookies</a></li>
+      <li><a href="#tipos">Tipos de cookies que usamos</a></li>
+      <li><a href="#tabela">Tabela de cookies</a></li>
+      <li><a href="#terceiros">Cookies de terceiros</a></li>
+      <li><a href="#gerenciar">Como gerenciar cookies</a></li>
+      <li><a href="#lgpd">Base legal (LGPD)</a></li>
+      <li><a href="#contato">Contato</a></li>
+    </ol>
+  </div>
+
+  <section class="section" id="o-que-sao">
+    <h2>1. O que são cookies</h2>
+    <p>Cookies são pequenos arquivos de texto armazenados no seu dispositivo (computador, tablet ou smartphone) quando você visita um site. Eles permitem que o site reconheça seu dispositivo em visitas futuras e armazene informações sobre suas preferências.</p>
+    <p>Além dos cookies tradicionais, utilizamos tecnologias similares como <code>localStorage</code> e <code>sessionStorage</code> do navegador para armazenar preferências locais que não são enviadas ao servidor.</p>
+    <div class="info-box">
+      <p>Esta plataforma utiliza apenas cookies estritamente necessários ao funcionamento e cookies funcionais para melhorar sua experiência. Não utilizamos cookies de rastreamento publicitário ou analytics de terceiros.</p>
+    </div>
+  </section>
+
+  <section class="section" id="como-usamos">
+    <h2>2. Como utilizamos cookies</h2>
+    <p>Utilizamos cookies para as seguintes finalidades:</p>
+    <ul>
+      <li><strong>Autenticação:</strong> manter sua sessão ativa após o login com Google, evitando que você precise se autenticar a cada visita</li>
+      <li><strong>Segurança:</strong> proteger contra ataques CSRF e garantir que o fluxo OAuth PKCE seja concluído com segurança</li>
+      <li><strong>Preferências:</strong> lembrar suas escolhas de consentimento de cookies e outras configurações locais</li>
+      <li><strong>Redirecionamento pós-login:</strong> armazenar temporariamente a URL de destino após autenticação bem-sucedida</li>
+    </ul>
+  </section>
+
+  <section class="section" id="tipos">
+    <h2>3. Tipos de cookies que usamos</h2>
+
+    <h3>3.1 Cookies essenciais (estritamente necessários)</h3>
+    <p>São indispensáveis para o funcionamento básico da plataforma. Sem eles, recursos essenciais como login e navegação autenticada não funcionam. Não podem ser desativados sem comprometer o serviço.</p>
+
+    <h3>3.2 Cookies funcionais</h3>
+    <p>Armazenam preferências do usuário para melhorar a experiência, como o estado de aceite do banner de cookies. Não coletam informações pessoais identificáveis.</p>
+
+    <h3>3.3 Armazenamento local (localStorage)</h3>
+    <p>Utilizamos <code>localStorage</code> exclusivamente para armazenar sua preferência de consentimento de cookies. Esses dados permanecem no seu dispositivo e não são transmitidos ao servidor.</p>
+  </section>
+
+  <section class="section" id="tabela">
+    <h2>4. Tabela de cookies</h2>
+    <table class="cookie-table">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Tipo</th>
+          <th>Finalidade</th>
+          <th>Duração</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>sb_access_token</code></td>
+          <td><span class="tag-essential">Essencial</span></td>
+          <td>Token de acesso Supabase para autenticação do usuário</td>
+          <td>7 dias</td>
+        </tr>
+        <tr>
+          <td><code>sb_refresh_token</code></td>
+          <td><span class="tag-essential">Essencial</span></td>
+          <td>Token de renovação automática da sessão</td>
+          <td>28 dias</td>
+        </tr>
+        <tr>
+          <td><code>pkce_verifier</code></td>
+          <td><span class="tag-essential">Essencial</span></td>
+          <td>Verificador PKCE temporário para o fluxo OAuth seguro</td>
+          <td>10 minutos</td>
+        </tr>
+        <tr>
+          <td><code>login_next</code></td>
+          <td><span class="tag-essential">Essencial</span></td>
+          <td>URL de redirecionamento pós-login</td>
+          <td>10 minutos</td>
+        </tr>
+        <tr>
+          <td><code>cookies_v1</code> (localStorage)</td>
+          <td><span class="tag-func">Funcional</span></td>
+          <td>Armazena sua escolha no banner de consentimento de cookies</td>
+          <td>Indefinido (local)</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section" id="terceiros">
+    <h2>5. Cookies de terceiros</h2>
+    <p>Nossa plataforma pode carregar recursos de terceiros que definem seus próprios cookies:</p>
+
+    <h3>5.1 Google Fonts</h3>
+    <p>Utilizamos Google Fonts para tipografia. O Google pode definir cookies de desempenho ao servir as fontes. Consulte a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener" style="color:var(--accent);">Política de Privacidade do Google</a> para mais detalhes.</p>
+
+    <h3>5.2 Supabase (autenticação)</h3>
+    <p>Usamos o Supabase como provedor de autenticação. Os cookies de sessão (<code>sb_access_token</code> e <code>sb_refresh_token</code>) são definidos pelo nosso servidor como cookies <code>httpOnly</code>, garantindo que não possam ser acessados por JavaScript do lado do cliente.</p>
+
+    <p>Não utilizamos cookies do Google Analytics, Facebook Pixel, pixels de rastreamento publicitário ou quaisquer outras ferramentas de rastreamento de comportamento.</p>
+  </section>
+
+  <section class="section" id="gerenciar">
+    <h2>6. Como gerenciar cookies</h2>
+    <p>Você pode controlar e gerenciar cookies de diferentes maneiras:</p>
+
+    <h3>6.1 Configurações do navegador</h3>
+    <p>A maioria dos navegadores permite que você visualize, exclua e bloqueie cookies. Consulte a documentação do seu navegador:</p>
+    <ul>
+      <li><a href="https://support.google.com/chrome/answer/95647" target="_blank" rel="noopener" style="color:var(--accent);">Google Chrome</a></li>
+      <li><a href="https://support.mozilla.org/pt-BR/kb/cookies-informacoes-que-sites-armazenam-no-seu-comp" target="_blank" rel="noopener" style="color:var(--accent);">Mozilla Firefox</a></li>
+      <li><a href="https://support.apple.com/pt-br/guide/safari/sfri11471" target="_blank" rel="noopener" style="color:var(--accent);">Safari</a></li>
+      <li><a href="https://support.microsoft.com/pt-br/microsoft-edge/excluir-cookies-no-microsoft-edge" target="_blank" rel="noopener" style="color:var(--accent);">Microsoft Edge</a></li>
+    </ul>
+
+    <h3>6.2 Impacto da desativação</h3>
+    <p>Bloquear cookies essenciais impedirá o funcionamento do login e das funcionalidades autenticadas da plataforma. Cookies funcionais podem ser desativados sem impacto nas funcionalidades principais, mas algumas preferências não serão salvas.</p>
+
+    <h3>6.3 Revogar consentimento</h3>
+    <p>Para revogar seu consentimento de cookies a qualquer momento, acesse as configurações do seu navegador e limpe os cookies desta plataforma, ou limpe o <code>localStorage</code> do domínio.</p>
+  </section>
+
+  <section class="section" id="lgpd">
+    <h2>7. Base legal (LGPD)</h2>
+    <p>Em conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018), o uso de cookies nesta plataforma está fundamentado nas seguintes bases legais:</p>
+    <ul>
+      <li><strong>Legítimo interesse e execução de contrato:</strong> cookies essenciais para autenticação e segurança da sessão, necessários para a prestação do serviço contratado</li>
+      <li><strong>Consentimento:</strong> cookies funcionais, sujeitos à sua aceitação expressa no banner de consentimento exibido na primeira visita</li>
+    </ul>
+    <p>Você tem o direito de retirar seu consentimento a qualquer momento. A retirada do consentimento não afeta a legalidade do tratamento realizado anteriormente.</p>
+  </section>
+
+  <section class="section" id="contato">
+    <h2>8. Contato</h2>
+    <p>Dúvidas sobre nossa política de cookies podem ser enviadas para:</p>
+    <div class="info-box">
+      <p>
+        <strong>Video AI Generator</strong><br>
+        E-mail: <a href="mailto:ferreira.cm047@gmail.com" style="color:var(--accent);">ferreira.cm047@gmail.com</a>
+      </p>
+    </div>
+    <p>Esta política pode ser atualizada periodicamente para refletir mudanças nas práticas ou na legislação aplicável. A data da última atualização está indicada no topo deste documento.</p>
+  </section>
+</div>
+
+<footer style="padding:40px 24px;border-top:1px solid rgba(255,255,255,.08);text-align:center;">
+  <div class="footer-links">
+    <a href="/">Início</a>
+    <a href="/privacy">Política de Privacidade</a>
+    <a href="/terms">Termos de Serviço</a>
+    <a href="/cookies" class="active">Política de Cookies</a>
+  </div>
+  <p class="footer-copy">© 2025 Video AI Generator. Todos os direitos reservados.</p>
+</footer>
+
+</body>
+</html>

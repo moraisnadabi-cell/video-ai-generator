@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Channel Factory — Produção em Série</title>
+<style>
+  :root{--bg:#08080f;--card:#12121f;--card2:#171728;--border:#24243a;--txt:#e8e8f0;
+        --muted:#8888a8;--gold:#FFD700;--orange:#FF6B35;--green:#22c55e;--red:#ef4444;--blue:#3b82f6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);padding:28px 18px;line-height:1.5}
+  .wrap{max-width:1060px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:10px}
+  h1{font-size:25px}h1 span{color:var(--orange)}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:24px}
+  a.nav{color:var(--gold);text-decoration:none;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px;margin-bottom:20px}
+  .card h2{font-size:16px;margin-bottom:16px;color:var(--gold)}
+  label{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:10px 0 4px}
+  input,select{width:100%;background:var(--card2);border:1px solid var(--border);color:var(--txt);
+       padding:10px 12px;border-radius:9px;font-size:14px}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+  .check{display:flex;align-items:center;gap:8px;margin-top:14px}
+  .check input{width:auto}
+  button{cursor:pointer;border:none;border-radius:9px;font-weight:600;font-size:14px;padding:11px 18px;transition:.15s}
+  .btn-primary{background:var(--orange);color:#fff}.btn-primary:hover{filter:brightness(1.1)}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--txt)}
+  .btn-sm{padding:7px 12px;font-size:13px}
+  .btn-green{background:var(--green);color:#04210f}
+  .btn-red{background:transparent;border:1px solid var(--red);color:var(--red)}
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .topics{margin-top:16px}
+  .topic{background:var(--card2);border-left:3px solid var(--gold);border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:14px}
+  .topic .ang{color:var(--muted);font-size:12px;margin-top:3px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
+  .b-alto{background:var(--green);color:#04210f}.b-medio{background:#3a3a18;color:var(--gold)}
+  table{width:100%;border-collapse:collapse}
+  td,th{padding:11px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase}
+  .status{font-weight:700;font-size:12px}
+  .s-running{color:var(--blue)}.s-done{color:var(--green)}.s-error{color:var(--red)}.s-idle{color:var(--muted)}
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--card2);border:1px solid var(--gold);
+         padding:14px 18px;border-radius:10px;max-width:340px;font-size:14px;display:none;z-index:99}
+  .empty{color:var(--muted);text-align:center;padding:30px}
+  .loading{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Channel <span>Factory</span></h1>
+    <a class="nav" href="/">← Voltar ao gerador</a>
+  </header>
+  <div class="sub">Produza vídeos em série automaticamente. Defina um nicho e a cadência — a fábrica cria, evita repetição e (opcional) publica sozinha.</div>
+
+  <!-- Criar série -->
+  <div class="card">
+    <h2>➕ Nova série</h2>
+    <div class="row">
+      <div><label>Nome da série</label><input id="name" placeholder="Canal Mistérios BR"></div>
+      <div><label>Nicho / tema do canal</label><input id="niche" placeholder="mistérios não resolvidos do Brasil"></div>
+    </div>
+    <div class="row">
+      <div><label>Formato</label><select id="fmt">
+        <option value="short">Short (vertical, 9:16)</option>
+        <option value="longform">Longo (16:9, monetizável)</option>
+      </select></div>
+      <div><label>Estilo</label><select id="style">
+        <option value="misterioso">Misterioso / Dark</option>
+        <option value="viral">Viral</option>
+        <option value="educativo">Educativo</option>
+        <option value="motivacional">Motivacional</option>
+        <option value="epico">Épico</option>
+      </select></div>
+      <div><label>Voz</label><select id="voice">
+        <option value="masculina">Masculina</option>
+        <option value="feminina">Feminina</option>
+      </select></div>
+    </div>
+    <div class="row">
+      <div><label>Vídeos por lote</label><input id="vpr" type="number" value="3" min="1" max="10"></div>
+      <div><label>Cadência</label><select id="cadence">
+        <option value="once">Uma vez</option>
+        <option value="daily">Diária</option>
+        <option value="weekly">Semanal</option>
+      </select></div>
+      <div id="dur-wrap"><label>Duração (Short, seg)</label><input id="duration" type="number" value="30" min="10" max="120"></div>
+      <div id="min-wrap" style="display:none"><label>Minutos (Longo)</label><input id="minutes" type="number" value="6" min="3" max="12"></div>
+    </div>
+    <div class="check"><input type="checkbox" id="autopub"><label style="margin:0;text-transform:none">Publicar automaticamente no YouTube (requer canal conectado)</label></div>
+    <div class="check"><input type="checkbox" id="buyer"><label style="margin:0;text-transform:none">💰 Modo afiliado: temas de intenção de compra (reviews, "melhores ferramentas", how-to)</label></div>
+    <div class="row" style="margin-top:6px">
+      <div><label>Link de afiliado (vai no topo da descrição)</label><input id="afflink" placeholder="https://seu-link-de-afiliado"></div>
+      <div><label>Chamada do afiliado</label><input id="affpitch" placeholder="👉 A ferramenta que uso:"></div>
+    </div>
+    <div class="actions">
+      <button class="btn-ghost" onclick="preview()">👁 Prévia de temas</button>
+      <button class="btn-primary" onclick="createSeries()">Criar série</button>
+    </div>
+    <div id="preview" class="topics"></div>
+  </div>
+
+  <!-- Séries -->
+  <div class="card">
+    <h2>📺 Minhas séries</h2>
+    <div id="series-list"><div class="loading">Carregando…</div></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+function toast(msg, ok=true){const t=$('toast');t.textContent=msg;t.style.borderColor=ok?'#FFD700':'#ef4444';t.style.display='block';setTimeout(()=>t.style.display='none',4000);}
+function body(){
+  return {
+    name:$('name').value||'Minha Série', niche:$('niche').value.trim(),
+    fmt:$('fmt').value, style:$('style').value, voice:$('voice').value,
+    videos_per_run:+$('vpr').value, cadence:$('cadence').value,
+    duration:+$('duration').value, minutes:+$('minutes').value,
+    auto_publish:$('autopub').checked, enabled:true,
+    buyer_intent:$('buyer').checked,
+    affiliate_link:$('afflink').value.trim(), affiliate_pitch:$('affpitch').value.trim(),
+  };
+}
+$('fmt').onchange = e => {
+  const long = e.target.value==='longform';
+  $('min-wrap').style.display = long?'block':'none';
+  $('dur-wrap').style.display = long?'none':'block';
+};
+
+async function preview(){
+  const niche=$('niche').value.trim();
+  if(niche.length<3) return toast('Informe um nicho.',false);
+  const box=$('preview'); box.innerHTML='<div class="loading">Planejando temas…</div>';
+  try{
+    const r=await fetch('/factory/plan-preview',{method:'POST',credentials:'include',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({niche,n:+$('vpr').value,buyer_intent:$('buyer').checked})});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    box.innerHTML = '<div style="color:var(--muted);font-size:12px;margin:8px 0">Prévia (não produz nada ainda):</div>' +
+      d.topics.map(t=>`<div class="topic"><span class="badge b-${t.est_ctr||'medio'}">${(t.est_ctr||'medio').toUpperCase()}</span> ${t.topic}<div class="ang">${t.angle||''}</div></div>`).join('');
+  }catch(e){box.innerHTML=`<div class="empty">Erro: ${e.message}</div>`;}
+}
+
+async function createSeries(){
+  const b=body();
+  if(b.niche.length<3) return toast('Informe um nicho válido.',false);
+  try{
+    const r=await fetch('/factory/series',{method:'POST',credentials:'include',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+    if(!r.ok){const e=await r.json();throw new Error(e.detail||r.status);}
+    toast('Série criada! A fábrica vai começar a produzir.');
+    $('niche').value='';$('preview').innerHTML='';
+    loadSeries();
+  }catch(e){toast('Erro: '+e.message,false);}
+}
+
+async function runNow(id){
+  if(!confirm('Produzir um lote agora? Leva alguns minutos por vídeo.')) return;
+  try{
+    const r=await fetch(`/factory/series/${id}/run`,{method:'POST',credentials:'include'});
+    const d=await r.json();
+    toast(d.message||'Produção iniciada em background.');
+    setTimeout(loadSeries,2000);
+  }catch(e){toast('Erro: '+e.message,false);}
+}
+async function toggle(id,enabled){
+  await fetch(`/factory/series/${id}`,{method:'PATCH',credentials:'include',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})});
+  loadSeries();
+}
+async function del(id){
+  if(!confirm('Remover esta série?')) return;
+  await fetch(`/factory/series/${id}`,{method:'DELETE',credentials:'include'});
+  toast('Série removida.');loadSeries();
+}
+
+async function loadSeries(){
+  const box=$('series-list');
+  try{
+    const r=await fetch('/factory/series',{credentials:'include'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    if(!d.series.length){box.innerHTML='<div class="empty">Nenhuma série ainda. Crie a primeira acima.</div>';return;}
+    box.innerHTML='<table><tr><th>Série</th><th>Formato</th><th>Cadência</th><th>Produzidos</th><th>Status</th><th>Próximo</th><th></th></tr>'+
+      d.series.map(s=>{
+        const nx = s.next_run_at ? new Date(s.next_run_at).toLocaleString('pt-BR') : '—';
+        return `<tr>
+          <td><b>${s.name}</b><br><span style="color:var(--muted);font-size:12px">${s.niche}</span></td>
+          <td>${s.fmt==='longform'?'Longo 16:9':'Short 9:16'}</td>
+          <td>${({once:'Uma vez',daily:'Diária',weekly:'Semanal'})[s.cadence]||s.cadence}</td>
+          <td>${s.total_produced}</td>
+          <td class="status s-${s.status}">${s.status}</td>
+          <td style="font-size:12px">${s.enabled?nx:'<span style="color:var(--muted)">pausada</span>'}</td>
+          <td style="white-space:nowrap">
+            <button class="btn-green btn-sm" onclick="runNow('${s.id}')">▶ Rodar</button>
+            <button class="btn-ghost btn-sm" onclick="toggle('${s.id}',${!s.enabled})">${s.enabled?'⏸':'▶'}</button>
+            <button class="btn-red btn-sm" onclick="del('${s.id}')">🗑</button>
+          </td></tr>`;
+      }).join('')+'</table>';
+  }catch(e){box.innerHTML=`<div class="empty">Erro ao carregar: ${e.message}</div>`;}
+}
+loadSeries();
+setInterval(loadSeries, 15000);  // atualiza status a cada 15s
+</script>
+</body>
+</html>

@@ -63,6 +63,7 @@ def generate_script(
     lang_name = _LANG_MAP.get(language, "português brasileiro")
     word_count = int(duration * _WORDS_PER_SECOND)
     current_year = datetime.now().year
+    _apply_retention = False   # ativado só no estilo padrão (viral/educativo/etc.)
 
     # Substitui anos desatualizados no tópico pelo ano atual
     import re as _re
@@ -174,6 +175,13 @@ ROTEIRO:"""
             "Responda APENAS com o texto do roteiro, "
             "sem introduções, explicações ou formatação extra."
         )
+        # Injeta regras de retenção (hook 3s, open loop, ritmo, CTA contextual)
+        try:
+            from app.services.retention_optimizer import retention_directives
+            prompt += retention_directives(topic, style)
+            _apply_retention = True
+        except Exception as _re:
+            logger.warning(f"Retention directives skip: {_re}")
 
     # ── Adaptive injection (Phase 4) ──────────────────────────────────────────
     if adaptive_params:
@@ -220,6 +228,14 @@ ROTEIRO:"""
 
         if not script:
             raise RuntimeError("A API retornou um roteiro vazio.")
+
+        # Rede de segurança: garante hook forte + CTA contextual se a IA ignorou
+        if _apply_retention:
+            try:
+                from app.services.retention_optimizer import enforce_structure
+                script = enforce_structure(script, topic)
+            except Exception as _ee:
+                logger.warning(f"Retention enforce skip: {_ee}")
 
         logger.info(f"Roteiro gerado com sucesso: {len(script.split())} palavras")
         return script

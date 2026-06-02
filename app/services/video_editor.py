@@ -100,6 +100,27 @@ def _lerp(a: int, b: int, t: float) -> int:
     return int(a + (b - a) * t)
 
 
+def _wrap_words_px(words: list[str], font, max_w: int) -> list[str]:
+    """Quebra palavras em linhas que cabem em max_w pixels (greedy)."""
+    lines: list[str] = []
+    cur = ""
+    for w in words:
+        trial = (cur + " " + w).strip()
+        try:
+            bbox = font.getbbox(trial)
+            wpx = bbox[2] - bbox[0]
+        except Exception:
+            wpx = len(trial) * (getattr(font, "size", 60) // 2)
+        if wpx <= max_w or not cur:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
 def _draw_highlighted_words(
     draw: ImageDraw.ImageDraw,
     text: str,
@@ -108,54 +129,52 @@ def _draw_highlighted_words(
     anim_t: float = 1.0,
 ) -> None:
     """
-    Desenha as palavras com destaque e animação de entrada.
-    - 1ª palavra: GRANDE + DOURADA (palavra ativa) com Anton/Impact
-    - demais: brancas, menores, com Oswald/Arial
-    - anim_t 0.0→1.0 anima a entrada do texto (scale + brightness)
+    Desenha o BLOCO DE FRASE inteiro de forma legível (estilo CapCut/Hormozi):
+    todas as palavras brancas, em negrito condensado, com contorno preto grosso,
+    centralizadas e com a fonte auto-ajustada para caber na caixa.
+
+    Substitui o estilo antigo (1 palavra dourada gigante + resto minúsculo),
+    que deixava as legendas com aparência de "palavras isoladas".
     """
     words = text.split()
     if not words:
         return
 
-    # Animação: começa menor/mais escuro e cresce até o tamanho final
-    scale        = 0.80 + 0.20 * min(anim_t * 2, 1.0)   # 80% → 100% nos primeiros 50% do segmento
-    active_size  = int(112 * scale)
-    passive_size = int(76  * scale)
-    f_active  = _get_font(active_size,  "impact")
-    f_passive = _get_font(passive_size, "body")
+    # Animação de entrada suave (scale-in nos primeiros 50% do segmento)
+    scale  = 0.94 + 0.06 * min(anim_t * 2, 1.0)
+    max_w  = WIDTH - 160          # margem interna da caixa
+    max_h  = box_h - 36
 
-    # Calcula altura total do bloco
-    line_active  = active_size  + 12
-    line_passive = passive_size + 10
-    passive_words = words[1:]
-    total_h = line_active + (len(textwrap.wrap(" ".join(passive_words), width=18)) * line_passive if passive_words else 0)
-    start_y = box_y + (box_h - total_h) // 2
+    # Auto-ajuste: maior fonte que faz o bloco caber em até 3 linhas
+    chosen_font = None
+    chosen_lines: list[str] = []
+    line_h = 0
+    for size in (104, 94, 84, 76, 68, 60, 54, 48):
+        f = _get_font(int(size * scale), "impact")
+        lines = _wrap_words_px(words, f, max_w)
+        lh = int(size * scale) + 14
+        if lh * len(lines) <= max_h and len(lines) <= 3:
+            chosen_font, chosen_lines, line_h = f, lines, lh
+            break
+    if chosen_font is None:   # fallback: menor fonte, recorta em 3 linhas
+        chosen_font = _get_font(int(48 * scale), "impact")
+        chosen_lines = _wrap_words_px(words, chosen_font, max_w)[:3]
+        line_h = int(48 * scale) + 14
 
-    # ── Palavra ativa (1ª) — DOURADA e grande ────────────────────────────
-    active_word = words[0]
-    try:
-        bbox = f_active.getbbox(active_word)
-        tw   = bbox[2] - bbox[0]
-    except Exception:
-        tw = len(active_word) * (active_size // 2)
-    tx = (WIDTH - tw) // 2
-    draw.text((tx + 3, start_y + 3), active_word, font=f_active, fill=BLACK)
-    draw.text((tx, start_y),          active_word, font=f_active, fill=ACCENT)
-    current_y = start_y + line_active + 4
+    total_h = line_h * len(chosen_lines)
+    y = box_y + (box_h - total_h) // 2
 
-    # ── Palavras passivas — brancas e menores ────────────────────────────
-    if passive_words:
-        passive_text = " ".join(passive_words)
-        for line in textwrap.wrap(passive_text, width=18):
-            try:
-                bbox = f_passive.getbbox(line)
-                tw   = bbox[2] - bbox[0]
-            except Exception:
-                tw = len(line) * (passive_size // 2)
-            tx = (WIDTH - tw) // 2
-            draw.text((tx + 2, current_y + 2), line, font=f_passive, fill=(0, 0, 0, 180))
-            draw.text((tx, current_y),          line, font=f_passive, fill=(220, 220, 220))
-            current_y += line_passive
+    for line in chosen_lines:
+        try:
+            bbox = chosen_font.getbbox(line)
+            tw   = bbox[2] - bbox[0]
+        except Exception:
+            tw = len(line) * (getattr(chosen_font, "size", 60) // 2)
+        x = (WIDTH - tw) // 2
+        # Contorno preto grosso (stroke) — leitura garantida sobre qualquer fundo
+        draw.text((x, y), line, font=chosen_font, fill=WHITE,
+                  stroke_width=6, stroke_fill=BLACK)
+        y += line_h
 
 
 def _centered_x(draw_or_font, text: str, font, fallback_size: int) -> int:
@@ -419,6 +438,10 @@ def _make_frame(
 
 
 def _make_word_segments(script: str, duration: float) -> list[dict]:
+    """Fallback uniforme: grupos de WORDS_PER_FRAME palavras com timing linear.
+
+    Usado quando não há áudio / timing real. Mantido como rede de segurança.
+    """
     words = script.split()
     if not words:
         return [{"text": script, "start": 0.0, "end": float(duration)}]
@@ -431,6 +454,71 @@ def _make_word_segments(script: str, duration: float) -> list[dict]:
             "start": round(i * tpw, 3),
             "end":   round(min((i + len(group)) * tpw, duration), 3),
         })
+    return segs
+
+
+def _make_phrase_segments(script: str, duration: float) -> list[dict]:
+    """Fallback legível SEM áudio: agrupa em blocos de ~5 palavras (frase),
+    timing uniforme. Melhor que 3 palavras isoladas quando o whisper não roda.
+    """
+    words = script.split()
+    if not words:
+        return [{"text": script, "start": 0.0, "end": float(duration)}]
+    tpw = duration / len(words)
+    block_size = 5
+    segs = []
+    for i in range(0, len(words), block_size):
+        group = words[i: i + block_size]
+        segs.append({
+            "text":  " ".join(group),
+            "start": round(i * tpw, 3),
+            "end":   round(min((i + len(group)) * tpw, duration), 3),
+        })
+    return segs
+
+
+def _build_caption_segments(
+    script: str,
+    duration: float,
+    audio_path: Path | None = None,
+) -> list[dict]:
+    """
+    Constrói os segmentos de legenda priorizando TIMING REAL.
+
+    1. Se houver áudio: transcreve via Groq Whisper e agrupa em blocos de frase
+       sincronizados com a fala (build_phrase_blocks).
+    2. Sem áudio ou se o whisper falhar: blocos de ~5 palavras com timing uniforme.
+
+    Sempre garante que o último bloco cobre até ``duration`` (evita corte de áudio
+    pelo -shortest no mux) e que o primeiro começa em 0.
+    """
+    segs: list[dict] = []
+    if audio_path and Path(audio_path).exists():
+        try:
+            from app.services.whisper_timing import get_word_timings, build_phrase_blocks
+            timings = get_word_timings(Path(audio_path))
+            if timings:
+                segs = build_phrase_blocks(timings)
+                logger.info(f"Legendas: {len(segs)} blocos de frase com timing real (whisper)")
+        except Exception as e:
+            logger.warning(f"Legendas: timing real falhou ({e}) — usando fallback uniforme")
+
+    if not segs:
+        segs = _make_phrase_segments(script, duration)
+        logger.info(f"Legendas: {len(segs)} blocos (timing uniforme, sem whisper)")
+
+    # Lead: o whisper marca o timestamp um pouco após o ataque da voz. Antecipa
+    # cada bloco em CAPTION_LEAD para a legenda entrar uma fração antes da fala
+    # (percepção de sincronia perfeita). Mantém os blocos contíguos.
+    CAPTION_LEAD = 0.20
+    for s in segs:
+        s["start"] = max(0.0, s["start"] - CAPTION_LEAD)
+        s["end"] = max(s["start"] + 0.05, s["end"] - CAPTION_LEAD)
+
+    # Clampa ao intervalo [0, duration]
+    if segs:
+        segs[0]["start"] = 0.0
+        segs[-1]["end"] = max(segs[-1]["end"], float(duration))
     return segs
 
 
@@ -688,7 +776,7 @@ def create_video(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     dur      = float(duration)
-    segments = _make_word_segments(script, dur)
+    segments = _build_caption_segments(script, dur, audio_path)
     logger.info(f"Segmentos: {len(segments)} | Duração: {dur}s | fundo_real={bg_video_path is not None}")
 
     # 2 keyframes por segmento: início e fim com cor ligeiramente diferente
@@ -761,10 +849,9 @@ def create_video(
                 use_bg_video = False
 
         if not use_bg_video:
-            # ── Modo gradiente: gera JPEGs + 1 único processo FFmpeg ───────
+            # ── Modo gradiente: 1 JPEG por segmento ────────────────────────
             logger.info(f"Gerando frames (PIL)... {len(segments)} segmentos | dur={dur:.1f}s")
-            lines: list[str] = []
-            last_img: str | None = None
+            seg_imgs: list[tuple[str, float]] = []   # (img_path, seg_dur)
 
             for seg_i, seg in enumerate(segments):
                 palette_idx = seg_i % len(_PALETTES)
@@ -777,38 +864,88 @@ def create_video(
 
                 img_path = tmp / f"seg_{seg_i:04d}.jpg"
                 img.save(str(img_path), "JPEG", quality=85)
+                seg_imgs.append((img_path.as_posix(), seg_dur))
 
-                lines.append(f"file '{img_path.as_posix()}'")
-                lines.append(f"duration {round(seg_dur, 4)}")
-                last_img = img_path.as_posix()
-
-            if not last_img:
+            if not seg_imgs:
                 raise RuntimeError("Nenhum frame gerado para o gradiente")
 
-            # Repete o último frame (exigido pelo concat demuxer)
-            lines.append(f"file '{last_img}'")
+            # ── Motion Engine: cada cena vira um clip com movimento ─────────
+            from app.services.motion_engine import motion_enabled, pick_motion, zoompan_filter
+            motion_ok = False
 
-            list_path = tmp / "clips.txt"
-            list_path.write_text("\n".join(lines), encoding="utf-8")
+            if motion_enabled():
+                logger.info("Motion Engine: gerando clips com movimento (zoompan)...")
+                motion_clips: list[Path] = []
+                prev_m = None
+                for seg_i, (img_p, seg_dur) in enumerate(seg_imgs):
+                    motion = pick_motion(seg_i, prev_m)
+                    prev_m = motion
+                    frames = max(1, round(seg_dur * FPS))
+                    vf     = zoompan_filter(motion, frames, WIDTH, HEIGHT, FPS)
+                    clip_p = tmp / f"mclip_{seg_i:04d}.mp4"
+                    r_m = subprocess.run([
+                        ffmpeg, "-y",
+                        "-loop", "1", "-i", img_p,
+                        "-t", f"{seg_dur:.3f}",
+                        "-vf", vf,
+                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+                        "-threads", "1", "-an",
+                        str(clip_p),
+                    ], capture_output=True, encoding="utf-8", errors="replace", timeout=120)
+                    if r_m.returncode == 0 and clip_p.exists() and clip_p.stat().st_size > 1000:
+                        motion_clips.append(clip_p)
+                    else:
+                        logger.warning(f"Motion seg {seg_i} falhou (code {r_m.returncode}): {(r_m.stderr or '')[-150:]}")
+                        motion_clips = []
+                        break
 
-            logger.info("Renderizando vídeo...")
-            r = subprocess.run([
-                ffmpeg, "-y",
-                "-f", "concat", "-safe", "0", "-i", str(list_path),
-                "-vf", f"fps={FPS},scale={WIDTH}:{HEIGHT}",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
-                "-threads", "1",
-                "-pix_fmt", "yuv420p", "-an",
-                str(video_only),
-            ], capture_output=True, encoding="utf-8", errors="replace", timeout=300)
+                if motion_clips:
+                    mlist = tmp / "mclips.txt"
+                    mlist.write_text(
+                        "\n".join(f"file '{p.as_posix()}'" for p in motion_clips),
+                        encoding="utf-8",
+                    )
+                    r_mc = subprocess.run([
+                        ffmpeg, "-y",
+                        "-f", "concat", "-safe", "0", "-i", str(mlist),
+                        "-c", "copy", "-movflags", "+faststart",
+                        str(video_only),
+                    ], capture_output=True, text=True, timeout=300)
+                    if r_mc.returncode == 0 and video_only.exists() and video_only.stat().st_size > 5000:
+                        motion_ok = True
+                        logger.info(f"Motion Engine: {len(motion_clips)} cenas com movimento ✓")
+                    else:
+                        logger.warning(f"Motion concat falhou (code {r_mc.returncode}) — usando estático")
 
-            if r.returncode != 0:
-                err = r.stderr
-                diag = (err[:800] + "\n...\n" + err[-800:]) if len(err) > 1600 else err
-                raise RuntimeError(f"Erro FFmpeg gradiente (code {r.returncode}):\n{diag}")
+            if not motion_ok:
+                # ── Fallback estático: concat de imagens (sem movimento) ────
+                logger.info("Render estático (sem motion)...")
+                lines: list[str] = []
+                for img_p, seg_dur in seg_imgs:
+                    lines.append(f"file '{img_p}'")
+                    lines.append(f"duration {round(seg_dur, 4)}")
+                lines.append(f"file '{seg_imgs[-1][0]}'")   # repete último (concat demuxer)
 
-            if not video_only.exists() or video_only.stat().st_size < 5000:
-                raise RuntimeError("Vídeo gradiente gerado está vazio ou corrompido")
+                list_path = tmp / "clips.txt"
+                list_path.write_text("\n".join(lines), encoding="utf-8")
+
+                r = subprocess.run([
+                    ffmpeg, "-y",
+                    "-f", "concat", "-safe", "0", "-i", str(list_path),
+                    "-vf", f"fps={FPS},scale={WIDTH}:{HEIGHT}",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+                    "-threads", "1",
+                    "-pix_fmt", "yuv420p", "-an",
+                    str(video_only),
+                ], capture_output=True, encoding="utf-8", errors="replace", timeout=300)
+
+                if r.returncode != 0:
+                    err = r.stderr
+                    diag = (err[:800] + "\n...\n" + err[-800:]) if len(err) > 1600 else err
+                    raise RuntimeError(f"Erro FFmpeg gradiente (code {r.returncode}):\n{diag}")
+
+                if not video_only.exists() or video_only.stat().st_size < 5000:
+                    raise RuntimeError("Vídeo gradiente gerado está vazio ou corrompido")
 
         # ── 3. Música ─────────────────────────────────────────────────────
         music_path = None

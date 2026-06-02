@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="tiktok-developers-site-verification" content="m5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn" />
+  <title>Video AI Generator — Crie vídeos profissionais com IA</title>
+  <meta name="description" content="Transforme ideias em vídeos prontos para publicação em minutos. Geração automática de roteiros, narração por IA e publicação integrada com YouTube e TikTok." />
+  <meta name="keywords" content="video ai, gerador de vídeo, inteligência artificial, criação de conteúdo, youtube, tiktok, automação" />
+  <meta property="og:title" content="Video AI Generator" />
+  <meta property="og:description" content="Crie vídeos profissionais automaticamente com inteligência artificial." />
+  <meta property="og:type" content="website" />
+  <link rel="canonical" href="/" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #08080f; --bg2: #0d0d1a;
+      --surface: rgba(255,255,255,.05); --surface2: rgba(255,255,255,.08);
+      --border: rgba(255,255,255,.10);
+      --accent: #FFD700; --accent2: #FF6B35;
+      --text: #e8e8f0; --muted: #7070a0;
+      --radius: 16px; --nav-h: 72px;
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; overflow-x: hidden; }
+
+    /* Utilities */
+    .container { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+    .grad-text { background: linear-gradient(135deg, #fff 20%, var(--accent) 60%, var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .section-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,215,0,.1); border: 1px solid rgba(255,215,0,.25); border-radius: 30px; padding: 5px 14px; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 20px; }
+    .section-title { font-size: clamp(28px, 4vw, 44px); font-weight: 800; line-height: 1.15; margin-bottom: 16px; }
+    .section-subtitle { font-size: 17px; color: var(--muted); max-width: 560px; line-height: 1.7; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; border-radius: 12px; padding: 12px 24px; cursor: pointer; text-decoration: none; transition: all .2s; border: none; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #000; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(255,107,53,.35); }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--surface2); }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-lg { padding: 16px 32px; font-size: 15px; border-radius: 14px; }
+
+    /* Navigation */
+    #nav { position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h); z-index: 1000; background: rgba(8,8,15,.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 100%; }
+    .nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .nav-logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+    .nav-logo-text { font-size: 16px; font-weight: 800; background: linear-gradient(135deg, #fff 30%, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .nav-links { display: flex; align-items: center; gap: 32px; list-style: none; }
+    .nav-links a { color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; transition: color .2s; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-auth { display: flex; align-items: center; gap: 10px; }
+    .nav-hamburger { display: none; background: none; border: none; cursor: pointer; padding: 8px; color: var(--text); }
+    .nav-mobile { display: none; position: fixed; top: var(--nav-h); left: 0; right: 0; background: rgba(8,8,15,.97); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border); padding: 20px 24px 28px; flex-direction: column; gap: 4px; z-index: 999; }
+    .nav-mobile.open { display: flex; }
+    .nav-mobile a { display: block; padding: 12px 0; color: var(--muted); font-size: 15px; font-weight: 500; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.05); transition: color .2s; }
+    .nav-mobile a:hover { color: var(--text); }
+    .nav-mobile-auth { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+
+    /* Hero */
+    #hero { padding-top: calc(var(--nav-h) + 80px); padding-bottom: 100px; position: relative; overflow: hidden; }
+    .hero-bg { position: absolute; inset: 0; background-image: radial-gradient(ellipse at 15% 30%, rgba(120,60,220,.18) 0%, transparent 55%), radial-gradient(ellipse at 80% 70%, rgba(255,107,53,.12) 0%, transparent 55%), radial-gradient(ellipse at 50% 0%, rgba(255,215,0,.05) 0%, transparent 40%); pointer-events: none; }
+    .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+    .hero-tag { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,215,0,.1); border: 1px solid rgba(255,215,0,.3); border-radius: 30px; padding: 6px 16px; font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 28px; }
+    .hero-tag .dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .5; transform: scale(1.5); } }
+    .hero-title { font-size: clamp(36px, 5vw, 56px); font-weight: 900; line-height: 1.1; letter-spacing: -1px; margin-bottom: 24px; }
+    .hero-subtitle { font-size: 18px; color: var(--muted); line-height: 1.7; margin-bottom: 40px; max-width: 480px; }
+    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; }
+
+    /* Mockup */
+    .mockup-card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 24px; position: relative; overflow: hidden; }
+    .mockup-card::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(255,215,0,.06), transparent 60%); }
+    .mockup-header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+    .mockup-dots { display: flex; gap: 6px; }
+    .mockup-dots span { width: 10px; height: 10px; border-radius: 50%; }
+    .mockup-dots span:nth-child(1) { background: #ff5f57; }
+    .mockup-dots span:nth-child(2) { background: #febc2e; }
+    .mockup-dots span:nth-child(3) { background: #28c840; }
+    .mockup-wintitle { font-size: 12px; color: var(--muted); }
+    .mockup-thumb { background: linear-gradient(135deg, rgba(120,60,220,.3), rgba(255,107,53,.2)); border-radius: 12px; height: 130px; margin-bottom: 18px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+    .mockup-thumb::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 30% 40%, rgba(255,215,0,.12), transparent 60%); }
+    .play-btn { width: 48px; height: 48px; background: rgba(255,255,255,.15); backdrop-filter: blur(8px); border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.2); }
+    .mockup-steps { display: flex; flex-direction: column; gap: 8px; }
+    .mockup-step { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--surface); font-size: 13px; }
+    .step-icon { width: 22px; height: 22px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+    .step-done .step-icon { background: rgba(74,222,128,.2); color: #4ade80; }
+    .step-active .step-icon { background: rgba(255,215,0,.2); color: var(--accent); }
+    .step-label { flex: 1; font-weight: 500; }
+    .step-done .step-label { color: var(--text); }
+    .step-active .step-label { color: var(--accent); }
+    .step-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+    .step-done .step-badge { background: rgba(74,222,128,.15); color: #4ade80; }
+    .step-active .step-badge { background: rgba(255,215,0,.15); color: var(--accent); }
+
+    /* Stats */
+    #stats { padding: 40px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: rgba(255,255,255,.015); }
+    .stats-grid { display: flex; align-items: center; justify-content: center; gap: 64px; flex-wrap: wrap; }
+    .stat-item { text-align: center; }
+    .stat-value { font-size: 28px; font-weight: 800; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; display: block; margin-bottom: 4px; }
+    .stat-label { font-size: 13px; color: var(--muted); }
+
+    /* Sections */
+    section { padding: 96px 0; }
+    .section-header { margin-bottom: 60px; text-align: center; }
+    .section-header .section-subtitle { margin: 0 auto; }
+
+    /* How it works */
+    #como-funciona { background: var(--bg); }
+    .steps-row { display: grid; grid-template-columns: repeat(5, 1fr); position: relative; }
+    .steps-row::before { content: ''; position: absolute; top: 39px; left: 10%; right: 10%; height: 1px; background: linear-gradient(90deg, transparent, var(--border) 20%, var(--border) 80%, transparent); z-index: 0; }
+    .step-col { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 12px; position: relative; z-index: 1; }
+    .step-circle { width: 78px; height: 78px; border-radius: 50%; background: var(--bg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; margin-bottom: 20px; position: relative; flex-shrink: 0; transition: border-color .3s; }
+    .step-circle svg { width: 26px; height: 26px; color: var(--accent); }
+    .step-num { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 50%; font-size: 10px; font-weight: 800; color: #000; display: flex; align-items: center; justify-content: center; }
+    .step-col:hover .step-circle { border-color: rgba(255,215,0,.4); }
+    .step-col h4 { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .step-col p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    /* Features */
+    #recursos { background: var(--bg2); }
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .feature-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px 28px; transition: all .25s; position: relative; overflow: hidden; }
+    .feature-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); opacity: 0; transition: opacity .25s; }
+    .feature-card:hover { border-color: rgba(255,215,0,.3); transform: translateY(-3px); }
+    .feature-card:hover::before { opacity: 1; }
+    .feature-icon { width: 52px; height: 52px; background: rgba(255,215,0,.1); border-radius: 14px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; }
+    .feature-icon svg { width: 24px; height: 24px; color: var(--accent); }
+    .feature-card h3 { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .feature-card p { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+    /* Pricing */
+    #planos { background: var(--bg); }
+    .pricing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start; }
+    .plan-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px 28px; position: relative; }
+    .plan-card.popular { background: rgba(255,215,0,.04); border-color: rgba(255,215,0,.35); transform: scale(1.03); }
+    .popular-badge { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #000; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; padding: 5px 16px; border-radius: 30px; white-space: nowrap; }
+    .plan-name { font-size: 20px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+    .plan-tagline { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+    .plan-price { margin-bottom: 28px; }
+    .plan-currency { font-size: 16px; font-weight: 700; color: var(--muted); vertical-align: top; line-height: 1.8; }
+    .plan-amount { font-size: 48px; font-weight: 900; color: var(--text); line-height: 1; }
+    .plan-period { font-size: 13px; color: var(--muted); margin-left: 4px; }
+    .plan-divider { height: 1px; background: var(--border); margin-bottom: 24px; }
+    .plan-features { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+    .plan-features li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text); }
+    .pf-check { width: 18px; height: 18px; border-radius: 50%; background: rgba(74,222,128,.15); flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+    .pf-check svg { width: 10px; height: 10px; color: #4ade80; }
+    .plan-features li.off { color: var(--muted); }
+    .plan-features li.off .pf-check { background: rgba(255,255,255,.05); }
+    .plan-features li.off .pf-check svg { color: var(--muted); opacity: .3; }
+    .plan-cta { display: block; text-align: center; }
+
+    /* FAQ */
+    #faq { background: var(--bg2); }
+    .faq-list { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .faq-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; transition: border-color .2s; }
+    .faq-item.open { border-color: rgba(255,215,0,.3); }
+    .faq-q { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; background: none; border: none; cursor: pointer; text-align: left; color: var(--text); font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 600; transition: color .2s; }
+    .faq-item.open .faq-q { color: var(--accent); }
+    .faq-q svg { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; transition: transform .3s; }
+    .faq-item.open .faq-q svg { transform: rotate(45deg); color: var(--accent); }
+    .faq-a { max-height: 0; overflow: hidden; transition: max-height .35s ease; }
+    .faq-a-inner { padding: 0 24px 20px; font-size: 14px; color: var(--muted); line-height: 1.7; }
+
+    /* Contact */
+    #contato { background: var(--bg); }
+    .contact-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 64px; align-items: start; }
+    .contact-info h3 { font-size: 24px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+    .contact-info > p { font-size: 15px; color: var(--muted); line-height: 1.7; margin-bottom: 32px; }
+    .cdetail { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .cdetail-icon { width: 40px; height: 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .cdetail-icon svg { width: 18px; height: 18px; color: var(--accent); }
+    .cdetail-text { font-size: 14px; color: var(--muted); }
+    .cdetail-text a { color: var(--accent); text-decoration: none; }
+    .contact-form { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 36px 32px; }
+    .form-group { margin-bottom: 18px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 7px; }
+    .form-input { width: 100%; background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; outline: none; transition: border-color .2s; resize: none; }
+    .form-input:focus { border-color: rgba(255,215,0,.5); }
+    .form-input::placeholder { color: var(--muted); }
+    .form-success { display: none; text-align: center; padding: 32px 24px; }
+    .success-icon { width: 56px; height: 56px; background: rgba(74,222,128,.15); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; }
+    .success-icon svg { width: 28px; height: 28px; color: #4ade80; }
+    .form-success h4 { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .form-success p { font-size: 14px; color: var(--muted); }
+
+    /* Footer */
+    footer { background: var(--bg2); border-top: 1px solid var(--border); padding: 64px 0 32px; }
+    .footer-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 48px; }
+    .footer-logo-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .footer-brand-name { font-size: 16px; font-weight: 800; background: linear-gradient(135deg, #fff 30%, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .footer-brand > p { font-size: 14px; color: var(--muted); line-height: 1.7; }
+    .footer-col h4 { font-size: 11px; font-weight: 700; color: var(--text); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 16px; }
+    .footer-col a { display: block; font-size: 14px; color: var(--muted); text-decoration: none; margin-bottom: 10px; transition: color .2s; }
+    .footer-col a:hover { color: var(--text); }
+    .footer-bottom { display: flex; align-items: center; justify-content: space-between; padding-top: 28px; border-top: 1px solid var(--border); flex-wrap: wrap; gap: 12px; }
+    .footer-copy { font-size: 13px; color: var(--muted); opacity: .7; }
+    .footer-legal { display: flex; gap: 20px; }
+    .footer-legal a { font-size: 13px; color: var(--muted); text-decoration: none; transition: color .2s; }
+    .footer-legal a:hover { color: var(--text); }
+
+    /* Cookie banner */
+    #cookie-banner { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(13,13,26,.97); backdrop-filter: blur(16px); border-top: 1px solid var(--border); padding: 16px 24px; z-index: 9999; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; transform: translateY(100%); transition: transform .4s ease; }
+    #cookie-banner.visible { transform: translateY(0); }
+    .cookie-text { font-size: 13px; color: var(--muted); flex: 1; }
+    .cookie-text a { color: var(--accent); text-decoration: none; }
+    .cookie-actions { display: flex; gap: 10px; flex-shrink: 0; }
+
+    /* Fade-up animation */
+    .fade-up { opacity: 0; transform: translateY(20px); transition: opacity .6s ease, transform .6s ease; }
+    .fade-up.visible { opacity: 1; transform: none; }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .hero-visual { display: none; }
+      .steps-row { grid-template-columns: 1fr; gap: 24px; }
+      .steps-row::before { display: none; }
+      .step-col { align-items: flex-start; text-align: left; flex-direction: row; gap: 16px; }
+      .step-col .step-circle { margin-bottom: 0; flex-shrink: 0; }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .pricing-grid { grid-template-columns: 1fr; }
+      .plan-card.popular { transform: none; }
+      .contact-grid { grid-template-columns: 1fr; gap: 40px; }
+      .footer-grid { grid-template-columns: 1fr 1fr; gap: 32px; }
+    }
+    @media (max-width: 640px) {
+      .nav-links, .nav-auth { display: none; }
+      .nav-hamburger { display: flex; }
+      .features-grid { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: 1fr; }
+      .footer-bottom { flex-direction: column; text-align: center; }
+      .stats-grid { gap: 32px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Navigation -->
+<header id="nav">
+  <div class="container">
+    <div class="nav-inner">
+      <a href="/" class="nav-logo">
+        <div class="nav-logo-icon">🎬</div>
+        <span class="nav-logo-text">Video AI Generator</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#recursos">Recursos</a></li>
+        <li><a href="#planos">Planos</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#contato">Contato</a></li>
+      </ul>
+      <div class="nav-auth">
+        <a href="/auth/login?next=/app" class="btn btn-outline" style="padding:9px 18px;font-size:13px;">Entrar</a>
+        <a href="/register" class="btn btn-primary" style="padding:9px 18px;font-size:13px;">Criar Conta</a>
+      </div>
+      <button class="nav-hamburger" id="menuBtn" aria-label="Menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Mobile menu -->
+<nav class="nav-mobile" id="mobileMenu">
+  <a href="#recursos" onclick="closeMobile()">Recursos</a>
+  <a href="#planos" onclick="closeMobile()">Planos</a>
+  <a href="#faq" onclick="closeMobile()">FAQ</a>
+  <a href="#contato" onclick="closeMobile()">Contato</a>
+  <div class="nav-mobile-auth">
+    <a href="/auth/login?next=/app" class="btn btn-outline" style="text-align:center;">Entrar</a>
+    <a href="/register" class="btn btn-primary" style="text-align:center;">Criar Conta Grátis</a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section id="hero">
+  <div class="hero-bg"></div>
+  <div class="container">
+    <div class="hero-grid">
+      <div>
+        <div class="hero-tag"><span class="dot"></span>Plataforma de IA para Criadores</div>
+        <h1 class="hero-title">
+          <span class="grad-text">Transforme ideias</span><br>
+          em vídeos prontos<br>
+          para publicação
+        </h1>
+        <p class="hero-subtitle">Crie roteiros, gere narrações, produza vídeos automaticamente e publique conteúdo para suas redes sociais utilizando inteligência artificial.</p>
+        <div class="hero-cta">
+          <a href="/register" class="btn btn-primary btn-lg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Criar Conta Grátis
+          </a>
+          <a href="#como-funciona" class="btn btn-secondary btn-lg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16"/></svg>
+            Ver Como Funciona
+          </a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="mockup-card">
+          <div class="mockup-header">
+            <div class="mockup-dots"><span></span><span></span><span></span></div>
+            <span class="mockup-wintitle">Video AI Generator — Gerando vídeo...</span>
+          </div>
+          <div class="mockup-thumb">
+            <div class="play-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><polygon points="5 3 19 12 5 21"/></svg>
+            </div>
+          </div>
+          <div class="mockup-steps">
+            <div class="mockup-step step-done">
+              <div class="step-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <span class="step-label">Roteiro gerado com IA</span>
+              <span class="step-badge">Concluído</span>
+            </div>
+            <div class="mockup-step step-done">
+              <div class="step-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <span class="step-label">Narração por IA criada</span>
+              <span class="step-badge">Concluído</span>
+            </div>
+            <div class="mockup-step step-done">
+              <div class="step-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <span class="step-label">Vídeo Full HD renderizado</span>
+              <span class="step-badge">Concluído</span>
+            </div>
+            <div class="mockup-step step-active">
+              <div class="step-icon">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+              </div>
+              <span class="step-label">Publicando no YouTube...</span>
+              <span class="step-badge">Em andamento</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Stats bar -->
+<div id="stats">
+  <div class="container">
+    <div class="stats-grid">
+      <div class="stat-item"><span class="stat-value">5 etapas</span><span class="stat-label">automatizadas end-to-end</span></div>
+      <div class="stat-item"><span class="stat-value">3 roteiros</span><span class="stat-label">gerados por solicitação</span></div>
+      <div class="stat-item"><span class="stat-value">1080×1920</span><span class="stat-label">vídeos Full HD para Shorts</span></div>
+      <div class="stat-item"><span class="stat-value">YouTube + TikTok</span><span class="stat-label">publicação direta integrada</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Como Funciona -->
+<section id="como-funciona">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-badge">Como funciona</div>
+      <h2 class="section-title">Do conceito ao vídeo publicado<br>em 5 passos automatizados</h2>
+      <p class="section-subtitle">Nossa plataforma cuida de todo o processo criativo. Você só precisa ter a ideia.</p>
+    </div>
+    <div class="steps-row">
+      <div class="step-col fade-up">
+        <div class="step-circle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/></svg>
+          <span class="step-num">1</span>
+        </div>
+        <div><h4>Ideia</h4><p>Informe o tema ou assunto do vídeo que quer criar</p></div>
+      </div>
+      <div class="step-col fade-up">
+        <div class="step-circle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span class="step-num">2</span>
+        </div>
+        <div><h4>Roteiro</h4><p>IA gera 3 versões de roteiro para você escolher</p></div>
+      </div>
+      <div class="step-col fade-up">
+        <div class="step-circle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span class="step-num">3</span>
+        </div>
+        <div><h4>Narração</h4><p>Síntese de voz realista com IA ou clonagem de voz</p></div>
+      </div>
+      <div class="step-col fade-up">
+        <div class="step-circle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect width="15" height="15" x="2" y="3" rx="2"/><polygon points="17 9 21 5 21 19 17 15"/></svg>
+          <span class="step-num">4</span>
+        </div>
+        <div><h4>Vídeo</h4><p>Renderização automática em Full HD 1080×1920</p></div>
+      </div>
+      <div class="step-col fade-up">
+        <div class="step-circle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span class="step-num">5</span>
+        </div>
+        <div><h4>Publicação</h4><p>Publicação automática no YouTube e TikTok</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Recursos -->
+<section id="recursos">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-badge">Recursos</div>
+      <h2 class="section-title">Tudo que você precisa para<br>criar conteúdo escalável</h2>
+      <p class="section-subtitle">Ferramentas de IA integradas para cada etapa do processo de criação de vídeo.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card fade-up">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+        <h3>Geração de Roteiros</h3>
+        <p>Groq LLM gera 3 variações de roteiro por solicitação. Escolha a melhor versão e edite antes de produzir o vídeo.</p>
+      </div>
+      <div class="feature-card fade-up">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></div>
+        <h3>Narração por IA</h3>
+        <p>XTTS v2 para clonagem de voz com qualidade natural. Alternativa via Edge TTS para geração instantânea sem configuração.</p>
+      </div>
+      <div class="feature-card fade-up">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect width="15" height="15" x="2" y="3" rx="2"/><polygon points="17 9 21 5 21 19 17 15"/></svg></div>
+        <h3>Vídeo Automático Full HD</h3>
+        <p>Renderização 1080×1920 com FFmpeg. Suporte a trilha sonora, logo personalizado, legenda e intro/outro.</p>
+      </div>
+      <div class="feature-card fade-up">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+        <h3>Publicação Automatizada</h3>
+        <p>Publique direto no YouTube e TikTok com título, descrição e tags gerados pela IA. Sem sair da plataforma.</p>
+      </div>
+      <div class="feature-card fade-up">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+        <h3>Analytics de Desempenho</h3>
+        <p>Acompanhe views, engajamento, CTR e retenção de audiência. Dados atualizados automaticamente a cada 6 horas.</p>
+      </div>
+      <div class="feature-card fade-up">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></div>
+        <h3>Pipeline Autônomo</h3>
+        <p>Identifica tendências virais e transforma automaticamente em vídeo publicado, sem nenhuma intervenção manual.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Planos -->
+<section id="planos">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-badge">Planos</div>
+      <h2 class="section-title">Escolha o plano ideal<br>para o seu crescimento</h2>
+      <p class="section-subtitle">Comece gratuitamente e faça upgrade quando precisar de mais capacidade.</p>
+    </div>
+    <div class="pricing-grid">
+      <!-- Free -->
+      <div class="plan-card fade-up">
+        <div class="plan-name">Free</div>
+        <div class="plan-tagline">Para experimentar a plataforma</div>
+        <div class="plan-price"><span class="plan-amount">Grátis</span></div>
+        <div class="plan-divider"></div>
+        <ul class="plan-features">
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>5 vídeos por mês</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Geração de roteiros com IA</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Narração automática</li>
+          <li class="off"><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Marca d'água nos vídeos</li>
+          <li class="off"><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Publicação automática</li>
+        </ul>
+        <a href="/register" class="btn btn-secondary btn-lg plan-cta">Começar Grátis</a>
+      </div>
+      <!-- Starter -->
+      <div class="plan-card popular fade-up">
+        <div class="popular-badge">Mais Popular</div>
+        <div class="plan-name">Starter</div>
+        <div class="plan-tagline">Para criadores em crescimento</div>
+        <div class="plan-price"><span class="plan-currency">R$</span><span class="plan-amount">47</span><span class="plan-period">/mês</span></div>
+        <div class="plan-divider"></div>
+        <ul class="plan-features">
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>100 vídeos por mês</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Sem marca d'água</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Publicação no YouTube</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Analytics básicos</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Clonagem de voz</li>
+        </ul>
+        <a href="/register" class="btn btn-primary btn-lg plan-cta">Assinar Starter</a>
+      </div>
+      <!-- Pro -->
+      <div class="plan-card fade-up">
+        <div class="plan-name">Pro</div>
+        <div class="plan-tagline">Para criadores profissionais</div>
+        <div class="plan-price"><span class="plan-currency">R$</span><span class="plan-amount">97</span><span class="plan-period">/mês</span></div>
+        <div class="plan-divider"></div>
+        <ul class="plan-features">
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Vídeos ilimitados</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>YouTube + TikTok</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Analytics avançados</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Pipeline autônomo</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Suporte prioritário</li>
+        </ul>
+        <a href="/register" class="btn btn-secondary btn-lg plan-cta">Assinar Pro</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-badge">FAQ</div>
+      <h2 class="section-title">Perguntas frequentes</h2>
+      <p class="section-subtitle">Tudo que você precisa saber sobre o Video AI Generator.</p>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item">
+        <button class="faq-q">Como funciona a geração de vídeos?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <div class="faq-a"><div class="faq-a-inner">Você informa o tema do vídeo e nossa IA gera 3 opções de roteiro para escolher. Após a seleção, o sistema cria a narração automaticamente, renderiza o vídeo em Full HD (1080×1920) e disponibiliza para download ou publicação direta. Todo o processo leva de 2 a 5 minutos.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q">Posso usar minha própria voz nas narrações?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <div class="faq-a"><div class="faq-a-inner">Sim! A plataforma suporta clonagem de voz com XTTS v2. Faça upload de uma amostra de voz de no mínimo 30 segundos e a IA replicará sua voz nas narrações futuras. Disponível nos planos Starter e Pro.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q">Quais redes sociais são suportadas?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <div class="faq-a"><div class="faq-a-inner">Atualmente suportamos publicação direta no YouTube (Shorts e vídeos normais) e TikTok. A integração usa OAuth 2.0 oficial de cada plataforma, garantindo segurança total. Mais redes estão sendo adicionadas.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q">Existe período de teste gratuito?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <div class="faq-a"><div class="faq-a-inner">Sim! O plano Free permite criar até 5 vídeos por mês gratuitamente, sem necessidade de cartão de crédito. É a forma ideal de experimentar antes de decidir pelo plano pago. Vídeos no plano Free incluem marca d'água.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q">Posso cancelar a assinatura a qualquer momento?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <div class="faq-a"><div class="faq-a-inner">Sim, sem fidelidade. Cancele a assinatura a qualquer momento pelo painel da plataforma. O acesso aos recursos pagos permanece até o fim do período já pago. Não há taxas de cancelamento.</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q">Os dados do meu canal ficam seguros?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <div class="faq-a"><div class="faq-a-inner">Totalmente. Nunca compartilhamos seus dados com terceiros para fins comerciais. Os tokens OAuth são armazenados com segurança e usados apenas para buscar analytics em seu nome. Você pode revogar o acesso a qualquer momento.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Contato -->
+<section id="contato">
+  <div class="container">
+    <div class="contact-grid">
+      <div class="contact-info">
+        <div class="section-badge">Contato</div>
+        <h3>Entre em contato</h3>
+        <p>Tem alguma dúvida, sugestão ou precisa de suporte? Estamos aqui para ajudar. Respondemos em até 24 horas úteis.</p>
+        <div class="cdetail">
+          <div class="cdetail-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></div>
+          <div class="cdetail-text">E-mail: <a href="mailto:ferreira.cm047@gmail.com">ferreira.cm047@gmail.com</a></div>
+        </div>
+        <div class="cdetail">
+          <div class="cdetail-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+          <div class="cdetail-text">Atendimento: Segunda a sexta, 9h–18h (BRT)</div>
+        </div>
+      </div>
+      <div>
+        <form class="contact-form" id="contactForm">
+          <div id="formFields">
+            <div class="form-group">
+              <label class="form-label" for="nome">Nome completo</label>
+              <input class="form-input" type="text" id="nome" placeholder="Seu nome" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="email">E-mail</label>
+              <input class="form-input" type="email" id="cemail" placeholder="seu@email.com" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mensagem">Mensagem</label>
+              <textarea class="form-input" id="mensagem" rows="4" placeholder="Como podemos ajudar?" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Enviar Mensagem</button>
+          </div>
+          <div class="form-success" id="formSuccess">
+            <div class="success-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <h4>Mensagem enviada!</h4>
+            <p>Obrigado pelo contato. Responderemos em até 24 horas.</p>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <div class="footer-logo-wrap">
+          <div class="nav-logo-icon">🎬</div>
+          <span class="footer-brand-name">Video AI Generator</span>
+        </div>
+        <p>Plataforma de criação automatizada de vídeos com inteligência artificial. Transforme ideias em conteúdo pronto para publicação.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Produto</h4>
+        <a href="#recursos">Recursos</a>
+        <a href="#planos">Planos e Preços</a>
+        <a href="#como-funciona">Como Funciona</a>
+        <a href="/app">Acessar Plataforma</a>
+      </div>
+      <div class="footer-col">
+        <h4>Conta</h4>
+        <a href="/auth/login?next=/app">Entrar</a>
+        <a href="/register">Criar Conta</a>
+        <a href="/app">Dashboard</a>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <a href="/terms">Termos de Uso</a>
+        <a href="/privacy">Política de Privacidade</a>
+        <a href="/cookies">Política de Cookies</a>
+        <a href="#contato">Contato</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span class="footer-copy">© 2025 Video AI Generator. Todos os direitos reservados.</span>
+      <div class="footer-legal">
+        <a href="/terms">Termos</a>
+        <a href="/privacy">Privacidade</a>
+        <a href="/cookies">Cookies</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Cookie banner -->
+<div id="cookie-banner">
+  <span class="cookie-text">Utilizamos cookies para melhorar sua experiência. Ao continuar, você concorda com nossa <a href="/cookies">Política de Cookies</a> e <a href="/privacy">Política de Privacidade</a>.</span>
+  <div class="cookie-actions">
+    <button class="btn btn-secondary" onclick="dismissCookies()" style="padding:8px 16px;font-size:13px;">Rejeitar</button>
+    <button class="btn btn-primary" onclick="acceptCookies()" style="padding:8px 16px;font-size:13px;">Aceitar Todos</button>
+  </div>
+</div>
+
+<script>
+  // Mobile menu
+  const menuBtn = document.getElementById('menuBtn');
+  const mobileMenu = document.getElementById('mobileMenu');
+  menuBtn.addEventListener('click', () => mobileMenu.classList.toggle('open'));
+  function closeMobile() { mobileMenu.classList.remove('open'); }
+
+  // FAQ accordion
+  document.querySelectorAll('.faq-q').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = btn.closest('.faq-item');
+      const answer = item.querySelector('.faq-a');
+      const isOpen = item.classList.contains('open');
+      document.querySelectorAll('.faq-item').forEach(i => {
+        i.classList.remove('open');
+        i.querySelector('.faq-a').style.maxHeight = '0';
+      });
+      if (!isOpen) {
+        item.classList.add('open');
+        answer.style.maxHeight = answer.scrollHeight + 'px';
+      }
+    });
+  });
+
+  // Scroll animations
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.fade-up').forEach(el => obs.observe(el));
+
+  // Contact form
+  document.getElementById('contactForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    document.getElementById('formFields').style.display = 'none';
+    document.getElementById('formSuccess').style.display = 'block';
+  });
+
+  // Cookie banner
+  function acceptCookies() {
+    localStorage.setItem('cookies_v1', 'accepted');
+    document.getElementById('cookie-banner').classList.remove('visible');
+  }
+  function dismissCookies() {
+    localStorage.setItem('cookies_v1', 'dismissed');
+    document.getElementById('cookie-banner').classList.remove('visible');
+  }
+  if (!localStorage.getItem('cookies_v1')) {
+    setTimeout(() => document.getElementById('cookie-banner').classList.add('visible'), 1200);
+  }
+</script>
+</body>
+</html>

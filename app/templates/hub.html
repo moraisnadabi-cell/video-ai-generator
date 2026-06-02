@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>AI Intelligence Hub</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{--bg:#08080f;--surface:rgba(255,255,255,.05);--surface2:rgba(255,255,255,.08);
+      --border:rgba(255,255,255,.10);--accent:#FFD700;--accent2:#FF6B35;
+      --text:#e8e8f0;--muted:#7070a0;--radius:16px}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+      background:var(--bg);color:var(--text);min-height:100vh;
+      background-image:
+        radial-gradient(ellipse at 0% 0%,rgba(255,215,0,.07) 0%,transparent 45%),
+        radial-gradient(ellipse at 100% 100%,rgba(192,132,252,.06) 0%,transparent 45%),
+        radial-gradient(ellipse at 50% 50%,rgba(96,165,250,.04) 0%,transparent 60%)}
+    .page{max-width:1100px;margin:0 auto;padding:48px 20px 80px}
+
+    /* Hero */
+    .hero{text-align:center;margin-bottom:52px}
+    .hero-badge{display:inline-block;padding:5px 14px;background:rgba(255,215,0,.12);
+      border:1px solid rgba(255,215,0,.25);border-radius:20px;
+      font-size:12px;font-weight:600;color:var(--accent);letter-spacing:.5px;margin-bottom:20px}
+    .hero h1{font-size:42px;font-weight:900;line-height:1.15;margin-bottom:16px;
+      background:linear-gradient(135deg,#fff 40%,var(--accent) 70%,#FF6B35);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .hero p{font-size:16px;color:var(--muted);max-width:520px;margin:0 auto 28px;line-height:1.6}
+    .hero-stats{display:flex;justify-content:center;gap:32px;flex-wrap:wrap}
+    .hero-stat{text-align:center}
+    .hero-stat-val{font-size:26px;font-weight:800;
+      background:linear-gradient(135deg,var(--accent),var(--accent2));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .hero-stat-lbl{font-size:11px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-top:2px}
+
+    /* Section label */
+    .section-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;
+      letter-spacing:.8px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+    .section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+
+    /* Hub cards grid */
+    .hub-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:40px}
+    @media(max-width:900px){.hub-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:560px){.hub-grid{grid-template-columns:1fr}}
+
+    .hub-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+      padding:24px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;text-decoration:none;display:block}
+    .hub-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .2s;border-radius:var(--radius)}
+    .hub-card:hover{border-color:rgba(255,255,255,.2);transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.4)}
+    .hub-card:hover::before{opacity:1}
+
+    .hub-card.yellow::before{background:linear-gradient(135deg,rgba(255,215,0,.06),rgba(255,107,53,.04))}
+    .hub-card.blue::before{background:rgba(96,165,250,.05)}
+    .hub-card.green::before{background:rgba(52,211,153,.05)}
+    .hub-card.purple::before{background:rgba(192,132,252,.05)}
+    .hub-card.pink::before{background:rgba(251,113,133,.05)}
+    .hub-card.orange::before{background:rgba(251,146,60,.05)}
+
+    .card-phase{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;
+      margin-bottom:12px;opacity:.7}
+    .yellow .card-phase{color:var(--accent)}
+    .blue .card-phase{color:#60a5fa}
+    .green .card-phase{color:#34d399}
+    .purple .card-phase{color:#c084fc}
+    .pink .card-phase{color:#fb7185}
+    .orange .card-phase{color:#fb923c}
+
+    .card-icon{font-size:32px;margin-bottom:12px;line-height:1}
+    .card-title{font-size:16px;font-weight:800;color:var(--text);margin-bottom:6px}
+    .card-desc{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:16px}
+    .card-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+    .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;
+      background:rgba(255,255,255,.07);color:var(--muted)}
+    .card-cta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;
+      padding:7px 14px;border-radius:8px;transition:opacity .15s}
+    .card-cta:hover{opacity:.85}
+    .yellow .card-cta{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000}
+    .blue .card-cta{background:linear-gradient(135deg,#60a5fa,#a78bfa);color:#000}
+    .green .card-cta{background:linear-gradient(135deg,#34d399,#fbbf24);color:#000}
+    .purple .card-cta{background:linear-gradient(135deg,#c084fc,#60a5fa);color:#000}
+    .pink .card-cta{background:linear-gradient(135deg,#fb7185,#f472b6);color:#000}
+    .orange .card-cta{background:linear-gradient(135deg,#fb923c,#fbbf24);color:#000}
+
+    /* Core tools row */
+    .tools-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:40px}
+    @media(max-width:700px){.tools-grid{grid-template-columns:repeat(2,1fr)}}
+    .tool-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+      padding:16px;text-align:center;text-decoration:none;transition:all .2s;display:block}
+    .tool-card:hover{border-color:rgba(255,255,255,.2);background:var(--surface2)}
+    .tool-icon{font-size:24px;margin-bottom:8px}
+    .tool-name{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
+    .tool-desc{font-size:11px;color:var(--muted)}
+
+    /* User bar */
+    .user-bar{display:flex;align-items:center;justify-content:space-between;
+      background:var(--surface);border:1px solid var(--border);border-radius:12px;
+      padding:12px 20px;margin-bottom:40px;flex-wrap:wrap;gap:10px}
+    .user-info{display:flex;align-items:center;gap:10px}
+    .user-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#000}
+    .user-name{font-size:13px;font-weight:600;color:var(--text)}
+    .user-role{font-size:11px;color:var(--muted)}
+    .user-actions{display:flex;gap:8px}
+    .btn-sm{padding:6px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;
+      border:none;text-decoration:none;transition:opacity .15s;display:inline-flex;align-items:center;gap:5px}
+    .btn-sm:hover{opacity:.85}
+    .btn-ghost{background:rgba(255,255,255,.07);border:1px solid var(--border);color:var(--text)}
+    .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000;font-weight:700}
+    .hidden{display:none!important}
+
+    /* Status bar */
+    .status-bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:48px}
+    .status-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;
+      border-radius:20px;font-size:11px;font-weight:600;background:rgba(74,222,128,.1);
+      border:1px solid rgba(74,222,128,.2);color:#4ade80}
+    .dot{width:6px;height:6px;border-radius:50%;background:#4ade80;
+      animation:pulse 2s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- User bar -->
+  <div class="user-bar">
+    <div class="user-info">
+      <div class="user-avatar" id="userInitial">?</div>
+      <div>
+        <div class="user-name" id="userName">Carregando...</div>
+        <div class="user-role" id="userRole">—</div>
+      </div>
+    </div>
+    <div class="user-actions">
+      <a href="/dashboard" class="btn-sm btn-ghost">📊 Dashboard</a>
+      <a href="/admin" class="btn-sm btn-ghost hidden" id="adminBtn">🔑 Admin</a>
+      <a href="/auth/login" class="btn-sm btn-ghost" id="loginBtn" style="display:none">Entrar</a>
+      <button class="btn-sm btn-ghost" onclick="logout()" id="logoutBtn">Sair</button>
+    </div>
+  </div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-badge">🧠 AI INTELLIGENCE HUB</div>
+    <h1>Cognitive Infrastructure</h1>
+    <p>Plataforma completa de inteligência artificial — da geração de vídeos à coordenação cognitiva global.</p>
+    <div class="status-bar">
+      <div class="status-pill"><div class="dot"></div>Video Generator</div>
+      <div class="status-pill"><div class="dot"></div>Economy Engine</div>
+      <div class="status-pill"><div class="dot"></div>Research System</div>
+      <div class="status-pill"><div class="dot"></div>World Model</div>
+      <div class="status-pill"><div class="dot"></div>Business Intel</div>
+      <div class="status-pill"><div class="dot"></div>Enterprise Layer</div>
+      <div class="status-pill"><div class="dot"></div>Global Mesh</div>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat"><div class="hero-stat-val">21</div><div class="hero-stat-lbl">Phases</div></div>
+      <div class="hero-stat"><div class="hero-stat-val">200+</div><div class="hero-stat-lbl">AI Endpoints</div></div>
+      <div class="hero-stat"><div class="hero-stat-val">7</div><div class="hero-stat-lbl">Painéis ativos</div></div>
+    </div>
+  </div>
+
+  <!-- AI Phases -->
+  <div class="section-label">Fases Cognitivas</div>
+  <div class="hub-grid">
+
+    <a href="/economy" class="hub-card yellow">
+      <div class="card-phase">Phase 16</div>
+      <div class="card-icon">⚙️</div>
+      <div class="card-title">Cognitive Economy</div>
+      <div class="card-desc">Marketplace de recursos, negociações, budget management e strategic scoring para orquestração inteligente.</div>
+      <div class="card-tags"><span class="tag">Marketplace</span><span class="tag">Negotiation</span><span class="tag">Budget</span><span class="tag">Strategy</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/research-panel" class="hub-card blue">
+      <div class="card-phase">Phase 17</div>
+      <div class="card-icon">🔬</div>
+      <div class="card-title">Research & Hypothesis</div>
+      <div class="card-desc">Geração autônoma de hipóteses, experimentos, discovery engine, análise causal e otimização recursiva.</div>
+      <div class="card-tags"><span class="tag">Hypotheses</span><span class="tag">Experiments</span><span class="tag">Discovery</span><span class="tag">Causal</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/insights" class="hub-card green">
+      <div class="card-phase">Phase 18 + 19</div>
+      <div class="card-icon">🌍</div>
+      <div class="card-title">Insights Intelligence</div>
+      <div class="card-desc">Simulação de audiência, modelagem de criadores, tendências de mercado, PMF, funil e estratégia de marca.</div>
+      <div class="card-tags"><span class="tag">World Model</span><span class="tag">Audience</span><span class="tag">Business Intel</span><span class="tag">PMF</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/enterprise-panel" class="hub-card purple">
+      <div class="card-phase">Phase 20 + 21</div>
+      <div class="card-icon">🏢</div>
+      <div class="card-title">Enterprise & Global Mesh</div>
+      <div class="card-desc">Orquestração multi-empresa, governança cognitiva, decisão executiva distribuída e infraestrutura global.</div>
+      <div class="card-tags"><span class="tag">Enterprise</span><span class="tag">Governance</span><span class="tag">Global Mesh</span><span class="tag">Resilience</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/" class="hub-card orange">
+      <div class="card-phase">Core Product</div>
+      <div class="card-icon">🎬</div>
+      <div class="card-title">Video AI Generator</div>
+      <div class="card-desc">Gera vídeos verticais para TikTok, Reels e Shorts com IA — roteiro, narração, legenda e renderização.</div>
+      <div class="card-tags"><span class="tag">TikTok</span><span class="tag">Reels</span><span class="tag">Shorts</span><span class="tag">Voice Clone</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/pipeline" class="hub-card orange">
+      <div class="card-phase">Autonomous</div>
+      <div class="card-icon">🤖</div>
+      <div class="card-title">Pipeline Autônomo</div>
+      <div class="card-desc">Ciclo completo sem intervenção: detecta tendência → gera script → cria vídeo → publica → aprende.</div>
+      <div class="card-tags"><span class="tag">Auto-pilot</span><span class="tag">Groq</span><span class="tag">YouTube</span><span class="tag">Learn</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/factory" class="hub-card yellow">
+      <div class="card-phase">Channel Factory</div>
+      <div class="card-icon">🏭</div>
+      <div class="card-title">Channel Factory</div>
+      <div class="card-desc">Produção em série automática: defina um nicho e a cadência — a fábrica cria vídeos em lote, evita repetição e publica sozinha.</div>
+      <div class="card-tags"><span class="tag">Série</span><span class="tag">Cadência</span><span class="tag">Anti-repetição</span><span class="tag">COGS ~0</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/developer" class="hub-card green">
+      <div class="card-phase">White-label</div>
+      <div class="card-icon">🔑</div>
+      <div class="card-title">Portal do Desenvolvedor</div>
+      <div class="card-desc">API white-label para agências: gere chaves, defina a marca que aparece nos vídeos e revenda a geração por IA aos seus clientes.</div>
+      <div class="card-tags"><span class="tag">API</span><span class="tag">White-label</span><span class="tag">B2B</span><span class="tag">Revenda</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/channel-intelligence" class="hub-card blue">
+      <div class="card-phase">Channel Agent</div>
+      <div class="card-icon">🤖</div>
+      <div class="card-title">Channel Intelligence</div>
+      <div class="card-desc">Agente de IA aprende com os dados do canal e gera insights, padrões, recomendações e análises em português.</div>
+      <div class="card-tags"><span class="tag">YouTube</span><span class="tag">TikTok</span><span class="tag">AI Insights</span><span class="tag">Groq</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+    <a href="/dashboard" class="hub-card pink">
+      <div class="card-phase">Analytics</div>
+      <div class="card-icon">📊</div>
+      <div class="card-title">Dashboard</div>
+      <div class="card-desc">Estatísticas de vídeos gerados, distribuição de estilos, tópicos mais usados e métricas de performance.</div>
+      <div class="card-tags"><span class="tag">Stats</span><span class="tag">Charts</span><span class="tag">History</span></div>
+      <span class="card-cta">Abrir →</span>
+    </a>
+
+  </div>
+
+  <!-- Tools -->
+  <div class="section-label">Ferramentas</div>
+  <div class="tools-grid">
+    <a href="/video/gallery" class="tool-card">
+      <div class="tool-icon">🖼️</div>
+      <div class="tool-name">Galeria</div>
+      <div class="tool-desc">Vídeos gerados</div>
+    </a>
+    <a href="/batch" class="tool-card">
+      <div class="tool-icon">⚡</div>
+      <div class="tool-name">Batch</div>
+      <div class="tool-desc">Geração em lote</div>
+    </a>
+    <a href="/health" class="tool-card">
+      <div class="tool-icon">💚</div>
+      <div class="tool-name">Status</div>
+      <div class="tool-desc">Saúde do sistema</div>
+    </a>
+    <a href="/admin" class="tool-card hidden" id="adminTool">
+      <div class="tool-icon">🔑</div>
+      <div class="tool-name">Admin</div>
+      <div class="tool-desc">Painel administrativo</div>
+    </a>
+  </div>
+
+</div>
+
+<script>
+async function loadUser(){
+  try{
+    const r=await fetch('/auth/me',{credentials:'include'});
+    if(!r.ok)return;
+    const u=await r.json();
+    document.getElementById('userInitial').textContent=(u.name||u.email||'?')[0].toUpperCase();
+    document.getElementById('userName').textContent=u.name||u.email||'Usuário';
+    document.getElementById('userRole').textContent=u.role==='admin'?'👑 Admin':'Usuário';
+    if(u.role==='admin'){
+      document.getElementById('adminBtn').classList.remove('hidden');
+      document.getElementById('adminTool').classList.remove('hidden');
+    }
+  }catch(e){
+    document.getElementById('userName').textContent='Não autenticado';
+    document.getElementById('logoutBtn').style.display='none';
+    document.getElementById('loginBtn').style.display='';
+  }
+}
+
+async function logout(){
+  await fetch('/auth/logout',{method:'POST',credentials:'include'});
+  window.location.href='/auth/login';
+}
+
+loadUser();
+</script>
+</body>
+</html>

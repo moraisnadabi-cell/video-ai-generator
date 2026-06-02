@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vendas com IA — Como Fechar Mais Negócios em Metade do Tempo</title>
+<meta name="description" content="O guia com 50 prompts prontos para usar IA em cada etapa da venda. Da prospecção ao fechamento.">
+<style>
+  :root{--gold:#C8A100;--gold-lt:#FFD700;--dark:#1a1a2e;--ink:#222;--muted:#666;--bg:#fafaf8;--white:#fff;--card:#f5f2e8;--red:#e03030;--green:#1a7a3c}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Georgia',serif;color:var(--ink);background:var(--bg);line-height:1.7}
+  .sans{font-family:'Arial',sans-serif}
+  .hero{background:var(--dark);padding:70px 20px 60px;text-align:center}
+  .hero .eyebrow{font-family:Arial,sans-serif;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--gold);margin-bottom:20px}
+  .hero h1{font-family:Impact,'Arial Black',sans-serif;font-size:clamp(36px,6vw,68px);color:#fff;line-height:1.05;margin-bottom:16px}
+  .hero h1 span{color:var(--gold-lt)}
+  .hero .sub{font-size:clamp(16px,2.5vw,22px);color:#ccc;max-width:620px;margin:0 auto 36px;font-style:italic}
+  .hero-rule{width:80px;height:3px;background:var(--gold);margin:0 auto 36px}
+  .btn-hero{display:inline-block;background:var(--gold);color:var(--dark);font-family:Arial,sans-serif;font-size:18px;font-weight:900;padding:18px 44px;border-radius:4px;text-decoration:none;text-transform:uppercase;letter-spacing:1px;transition:.2s}
+  .btn-hero:hover{background:var(--gold-lt);transform:translateY(-2px)}
+  .hero .price-hint{color:#aaa;font-family:Arial,sans-serif;font-size:14px;margin-top:16px}
+  .hero .price-hint strong{color:var(--gold-lt);font-size:22px}
+  .section{padding:64px 20px;max-width:780px;margin:0 auto}
+  .section-wide{padding:64px 20px;max-width:980px;margin:0 auto}
+  h2{font-family:Impact,'Arial Black',sans-serif;font-size:clamp(26px,4vw,42px);color:var(--dark);line-height:1.15;margin-bottom:14px}
+  h2 span{color:var(--gold)}
+  h3{font-family:Arial,sans-serif;font-size:20px;color:var(--dark);font-weight:700;margin-bottom:10px}
+  p{margin-bottom:16px;font-size:17px}
+  .lead{font-size:19px;color:#444;margin-bottom:24px}
+  .pain{background:#fff3f3;border-left:4px solid var(--red);padding:24px 28px;border-radius:0 8px 8px 0;margin:28px 0}
+  .pain p{margin:0;font-size:17px}
+  .checklist{list-style:none;padding:0;margin:0}
+  .checklist li{padding:10px 0 10px 38px;position:relative;font-size:17px;border-bottom:1px solid #eee}
+  .checklist li:last-child{border-bottom:none}
+  .checklist li::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:900;font-size:20px;font-family:Arial}
+  .xlist{list-style:none;padding:0;margin:0}
+  .xlist li{padding:8px 0 8px 34px;position:relative;font-size:17px;color:#555}
+  .xlist li::before{content:"✗";position:absolute;left:0;color:var(--red);font-weight:900;font-size:18px;font-family:Arial}
+  .chapters{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:28px 0}
+  .ch{background:#fff;border:1px solid #e0dcc8;border-radius:10px;padding:20px 22px}
+  .ch .num{font-family:Arial,sans-serif;font-size:12px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+  .ch .title{font-family:Arial,sans-serif;font-size:15px;font-weight:700;color:var(--dark);margin-bottom:6px}
+  .ch .desc{font-size:14px;color:var(--muted);line-height:1.5}
+  .prompt-preview{background:var(--card);border:1px solid #d4c87a;border-left:4px solid var(--gold);border-radius:0 10px 10px 0;padding:22px 24px;margin:24px 0;font-size:15px;font-family:Arial,sans-serif}
+  .prompt-preview .label{font-size:11px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+  .prompt-preview p{font-size:15px;margin:0;color:#444;font-family:Georgia,serif}
+  .prompt-preview .fill{color:var(--gold);font-weight:700}
+  .bonus{background:var(--dark);color:#fff;padding:32px 36px;border-radius:12px;margin:32px 0;text-align:center}
+  .bonus .b-icon{font-size:40px;margin-bottom:12px}
+  .bonus h3{color:var(--gold-lt);font-size:22px;margin-bottom:8px}
+  .bonus p{color:#ccc;font-size:16px;margin:0}
+  .guarantee{background:#f0fff4;border:2px solid var(--green);border-radius:12px;padding:36px;text-align:center;margin:40px 0}
+  .guarantee .g-icon{font-size:52px;margin-bottom:16px}
+  .guarantee h3{color:var(--green);font-size:24px;margin-bottom:10px;font-family:Arial,sans-serif;font-weight:900}
+  .guarantee p{font-size:16px;color:#333;max-width:520px;margin:0 auto}
+  .price-box{background:#fff;border:3px solid var(--gold);border-radius:16px;padding:48px 36px;text-align:center;max-width:480px;margin:0 auto 40px;box-shadow:0 8px 40px rgba(200,161,0,.15)}
+  .price-box .from{font-family:Arial,sans-serif;font-size:14px;color:var(--muted);text-decoration:line-through;margin-bottom:4px}
+  .price-box .price{font-family:Impact,'Arial Black',sans-serif;font-size:72px;color:var(--gold);line-height:1;margin-bottom:4px}
+  .price-box .price-sub{font-family:Arial,sans-serif;font-size:15px;color:var(--muted);margin-bottom:28px}
+  .price-box .includes{font-family:Arial,sans-serif;font-size:14px;color:#555;margin:20px 0 28px;text-align:left;line-height:2}
+  .price-box .includes strong{color:var(--dark)}
+  .btn-buy{display:block;background:var(--gold);color:var(--dark);font-family:Arial,sans-serif;font-size:20px;font-weight:900;padding:20px;border-radius:6px;text-decoration:none;text-transform:uppercase;letter-spacing:1px;transition:.2s;border:none;cursor:pointer;width:100%}
+  .btn-buy:hover{background:var(--gold-lt);transform:translateY(-2px)}
+  .price-box .safe{font-family:Arial,sans-serif;font-size:12px;color:var(--muted);margin-top:16px}
+  .urgency{background:#fff8e6;border:1px solid var(--gold);border-radius:8px;padding:18px 24px;text-align:center;font-family:Arial,sans-serif;font-size:15px;color:#7a5c00;margin-bottom:32px}
+  .urgency strong{font-weight:900}
+  .faq-item{border-bottom:1px solid #ddd;padding:18px 0}
+  .faq-item:last-child{border-bottom:none}
+  .faq-q{font-family:Arial,sans-serif;font-weight:700;font-size:16px;color:var(--dark);margin-bottom:8px}
+  .faq-a{font-size:16px;color:#444}
+  footer{background:var(--dark);color:#888;text-align:center;padding:32px 20px;font-family:Arial,sans-serif;font-size:13px}
+  .divider{width:60px;height:3px;background:var(--gold);margin:0 auto 32px}
+  .divider-left{width:60px;height:3px;background:var(--gold);margin:0 0 32px}
+  .bg-white{background:#fff}
+  .bg-dark2{background:#f0ede0}
+  @media(max-width:600px){.hero{padding:50px 16px 44px}.section,.section-wide{padding:48px 16px}.price-box{padding:32px 20px}.price-box .price{font-size:56px}}
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <p class="eyebrow">Novo Ebook — Edição 2026</p>
+  <h1>Vendas com IA:<br><span>Feche mais negócios<br>em metade do tempo</span></h1>
+  <div class="hero-rule"></div>
+  <p class="sub">O guia prático com 50 prompts prontos para usar inteligência artificial em cada etapa da venda — da prospecção ao fechamento.</p>
+  <a href="#comprar" class="btn-hero">Quero o guia agora</a>
+  <p class="price-hint">Apenas <strong>R$ 37</strong> — acesso imediato ao PDF</p>
+</section>
+
+<div class="bg-white">
+<div class="section">
+  <div class="divider-left"></div>
+  <h2>O vendedor médio gasta só <span>1/3 do dia</span> realmente vendendo</h2>
+  <p class="lead">O resto evapora em tarefas que não fecham negócio nenhum.</p>
+  <div class="pain"><p>Pesquisar o cliente antes da ligação. Escrever a quinta versão do mesmo e-mail. Montar proposta. Pensar em como responder aquela objeção difícil. Fazer follow-up sem parecer chato...</p></div>
+  <p>Essas tarefas são necessárias — mas elas não fecham negócio. Elas só <em>preparam o terreno</em>.</p>
+  <p>É exatamente aí que a inteligência artificial muda o jogo: <strong>ela assume o trabalho de preparação e te devolve horas para vender.</strong></p>
+  <p>Se você recupera duas horas por dia, são <strong>40 horas por mês</strong>. É como ganhar uma semana inteira de vendas extra — sem trabalhar nenhum minuto a mais.</p>
+</div>
+</div>
+
+<div class="bg-dark2">
+<div class="section">
+  <div class="divider-left"></div>
+  <h2>Este guia é para você se...</h2><br>
+  <ul class="checklist">
+    <li>Você é vendedor, SDR, representante ou dono de negócio que vende</li>
+    <li>Perde tempo escrevendo e-mails, mensagens e propostas do zero toda semana</li>
+    <li>Quer fazer follow-up com mais profissionais sem parecer aquele chato</li>
+    <li>Ouve objeções e trava sem saber a melhor resposta</li>
+    <li>Já ouviu falar de IA mas nunca usou de verdade nas vendas</li>
+    <li>Quer um atalho prático — não mais teoria</li>
+  </ul>
+  <br><br>
+  <h2>NÃO é para você se...</h2><br>
+  <ul class="xlist">
+    <li>Você já usa IA no dia a dia de vendas e quer algo avançado</li>
+    <li>Está procurando um curso longo com certificado</li>
+    <li>Quer uma solução mágica que vende sem esforço nenhum</li>
+  </ul>
+</div>
+</div>
+
+<div class="bg-white">
+<div class="section-wide">
+  <div style="max-width:780px;margin:0 auto">
+    <div class="divider-left"></div>
+    <h2>O que você vai <span>dominar</span></h2>
+    <p class="lead">Cada capítulo cobre uma etapa real do seu funil — com prompts prontos para usar hoje.</p>
+  </div>
+  <div class="chapters">
+    <div class="ch"><div class="num">Cap. 1</div><div class="title">Seu assistente de vendas em 10 min</div><div class="desc">Qual IA usar, como falar com ela e a fórmula C.T.R.O. que garante boas respostas toda vez.</div></div>
+    <div class="ch"><div class="num">Cap. 2</div><div class="title">Prospecção que funciona</div><div class="desc">Pesquise qualquer empresa em segundos, identifique gatilhos de compra e crie perguntas de descoberta.</div></div>
+    <div class="ch"><div class="num">Cap. 3</div><div class="title">Primeira abordagem</div><div class="desc">Mensagens de WhatsApp, e-mail e LinkedIn que realmente recebem resposta — com modelos prontos.</div></div>
+    <div class="ch"><div class="num">Cap. 4</div><div class="title">Follow-up que converte</div><div class="desc">Cadência de 5 toques que traz valor a cada contato. Sem parecer chato, sem "e aí, decidiu?".</div></div>
+    <div class="ch"><div class="num">Cap. 5</div><div class="title">Qualificação e descoberta</div><div class="desc">Roteiro para revelar orçamento e urgência — e resumir reuniões em segundos.</div></div>
+    <div class="ch"><div class="num">Cap. 6</div><div class="title">Propostas em minutos</div><div class="desc">Da conversa à proposta no mesmo dia. Mais a tática das 3 opções que elimina o "não".</div></div>
+    <div class="ch"><div class="num">Cap. 7</div><div class="title">Quebrando objeções</div><div class="desc">Respostas prontas para "está caro", "vou pensar", "preciso falar com meu sócio" e mais 4.</div></div>
+    <div class="ch"><div class="num">Cap. 8</div><div class="title">Social selling</div><div class="desc">Calendário de posts que atrai cliente sem você precisar perseguir ninguém.</div></div>
+    <div class="ch"><div class="num">Cap. 9</div><div class="title">Fechamento e pós-venda</div><div class="desc">Prepare a reunião de fechamento e transforme cada cliente numa fonte de indicações.</div></div>
+  </div>
+</div>
+</div>
+
+<div class="bg-dark2">
+<div class="section">
+  <div class="divider-left"></div>
+  <h2>Cada capítulo entrega <span>prompts prontos</span></h2>
+  <p class="lead">Sem inventar nada do zero. Você copia, troca os dados do cliente e usa.</p>
+  <div class="prompt-preview">
+    <div class="label">Exemplo — Prompt de abordagem (WhatsApp)</div>
+    <p>"Vendo <span class="fill">[SEU PRODUTO]</span> para <span class="fill">[CLIENTE IDEAL]</span>. Escreva 3 mensagens de WhatsApp para um lead frio. Máximo 4 linhas. Comece pela dor. Tom humano, sem 'espero que esteja bem'. Termine com pergunta leve."</p>
+  </div>
+  <div class="prompt-preview">
+    <div class="label">Exemplo — Resposta para "está caro"</div>
+    <p>"Vendo <span class="fill">[SEU PRODUTO]</span>. O cliente disse que está caro. Me dê 3 formas de responder sem baixar o preço de cara. Uma focando em retorno, outra no custo de não resolver o problema, outra em parcelamento."</p>
+  </div>
+  <p style="color:var(--muted);font-size:15px;margin-top:8px;font-style:italic">+ 48 prompts como esses, organizados por etapa do funil.</p>
+</div>
+</div>
+
+<div class="bg-white">
+<div class="section">
+  <div class="divider-left"></div>
+  <h2>Mais o <span>bônus exclusivo</span></h2>
+  <div class="bonus">
+    <div class="b-icon">🎁</div>
+    <h3>Pack: 50 Prompts de Vendas Prontos</h3>
+    <p>Todos os prompts do livro reunidos numa página só, organizados por etapa do funil. Salve nos favoritos e consulte no meio de qualquer negociação.</p>
+  </div>
+  <p style="text-align:center;font-size:16px;color:var(--muted)">Incluído no guia sem custo adicional.</p>
+</div>
+</div>
+
+<div class="bg-dark2">
+<div class="section">
+  <div class="guarantee">
+    <div class="g-icon">🛡️</div>
+    <h3>Garantia de 7 dias</h3>
+    <p>Leu o guia, testou os prompts e não viu resultado? Devolvemos 100% do valor, sem perguntas. O risco é todo nosso.</p>
+  </div>
+</div>
+</div>
+
+<div class="bg-white">
+<div class="section" id="comprar">
+  <div class="divider"></div>
+  <h2 style="text-align:center">Invista uma vez, <span>use para sempre</span></h2>
+  <p style="text-align:center;color:var(--muted);margin-bottom:40px">Acesso imediato ao PDF — leia no celular, tablet ou computador.</p>
+  <div class="price-box">
+    <p class="from">De R$ 97</p>
+    <p class="price">R$37</p>
+    <p class="price-sub">pagamento único • Pix, cartão, boleto</p>
+    <div class="includes sans">
+      ✓ <strong>Guia completo em PDF</strong> (31 páginas)<br>
+      ✓ <strong>9 capítulos práticos</strong> com prompts por etapa<br>
+      ✓ <strong>Bônus:</strong> Pack 50 Prompts organizados<br>
+      ✓ <strong>Plano de 7 dias</strong> para implementar<br>
+      ✓ <strong>Garantia de 7 dias</strong> sem questionamento
+    </div>
+    <a href="https://go.hotmart.com/I106077804F?dp=1" class="btn-buy">Quero acesso agora →</a>
+    <p class="safe sans">🔒 Pagamento seguro • Acesso imediato após confirmação</p>
+  </div>
+  <div class="urgency sans"><strong>Lançamento:</strong> preço de R$ 37 válido por tempo limitado. Depois sobe para R$ 47.</div>
+</div>
+</div>
+
+<div class="bg-dark2">
+<div class="section">
+  <div class="divider-left"></div>
+  <h2>Perguntas <span>frequentes</span></h2><br>
+  <div class="faq-item"><p class="faq-q">Preciso ter experiência com IA para usar?</p><p class="faq-a">Não. O guia foi escrito para quem nunca usou IA. O Capítulo 1 explica tudo do zero em menos de 10 minutos.</p></div>
+  <div class="faq-item"><p class="faq-q">Funciona para qualquer nicho de vendas?</p><p class="faq-a">Sim. Os prompts usam campos que você preenche com o seu produto, seu cliente e sua dor específica. Funciona para B2B, B2C, serviços, produtos, consultoria ou qualquer coisa que envolva uma negociação.</p></div>
+  <div class="faq-item"><p class="faq-q">Como recebo o material?</p><p class="faq-a">Após a confirmação do pagamento, você recebe acesso imediato ao PDF pelo e-mail cadastrado.</p></div>
+  <div class="faq-item"><p class="faq-q">Qual IA devo usar com os prompts?</p><p class="faq-a">Qualquer uma das principais. As versões gratuitas já funcionam para a maioria dos prompts.</p></div>
+  <div class="faq-item"><p class="faq-q">E se eu não gostar?</p><p class="faq-a">Garantia de 7 dias. Se não ficar satisfeito, é só pedir o reembolso. Sem burocracia.</p></div>
+</div>
+</div>
+
+<section class="hero" style="padding:60px 20px">
+  <p class="eyebrow">Última chamada</p>
+  <h1 style="font-size:clamp(28px,5vw,52px)">O vendedor que usa IA<br><span>vende mais que o que não usa</span></h1>
+  <div class="hero-rule"></div>
+  <p class="sub">A diferença não é talento. É ferramenta. Você tem a ferramenta — falta só saber usá-la.</p>
+  <a href="https://go.hotmart.com/I106077804F?dp=1" class="btn-hero">Quero o guia por R$37</a>
+</section>
+
+<footer>
+  <p>© 2026 Vendas com IA. Todos os direitos reservados.</p>
+  <p style="margin-top:8px">Ao comprar, você concorda com os Termos de Uso e Política de Privacidade.</p>
+</footer>
+
+</body>
+</html>

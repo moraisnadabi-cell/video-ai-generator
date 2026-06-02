@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Pipeline Autônomo</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{--bg:#08080f;--surface:rgba(255,255,255,.05);--surface2:rgba(255,255,255,.08);
+      --border:rgba(255,255,255,.10);--accent:#FFD700;--accent2:#FF6B35;
+      --text:#e8e8f0;--muted:#7070a0;--success:#4ade80;--danger:#f87171;
+      --purple:#c084fc;--radius:14px}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+      background:var(--bg);color:var(--text);min-height:100vh;
+      background-image:
+        radial-gradient(ellipse at 0% 0%,rgba(255,107,53,.08) 0%,transparent 50%),
+        radial-gradient(ellipse at 100% 100%,rgba(192,132,252,.06) 0%,transparent 50%)}
+    .page{max-width:1100px;margin:0 auto;padding:32px 20px 80px}
+    .header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:16px}
+    .header h1{font-size:26px;font-weight:800;background:linear-gradient(135deg,#fff 30%,var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .header p{font-size:13px;color:var(--muted);margin-top:4px}
+    .btn{padding:10px 20px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:opacity .15s}
+    .btn:hover{opacity:.85}
+    .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000}
+    .btn-ghost{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+    .btn-sm{padding:7px 14px;font-size:12px}
+    .btn-danger{background:rgba(248,113,113,.15);border:1px solid rgba(248,113,113,.3);color:#f87171}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+    @media(max-width:800px){.grid-2{grid-template-columns:1fr}}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+    .card-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:16px;display:flex;align-items:center;gap:6px}
+    .field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+    .field label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+    .field input,.field select,.field textarea{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;padding:9px 12px;outline:none;width:100%;font-family:inherit}
+    .field input:focus,.field select:focus{border-color:rgba(255,215,0,.4)}
+    .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+    .toggle-row:last-child{border-bottom:none}
+    .toggle-label{font-size:13px;color:var(--text)}
+    .toggle-sub{font-size:11px;color:var(--muted);margin-top:2px}
+    .toggle{width:40px;height:22px;background:rgba(255,255,255,.12);border-radius:11px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;border:none}
+    .toggle.on{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+    .toggle::after{content:'';position:absolute;width:16px;height:16px;background:#fff;border-radius:50%;top:3px;left:3px;transition:transform .2s}
+    .toggle.on::after{transform:translateX(18px)}
+
+    /* Pipeline status */
+    .pipeline-status{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:10px;padding:14px 18px;margin-bottom:20px}
+    .status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+    .dot-idle{background:#7070a0}
+    .dot-running{background:var(--accent);animation:pulse 1s infinite}
+    .dot-completed{background:var(--success)}
+    .dot-failed{background:var(--danger)}
+    .dot-waiting{background:#fbbf24;animation:pulse 2s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+    .status-text{font-size:14px;font-weight:600}
+    .status-sub{font-size:12px;color:var(--muted);margin-left:auto}
+
+    /* Steps log */
+    .steps-wrap{margin-top:16px}
+    .step-item{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+    .step-item:last-child{border-bottom:none}
+    .step-icon{font-size:14px;flex-shrink:0;margin-top:1px}
+    .step-info{flex:1}
+    .step-name{font-size:12px;font-weight:600;color:var(--text);text-transform:uppercase;letter-spacing:.4px}
+    .step-msg{font-size:12px;color:var(--muted);line-height:1.4}
+    .step-ts{font-size:10px;color:rgba(255,255,255,.2);margin-left:auto;flex-shrink:0}
+
+    /* Run cards */
+    .run-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:10px}
+    .run-header{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+    .run-status-badge{padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
+    .badge-completed{background:rgba(74,222,128,.15);color:#4ade80}
+    .badge-failed{background:rgba(248,113,113,.15);color:#f87171}
+    .badge-running{background:rgba(255,215,0,.15);color:#fbbf24}
+    .badge-waiting{background:rgba(251,191,36,.15);color:#fbbf24}
+    .run-topic{font-size:14px;font-weight:700;color:var(--text);flex:1}
+    .run-time{font-size:11px;color:var(--muted)}
+    .run-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+
+    .empty{color:var(--muted);font-size:13px;text-align:center;padding:24px}
+    .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:4px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* Flow diagram */
+    .flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+    .flow-step{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+    .flow-step.active{border-color:var(--accent);color:var(--accent)}
+    .flow-arrow{color:var(--muted);font-size:14px}
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div>
+      <h1>🤖 Pipeline Autônomo</h1>
+      <p>Tendência → Script → Vídeo → Publicar → Aprender — ciclo completo com IA</p>
+    </div>
+    <div style="display:flex;gap:8px">
+      <a href="/channel-intelligence" class="btn btn-ghost btn-sm">📊 Channel Intel</a>
+      <a href="/hub" class="btn btn-ghost btn-sm">🧠 Hub</a>
+    </div>
+  </div>
+
+  <!-- Flow visualization -->
+  <div class="flow">
+    <div class="flow-step" id="flow-setup">⚙️ Setup</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step" id="flow-script">✍️ Script</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step" id="flow-audio">🎙️ Áudio</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step" id="flow-video">🎬 Vídeo</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step" id="flow-publish">📤 Publicar</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step" id="flow-learn">🧠 Aprender</div>
+  </div>
+
+  <!-- Channel selector -->
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+    <span style="font-size:13px;color:var(--muted)">Canal:</span>
+    <select id="channelSelect" style="background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;padding:8px 12px;min-width:220px" onchange="loadChannel(this.value)">
+      <option value="">Carregando...</option>
+    </select>
+    <button class="btn btn-primary" onclick="runPipeline()" id="btnRun">
+      ▶ Executar Pipeline
+    </button>
+  </div>
+
+  <!-- Custom topic -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title"><span>💡</span> Tópico (opcional)</div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <input id="customTopic" placeholder="Deixe vazio para usar o melhor alerta de tendência automaticamente" style="background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;padding:9px 12px;width:100%"/>
+      </div>
+      <div style="font-size:12px;color:var(--muted)">ou</div>
+      <select id="alertSelect" style="background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;padding:9px 12px;min-width:180px">
+        <option value="">🔔 Usar melhor alerta</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Current run status -->
+    <div class="card">
+      <div class="card-title"><span>⚡</span> Status Atual</div>
+      <div id="currentStatus">
+        <div class="pipeline-status">
+          <div class="status-dot dot-idle"></div>
+          <div>
+            <div class="status-text">Aguardando execução</div>
+            <div style="font-size:12px;color:var(--muted)">Clique em "Executar Pipeline" para iniciar</div>
+          </div>
+        </div>
+      </div>
+      <div class="steps-wrap hidden" id="stepsWrap">
+        <div id="stepsList"></div>
+      </div>
+    </div>
+
+    <!-- Config -->
+    <div class="card">
+      <div class="card-title"><span>⚙️</span> Configuração</div>
+      <div class="field">
+        <label>Estilo</label>
+        <select id="cfgStyle"><option value="viral">Viral</option><option value="educativo">Educativo</option><option value="motivacional">Motivacional</option><option value="misterioso">Misterioso</option></select>
+      </div>
+      <div class="field">
+        <label>Duração (segundos)</label>
+        <select id="cfgDuration"><option value="15">15s</option><option value="30" selected>30s</option><option value="60">60s</option></select>
+      </div>
+      <div class="field">
+        <label>Voz</label>
+        <select id="cfgVoice"><option value="masculina">Masculina</option><option value="feminina">Feminina</option></select>
+      </div>
+      <div class="field">
+        <label>Fundo do vídeo</label>
+        <select id="cfgBackground">
+          <option value="gradient">🎨 Gradiente (rápido)</option>
+          <option value="real">🎥 Vídeo real Pexels (lento, +qualidade)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Legenda</label>
+        <select id="cfgCaption">
+          <option value="capcut">CapCut Bold</option>
+          <option value="minimal">Minimalista</option>
+          <option value="neon">Neon</option>
+          <option value="cinema">Cinema</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Privacidade ao publicar</label>
+        <select id="cfgPrivacy"><option value="unlisted">🔗 Não listado (recomendado)</option><option value="private">🔒 Privado</option><option value="public">🌍 Público</option></select>
+      </div>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">Publicar automaticamente</div>
+          <div class="toggle-sub">OFF = cria o vídeo e aguarda sua aprovação</div>
+        </div>
+        <button class="toggle" id="toggleAutoPub" onclick="toggleAutoPub()"></button>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px">
+        <button class="btn btn-ghost btn-sm" onclick="saveConfig()">💾 Salvar config</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Run history -->
+  <div class="card">
+    <div class="card-title" style="justify-content:space-between">
+      <span><span>📋</span> Histórico de Execuções</span>
+      <button class="btn btn-ghost btn-sm" onclick="loadHistory()">↻ Atualizar</button>
+    </div>
+    <div id="historyList"><div class="empty">Nenhuma execução ainda.</div></div>
+  </div>
+</div>
+
+<script>
+let _channelId = null;
+let _autoPub = false;
+let _pollingRun = null;
+
+async function api(url, opts={}) {
+  try {
+    const r = await fetch(url, {credentials:'include', ...opts});
+    if (r.status === 401) { window.location.href = '/auth/login?next=/pipeline'; return null; }
+    if (!r.ok) { console.error('API error', url, r.status, await r.text()); return null; }
+    return r;
+  } catch(e) { console.error('Network error', url, e); return null; }
+}
+
+function fmt(d) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
+
+// ── Channel loading ───────────────────────────────────────────────────────────
+async function loadChannels() {
+  const r = await api('/channel-intel/channels');
+  if (!r) return;
+  const chs = await r.json();
+  const sel = document.getElementById('channelSelect');
+  if (!chs.length) { sel.innerHTML = '<option>Nenhum canal conectado</option>'; return; }
+  sel.innerHTML = chs.map(c => `<option value="${c.channel_id}">${c.name} (${c.platform})</option>`).join('');
+  const pref = chs.find(c => c.platform === 'youtube') || chs[0];
+  _channelId = pref.channel_id;
+  sel.value = _channelId;
+  await loadChannel(_channelId);
+}
+
+async function loadChannel(channelId) {
+  if (!channelId) return;
+  _channelId = channelId;
+  await Promise.all([loadConfig(), loadAlerts(), loadHistory()]);
+}
+
+// ── Config ────────────────────────────────────────────────────────────────────
+async function loadConfig() {
+  const r = await api(`/pipeline/${_channelId}/config`);
+  if (!r) return;
+  const cfg = await r.json();
+  document.getElementById('cfgStyle').value = cfg.style || 'viral';
+  document.getElementById('cfgDuration').value = String(cfg.duration || 30);
+  document.getElementById('cfgVoice').value = cfg.voice || 'masculina';
+  document.getElementById('cfgBackground').value = cfg.background || 'gradient';
+  document.getElementById('cfgCaption').value = cfg.caption_style || 'capcut';
+  document.getElementById('cfgPrivacy').value = cfg.privacy_status || 'unlisted';
+  _autoPub = cfg.auto_publish || false;
+  updateToggle();
+}
+
+async function saveConfig() {
+  if (!_channelId) return;
+  const r = await api(`/pipeline/${_channelId}/config`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      style: document.getElementById('cfgStyle').value,
+      duration: parseInt(document.getElementById('cfgDuration').value),
+      voice: document.getElementById('cfgVoice').value,
+      background: document.getElementById('cfgBackground').value,
+      caption_style: document.getElementById('cfgCaption').value,
+      privacy_status: document.getElementById('cfgPrivacy').value,
+      auto_publish: _autoPub,
+    })
+  });
+  if (r) {
+    const btn = document.querySelector('[onclick="saveConfig()"]');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '✅ Salvo!';
+    setTimeout(() => btn.innerHTML = orig, 1500);
+  }
+}
+
+function toggleAutoPub() {
+  _autoPub = !_autoPub;
+  updateToggle();
+}
+function updateToggle() {
+  const btn = document.getElementById('toggleAutoPub');
+  btn.className = 'toggle' + (_autoPub ? ' on' : '');
+}
+
+// ── Alerts ────────────────────────────────────────────────────────────────────
+async function loadAlerts() {
+  const r = await api(`/channel-intel/${_channelId}/alerts`);
+  if (!r) return;
+  const alerts = await r.json();
+  const sel = document.getElementById('alertSelect');
+  const unread = alerts.filter(a => !a.is_read);
+  if (unread.length) {
+    sel.innerHTML = '<option value="">🔔 Usar melhor alerta</option>' +
+      unread.map(a => `<option value="${a.id}|${encodeURIComponent(a.topic)}">${a.urgency === 'high' ? '🔴' : a.urgency === 'medium' ? '🟡' : '🔵'} ${a.topic.substring(0,60)}</option>`).join('');
+  }
+}
+
+// ── Run ───────────────────────────────────────────────────────────────────────
+async function runPipeline() {
+  if (!_channelId) { alert('Selecione um canal.'); return; }
+  const btn = document.getElementById('btnRun');
+  btn.innerHTML = '<span class="spinner"></span>Iniciando...'; btn.disabled = true;
+
+  const customTopic = document.getElementById('customTopic').value.trim();
+  const alertVal = document.getElementById('alertSelect').value;
+  let topic = customTopic;
+  let alert_id = null;
+  if (!topic && alertVal) {
+    const parts = alertVal.split('|');
+    alert_id = parts[0];
+    topic = decodeURIComponent(parts[1] || '');
+  }
+
+  // Envia a config atual da UI junto com o run (não depende de salvar antes)
+  const currentConfig = {
+    style:          document.getElementById('cfgStyle').value,
+    duration:       parseInt(document.getElementById('cfgDuration').value),
+    voice:          document.getElementById('cfgVoice').value,
+    background:     document.getElementById('cfgBackground').value,
+    caption_style:  document.getElementById('cfgCaption').value,
+    privacy_status: document.getElementById('cfgPrivacy').value,
+    auto_publish:   _autoPub,
+  };
+  const r = await api(`/pipeline/${_channelId}/run`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ topic, alert_id, config_override: currentConfig })
+  });
+
+  btn.innerHTML = '▶ Executar Pipeline'; btn.disabled = false;
+
+  if (!r) return;
+  const data = await r.json();
+  startPolling(data.run_id);
+  updateFlowStep('setup');
+}
+
+function startPolling(runId) {
+  if (_pollingRun) clearInterval(_pollingRun);
+  renderRunStatus({status:'running', current_step:'setup', topic:'Iniciando...'});
+  _pollingRun = setInterval(async () => {
+    const r = await api(`/pipeline/runs/${runId}`);
+    if (!r) return;
+    const run = await r.json();
+    renderRunStatus(run);
+    if (run.current_step) updateFlowStep(run.current_step);
+    if (['completed','failed','waiting_approval'].includes(run.status)) {
+      clearInterval(_pollingRun); _pollingRun = null;
+      loadHistory();
+      resetFlow();
+    }
+  }, 3000);
+}
+
+function updateFlowStep(step) {
+  document.querySelectorAll('.flow-step').forEach(el => el.classList.remove('active'));
+  const stepMap = {setup:'flow-setup',script:'flow-script',audio:'flow-audio',
+                   video:'flow-video',publish:'flow-publish',learn:'flow-learn'};
+  const el = document.getElementById(stepMap[step]);
+  if (el) el.classList.add('active');
+}
+
+function resetFlow() {
+  document.querySelectorAll('.flow-step').forEach(el => el.classList.remove('active'));
+}
+
+function renderRunStatus(run) {
+  const statusLabels = {
+    running: '⏳ Executando', completed: '✅ Concluído',
+    failed: '❌ Falhou', waiting_approval: '⏸ Aguardando aprovação',
+  };
+  const dotClasses = {running:'dot-running',completed:'dot-completed',failed:'dot-failed',waiting_approval:'dot-waiting'};
+
+  document.getElementById('currentStatus').innerHTML = `
+    <div class="pipeline-status">
+      <div class="status-dot ${dotClasses[run.status]||'dot-idle'}"></div>
+      <div style="flex:1">
+        <div class="status-text">${statusLabels[run.status]||run.status}</div>
+        <div style="font-size:12px;color:var(--muted)">${run.topic||''}</div>
+      </div>
+      ${run.youtube_url ? `<a href="${run.youtube_url}" target="_blank" style="font-size:12px;color:#4ade80;font-weight:700">▶ Ver vídeo</a>` : ''}
+    </div>`;
+
+  const steps = run.steps_log || [];
+  if (steps.length) {
+    const icons = {ok:'✅',error:'❌',running:'⏳'};
+    document.getElementById('stepsWrap').classList.remove('hidden');
+    document.getElementById('stepsList').innerHTML = steps.map(s =>
+      `<div class="step-item">
+        <span class="step-icon">${icons[s.status]||'•'}</span>
+        <div class="step-info">
+          <div class="step-name">${s.step}</div>
+          <div class="step-msg">${s.message}</div>
+        </div>
+        <span class="step-ts">${s.ts ? new Date(s.ts).toLocaleTimeString('pt-BR') : ''}</span>
+      </div>`).join('');
+
+    // Waiting approval card
+    if (run.status === 'waiting_approval' && run.video_filename) {
+      document.getElementById('stepsList').innerHTML += `
+        <div style="margin-top:14px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:10px;padding:14px">
+          <div style="font-size:13px;font-weight:700;color:#fbbf24;margin-bottom:8px">⏸ Aguardando sua aprovação para publicar</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Vídeo criado: ${run.video_filename}</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary btn-sm" onclick="approveRun('${run.run_id}','unlisted')">🌐 Publicar (não listado)</button>
+            <button class="btn btn-ghost btn-sm" onclick="approveRun('${run.run_id}','public')">🌍 Publicar (público)</button>
+            <a href="/video/download/${run.video_filename}" class="btn btn-ghost btn-sm" download>⬇ Baixar</a>
+          </div>
+        </div>`;
+    }
+  }
+}
+
+async function approveRun(runId, privacy) {
+  const btn = event.target;
+  const origText = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner"></span>Publicando...'; btn.disabled = true;
+
+  const r = await api(`/pipeline/runs/${runId}/approve`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ privacy_status: privacy })
+  });
+
+  if (r) {
+    const d = await r.json();
+    // Re-fetch the run and re-render to remove the approval card
+    const runR = await api(`/pipeline/runs/${runId}`);
+    if (runR) {
+      const run = await runR.json();
+      renderRunStatus(run);
+    }
+    if (d.youtube_url) {
+      document.getElementById('currentStatus').innerHTML += `
+        <div style="margin-top:10px;padding:12px;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.2);border-radius:8px;font-size:13px;color:#4ade80">
+          ✅ Publicado com sucesso! <a href="${d.youtube_url}" target="_blank" style="color:#4ade80;font-weight:700">${d.youtube_url}</a>
+        </div>`;
+    }
+    loadHistory();
+  } else {
+    btn.innerHTML = origText; btn.disabled = false;
+  }
+}
+
+// ── History ───────────────────────────────────────────────────────────────────
+async function loadHistory() {
+  if (!_channelId) return;
+  const r = await api(`/pipeline/${_channelId}/runs?limit=8`);
+  if (!r) return;
+  const runs = await r.json();
+  const el = document.getElementById('historyList');
+  if (!runs.length) { el.innerHTML = '<div class="empty">Nenhuma execução ainda.</div>'; return; }
+
+  const badgeClass = {completed:'badge-completed',failed:'badge-failed',running:'badge-running',waiting_approval:'badge-waiting'};
+  const badgeLabel = {completed:'✅ Concluído',failed:'❌ Falhou',running:'⏳ Executando',waiting_approval:'⏸ Aguardando'};
+
+  el.innerHTML = runs.map(run => `
+    <div class="run-card">
+      <div class="run-header">
+        <span class="run-status-badge ${badgeClass[run.status]||''}">${badgeLabel[run.status]||run.status}</span>
+        <span class="run-topic">${(run.topic||'—').substring(0,70)}</span>
+        <span class="run-time">${fmt(run.started_at)}</span>
+      </div>
+      ${run.error_message ? `<div style="font-size:12px;color:#f87171;margin-bottom:8px">❌ ${run.error_message}</div>` : ''}
+      <div class="run-actions">
+        ${run.youtube_url ? `<a href="${run.youtube_url}" target="_blank" class="btn btn-ghost btn-sm">▶ YouTube</a>` : ''}
+        ${run.video_filename ? `<a href="/video/download/${run.video_filename}" class="btn btn-ghost btn-sm" download>⬇ Baixar vídeo</a>` : ''}
+        ${run.status === 'waiting_approval' && run.video_filename ? `
+          <button class="btn btn-primary btn-sm" onclick="approveHistRun('${run.run_id}','unlisted',this)">📤 Aprovar (não listado)</button>
+          <button class="btn btn-ghost btn-sm" onclick="approveHistRun('${run.run_id}','public',this)">🌍 Publicar (público)</button>` : ''}
+        ${run.status === 'running' ? `<button class="btn btn-ghost btn-sm" onclick="startPolling('${run.run_id}')">👁 Monitorar</button>` : ''}
+      </div>
+      ${(run.steps_log||[]).length ? `
+        <div style="margin-top:10px;font-size:11px;color:var(--muted)">
+          ${run.steps_log.map(s => `${s.status==='ok'?'✅':s.status==='error'?'❌':'⏳'} ${s.step}`).join('  ·  ')}
+        </div>` : ''}
+    </div>`).join('');
+}
+
+// Approve from history cards (passes btn reference directly)
+async function approveHistRun(runId, privacy, btn) {
+  const origText = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner"></span>'; btn.disabled = true;
+  const r = await api(`/pipeline/runs/${runId}/approve`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ privacy_status: privacy })
+  });
+  if (r) {
+    await loadHistory();  // full refresh removes the approve buttons
+  } else {
+    btn.innerHTML = origText; btn.disabled = false;
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadChannels();
+</script>
+</body>
+</html>

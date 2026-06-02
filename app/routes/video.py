@@ -679,6 +679,17 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
             )
             _emit(jid, "script", "Roteiro gerado ✓", 12)
 
+        # ── 1b. Otimização do roteiro ─────────────────────────────────────
+        # Limpa, expande siglas/símbolos, insere pausas naturais e segmenta
+        # frases longas. `spoken` melhora a prosódia do TTS; `caption` mantém
+        # legendas/SRT legíveis e alinhadas ao áudio. Fail-safe: em erro
+        # retorna o texto original.
+        from app.services.script_optimizer import optimize as _optimize_script
+        _opt = _optimize_script(script)
+        tts_script = _opt.spoken or script
+        caption_script = _opt.caption or script
+        logger.info(f"[{video_id}] Roteiro otimizado: {_opt.stats}")
+
         # ── 2. Narração TTS ───────────────────────────────────────────────
         from app.services.audio_pipeline import generate_audio_for_video, resolve_voice_mode
         from app.services.video_editor import _find_ffmpeg as _find_ff
@@ -693,7 +704,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
         final_audio_path = None
         try:
             _result = generate_audio_for_video(
-                script=script,
+                script=tts_script,
                 output_mp3=audio_path,
                 voice_mode=_effective_mode,
                 language=request.language,
@@ -781,7 +792,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                 logger.warning(f"[{video_id}] Música '{request.music_id}' não encontrada.")
 
         create_video(
-            script=script,
+            script=caption_script,
             output_path=output_path,
             duration=int(actual_duration),
             audio_path=final_audio_path,
@@ -800,8 +811,19 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
 
         # ── 5. Legenda SRT ────────────────────────────────────────────────
         _emit(jid, "subtitle", "Gerando legendas SRT...", 76)
-        save_srt(script=script, output_path=output_path, duration=int(actual_duration))
+        srt_path = output_path.with_suffix(".srt")
+        save_srt(script=caption_script, output_path=output_path, duration=int(actual_duration))
         _emit(jid, "subtitle", "Legendas geradas ✓", 80)
+
+        # ── 5b. QA automático (score de qualidade — não bloqueia) ─────────
+        try:
+            from app.services.video_quality_validator import validate_video
+            _qa = validate_video(output_path, srt_path=srt_path, expected_duration=actual_duration)
+            logger.info(f"[{video_id}] {_qa.summary()} | meta={_qa.meta}")
+            if not _qa.passed:
+                logger.warning(f"[{video_id}] QA abaixo do ideal: {_qa.issues}")
+        except Exception as _qe:
+            logger.warning(f"[{video_id}] QA validator falhou: {_qe}")
 
         # ── 6. Intro + Outro ──────────────────────────────────────────────
         if request.add_intro or request.add_outro:

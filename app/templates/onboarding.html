@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Primeiros passos — Video AI Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #08080f;
+      --surface: rgba(255,255,255,.05);
+      --border:  rgba(255,255,255,.10);
+      --accent:  #FFD700;
+      --accent2: #FF6B35;
+      --text:    #e8e8f0;
+      --muted:   #7070a0;
+      --danger:  #ff5555;
+      --success: #4ade80;
+      --radius:  16px;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse at 20% 20%, rgba(100,60,200,.15) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 80%, rgba(255,100,50,.10) 0%, transparent 60%);
+    }
+    .page { max-width: 700px; margin: 0 auto; padding: 48px 20px 80px; }
+
+    /* ── Topbar ── */
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+    .topbar a { color: var(--muted); text-decoration: none; font-size: 14px; }
+    .topbar a:hover { color: var(--text); }
+    .skip-btn {
+      font-size: 13px; color: var(--muted); background: none; border: none;
+      cursor: pointer; padding: 6px 12px; border-radius: 8px;
+    }
+    .skip-btn:hover { color: var(--text); background: var(--surface); }
+
+    /* ── Progress ── */
+    .progress-wrap { margin-bottom: 36px; }
+    .progress-steps {
+      display: flex; align-items: center; gap: 0; margin-bottom: 10px;
+    }
+    .step-dot {
+      width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border);
+      background: var(--surface); display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: var(--muted); flex-shrink: 0;
+      transition: all .3s;
+    }
+    .step-dot.done { background: var(--success); border-color: var(--success); color: #000; }
+    .step-dot.active { border-color: var(--accent); color: var(--accent); background: rgba(255,215,0,.1); }
+    .step-line { flex: 1; height: 2px; background: var(--border); }
+    .step-line.done { background: var(--success); }
+    .progress-label { font-size: 13px; color: var(--muted); text-align: center; }
+
+    /* ── Step cards ── */
+    .step-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 36px 32px;
+      animation: fadeIn .3s;
+    }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+    .step-number {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #000; font-size: 14px; font-weight: 800; margin-bottom: 16px;
+    }
+    .step-card h2 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+    .step-card p { font-size: 15px; color: var(--muted); line-height: 1.6; margin-bottom: 24px; }
+
+    /* Niche grid */
+    .niche-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 24px;
+    }
+    @media(max-width: 500px) { .niche-grid { grid-template-columns: repeat(2, 1fr); } }
+    .niche-btn {
+      padding: 10px 6px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; text-align: center; transition: all .15s;
+    }
+    .niche-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .niche-btn.selected { border-color: var(--accent); background: rgba(255,215,0,.1); color: var(--accent); }
+
+    /* Action buttons */
+    .action-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn-primary {
+      padding: 13px 28px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #000; font-size: 15px; font-weight: 700; border: none; cursor: pointer;
+      transition: all .2s; flex: 1; min-width: 140px;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-secondary {
+      padding: 13px 20px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-secondary:hover { border-color: rgba(255,255,255,.25); color: var(--text); }
+
+    .btn-yt {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 13px 24px; border-radius: 10px;
+      background: #FF0000; color: #fff;
+      font-size: 14px; font-weight: 700; border: none; cursor: pointer;
+      text-decoration: none; transition: filter .2s;
+    }
+    .btn-yt:hover { filter: brightness(1.15); }
+    .btn-yt svg { width: 18px; height: 18px; }
+
+    /* Checklist */
+    .checklist { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+    .checklist li {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px; border-radius: 10px;
+      background: rgba(255,255,255,.03); border: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .checklist li.done { border-color: rgba(74,222,128,.3); background: rgba(74,222,128,.05); }
+    .checklist li .check {
+      width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border);
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 11px;
+    }
+    .checklist li.done .check { background: var(--success); border-color: var(--success); color: #000; }
+
+    /* Confetti / final step */
+    .final-card {
+      text-align: center; padding: 48px 32px;
+    }
+    .final-emoji { font-size: 64px; margin-bottom: 16px; }
+    .final-card h2 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+    .final-card p { font-size: 16px; color: var(--muted); margin-bottom: 28px; }
+    .final-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+    /* Spinner */
+    .spinner {
+      width: 16px; height: 16px; border: 2px solid rgba(0,0,0,.3);
+      border-top-color: #000; border-radius: 50%;
+      animation: spin .6s linear infinite; display: inline-block; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #1e1e2e; border: 1px solid var(--border); color: var(--text);
+      padding: 12px 24px; border-radius: 40px; font-size: 14px; font-weight: 500;
+      transition: transform .3s; z-index: 9999; white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    #toast.error { border-color: var(--danger); color: var(--danger); }
+    #toast.ok { border-color: var(--success); color: var(--success); }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <a href="/">← Início</a>
+    <button class="skip-btn" onclick="skipOnboarding()">Pular configuração</button>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="progress-wrap">
+    <div class="progress-steps" id="progressSteps">
+      <!-- rendered by JS -->
+    </div>
+    <div class="progress-label" id="progressLabel">Carregando...</div>
+  </div>
+
+  <!-- Step content -->
+  <div id="stepContent">
+    <!-- rendered by JS -->
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+const STEPS = [
+  { n: 1, label: 'YouTube',  title: 'Conecte seu canal do YouTube',       icon: '📺' },
+  { n: 2, label: 'Nicho',    title: 'Escolha seu nicho de conteúdo',      icon: '🎯' },
+  { n: 3, label: 'Vídeo',    title: 'Gere seu primeiro vídeo',            icon: '🎬' },
+  { n: 4, label: 'Publicar', title: 'Publique e veja os resultados',      icon: '🚀' },
+];
+
+const NICHES = [
+  { id: 'curiosidades', label: '🤔 Curiosidades' },
+  { id: 'saúde',        label: '💚 Saúde' },
+  { id: 'tecnologia',   label: '💻 Tecnologia' },
+  { id: 'motivação',    label: '🔥 Motivação' },
+  { id: 'história',     label: '📚 História' },
+  { id: 'ciência',      label: '🔬 Ciência' },
+  { id: 'finanças',     label: '💰 Finanças' },
+  { id: 'humor',        label: '😄 Humor' },
+  { id: 'esportes',     label: '⚽ Esportes' },
+  { id: 'culinária',    label: '🍳 Culinária' },
+  { id: 'moda',         label: '👗 Moda' },
+  { id: 'educação',     label: '🎓 Educação' },
+];
+
+let state = { step: 0, youtube: false, niche: null, video: false, published: false };
+let selectedNiche = null;
+
+async function loadProgress() {
+  try {
+    const r = await fetch('/api/onboarding/status');
+    if (!r.ok) return;
+    const d = await r.json();
+    state = {
+      step: d.step_completed,
+      youtube: d.youtube_connected,
+      niche: d.niche_selected,
+      video: d.first_video_generated,
+      published: d.first_video_published,
+    };
+    selectedNiche = d.niche_selected;
+  } catch (e) {}
+  renderAll();
+}
+
+function renderProgress() {
+  const wrap = document.getElementById('progressSteps');
+  const total = STEPS.length;
+  let html = '';
+  STEPS.forEach((s, i) => {
+    const done = state.step > i;
+    const active = state.step === i && !isComplete();
+    html += `<div class="step-dot ${done ? 'done' : active ? 'active' : ''}">${done ? '✓' : i + 1}</div>`;
+    if (i < total - 1) html += `<div class="step-line ${state.step > i ? 'done' : ''}"></div>`;
+  });
+  wrap.innerHTML = html;
+
+  const lbl = document.getElementById('progressLabel');
+  if (isComplete()) {
+    lbl.textContent = 'Onboarding concluído! 🎉';
+  } else {
+    const s = STEPS[state.step];
+    lbl.textContent = `Passo ${state.step + 1} de ${total} — ${s ? s.title : ''}`;
+  }
+}
+
+function isComplete() { return state.step >= STEPS.length || state.published; }
+
+function renderAll() {
+  renderProgress();
+  renderStep();
+}
+
+function renderStep() {
+  const el = document.getElementById('stepContent');
+  if (isComplete()) { el.innerHTML = renderFinal(); return; }
+
+  const step = state.step;
+  if (step === 0) el.innerHTML = renderStepYoutube();
+  else if (step === 1) el.innerHTML = renderStepNiche();
+  else if (step === 2) el.innerHTML = renderStepVideo();
+  else if (step === 3) el.innerHTML = renderStepPublish();
+}
+
+function renderStepYoutube() {
+  return `
+  <div class="step-card">
+    <div class="step-number">1</div>
+    <h2>📺 Conecte seu canal do YouTube</h2>
+    <p>Para publicar vídeos automaticamente, conecte sua conta Google com permissão para gerenciar o YouTube.</p>
+    <ul class="checklist">
+      <li class="${state.youtube ? 'done' : ''}">
+        <div class="check">${state.youtube ? '✓' : ''}</div>
+        Canal YouTube conectado
+      </li>
+    </ul>
+    <div class="action-row">
+      <a class="btn-yt" href="/social/youtube/connect">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4L15.8 12l-6.2 3.6z"/></svg>
+        Conectar YouTube
+      </a>
+      <button class="btn-secondary" onclick="markYoutubeConnected()">Já tenho canal conectado</button>
+    </div>
+  </div>`;
+}
+
+function renderStepNiche() {
+  const grid = NICHES.map(n =>
+    `<button class="niche-btn ${selectedNiche === n.id ? 'selected' : ''}" onclick="selectNiche('${n.id}', this)">${n.label}</button>`
+  ).join('');
+  return `
+  <div class="step-card">
+    <div class="step-number">2</div>
+    <h2>🎯 Escolha seu nicho</h2>
+    <p>Qual tipo de conteúdo você quer criar? Isso vai personalizar as sugestões de tópicos e estilo de narração.</p>
+    <div class="niche-grid">${grid}</div>
+    <div class="action-row">
+      <button class="btn-primary" onclick="saveNiche()" ${!selectedNiche ? 'disabled' : ''} id="nicheBtn">
+        Continuar →
+      </button>
+    </div>
+  </div>`;
+}
+
+function renderStepVideo() {
+  return `
+  <div class="step-card">
+    <div class="step-number">3</div>
+    <h2>🎬 Gere seu primeiro vídeo</h2>
+    <p>Agora é a hora! Crie seu primeiro vídeo curto com IA. Vai levar menos de 2 minutos.</p>
+    <ul class="checklist">
+      <li class="${state.video ? 'done' : ''}">
+        <div class="check">${state.video ? '✓' : ''}</div>
+        Primeiro vídeo gerado
+      </li>
+    </ul>
+    <div class="action-row">
+      <button class="btn-primary" onclick="goGenerate()">Gerar meu primeiro vídeo →</button>
+      ${state.video ? `<button class="btn-secondary" onclick="advanceStep(3)">Já gerei, continuar →</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function renderStepPublish() {
+  return `
+  <div class="step-card">
+    <div class="step-number">4</div>
+    <h2>🚀 Publique e veja os resultados</h2>
+    <p>Publique seu vídeo no YouTube e acompanhe as primeiras métricas. A IA vai aprender com os resultados.</p>
+    <ul class="checklist">
+      <li class="${state.published ? 'done' : ''}">
+        <div class="check">${state.published ? '✓' : ''}</div>
+        Primeiro vídeo publicado
+      </li>
+    </ul>
+    <div class="action-row">
+      <button class="btn-primary" onclick="goPublish()">Ir para meus vídeos →</button>
+      ${state.published ? `<button class="btn-secondary" onclick="completeOnboarding()">Concluir →</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function renderFinal() {
+  return `
+  <div class="step-card final-card">
+    <div class="final-emoji">🎉</div>
+    <h2>Você está pronto para decolar!</h2>
+    <p>Seu canal está configurado e seu primeiro vídeo foi publicado. A plataforma já está aprendendo com seus resultados.</p>
+    <div class="final-actions">
+      <button class="btn-primary" onclick="location.href='/'">Gerar mais vídeos →</button>
+      <button class="btn-secondary" onclick="location.href='/billing'">Ver planos →</button>
+    </div>
+  </div>`;
+}
+
+function selectNiche(id, btn) {
+  selectedNiche = id;
+  document.querySelectorAll('.niche-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('nicheBtn').disabled = false;
+}
+
+async function markYoutubeConnected() {
+  await advanceStep(1);
+}
+
+async function saveNiche() {
+  if (!selectedNiche) return;
+  const r = await fetch('/api/onboarding/niche', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({niche: selectedNiche}),
+  });
+  if (r.ok) {
+    state.step = 2; state.niche = selectedNiche;
+    showToast('Nicho salvo! ✓', 'ok');
+    renderAll();
+  }
+}
+
+function goGenerate() {
+  sessionStorage.setItem('ob_niche', state.niche || '');
+  location.href = '/';
+}
+
+function goPublish() {
+  location.href = '/';
+}
+
+async function advanceStep(step) {
+  const r = await fetch('/api/onboarding/complete-step', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({step}),
+  });
+  if (r.ok) {
+    state.step = Math.max(state.step, step);
+    if (step === 1) state.youtube = true;
+    if (step === 3) state.video = true;
+    if (step === 4) state.published = true;
+    renderAll();
+  }
+}
+
+async function completeOnboarding() {
+  await advanceStep(5);
+  renderAll();
+}
+
+function skipOnboarding() {
+  if (confirm('Pular o onboarding? Você pode sempre voltar em /onboarding.')) {
+    location.href = '/';
+  }
+}
+
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `show ${type}`;
+  setTimeout(() => t.className = '', 3000);
+}
+
+loadProgress();
+</script>
+</body>
+</html>

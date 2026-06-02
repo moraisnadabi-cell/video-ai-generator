@@ -56,3 +56,18 @@ sample.*
 # OS
 .DS_Store
 Thumbs.db
+
+# ── Mídia gerada / cache (pesada, regenerável — nunca versionar) ──
+app/static/outputs/*.wav
+app/static/outputs/bg_tmp_*/
+app/static/outputs/demos/
+app/static/brolls/
+app/static/audio/
+app/static/tts_local/
+fallback_narration.mp3
+
+# Componente separado — deploy próprio na HuggingFace (handover à parte)
+hf_space/
+
+# Config de ferramentas de dev (não faz parte do produto)
+.mcp.json

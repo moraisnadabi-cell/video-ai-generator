@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Channel Intelligence</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{--bg:#08080f;--surface:rgba(255,255,255,.05);--surface2:rgba(255,255,255,.08);
+      --border:rgba(255,255,255,.10);--accent:#FFD700;--accent2:#FF6B35;
+      --text:#e8e8f0;--muted:#7070a0;--success:#4ade80;--danger:#f87171;
+      --purple:#c084fc;--blue:#60a5fa;--green:#34d399;--radius:14px}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+      background:var(--bg);color:var(--text);min-height:100vh;
+      background-image:
+        radial-gradient(ellipse at 5% 5%,rgba(255,215,0,.07) 0%,transparent 45%),
+        radial-gradient(ellipse at 95% 95%,rgba(96,165,250,.05) 0%,transparent 45%)}
+    .page{max-width:1200px;margin:0 auto;padding:32px 20px 80px}
+    .header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:16px}
+    .header h1{font-size:24px;font-weight:800;background:linear-gradient(135deg,#fff 30%,var(--accent));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .header p{font-size:13px;color:var(--muted);margin-top:4px}
+    .btn{padding:9px 18px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:13px;
+      text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:opacity .15s}
+    .btn:hover{opacity:.85}
+    .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000}
+    .btn-ghost{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+    .btn-sm{padding:6px 14px;font-size:12px}
+
+    /* Channel selector */
+    .channel-bar{display:flex;align-items:center;gap:12px;background:var(--surface);
+      border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:24px;flex-wrap:wrap}
+    .channel-select{background:rgba(255,255,255,.07);border:1px solid var(--border);
+      border-radius:8px;color:var(--text);font-size:14px;padding:8px 12px;min-width:220px;cursor:pointer}
+    .channel-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;
+      border-radius:20px;font-size:11px;font-weight:600}
+    .badge-yt{background:rgba(255,0,0,.15);color:#ff6b6b}
+    .badge-tt{background:rgba(0,240,255,.1);color:#00f0ff}
+
+    /* KPI row */
+    .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px}
+    @media(max-width:900px){.kpi-row{grid-template-columns:repeat(3,1fr)}}
+    @media(max-width:600px){.kpi-row{grid-template-columns:repeat(2,1fr)}}
+    .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+      padding:16px;text-align:center}
+    .kpi-icon{font-size:20px;margin-bottom:5px}
+    .kpi-val{font-size:20px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .kpi-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:3px}
+
+    /* Grid */
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+    .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+    @media(max-width:800px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+    /* Card */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+    .card-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;
+      letter-spacing:.6px;margin-bottom:14px;display:flex;align-items:center;gap:6px}
+    .card-title span{font-size:14px}
+
+    /* Charts */
+    .chart-wrap{position:relative;height:200px}
+
+    /* Insights */
+    .insight-summary{font-size:14px;font-weight:600;color:var(--text);margin-bottom:12px;line-height:1.5}
+    .insight-full{font-size:13px;color:#c0c0d8;line-height:1.7;white-space:pre-line;margin-bottom:14px}
+    .insight-list{list-style:none;padding:0}
+    .insight-item{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--text);
+      padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+    .insight-item:last-child{border-bottom:none}
+    .insight-dot{flex-shrink:0;width:6px;height:6px;border-radius:50%;margin-top:5px}
+    .dot-green{background:var(--success)}
+    .dot-red{background:var(--danger)}
+    .dot-yellow{background:var(--accent)}
+
+    /* Source badge */
+    .source-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
+    .source-groq{background:rgba(74,222,128,.15);color:#4ade80}
+    .source-fallback{background:rgba(255,215,0,.1);color:#fbbf24}
+
+    /* Recommendations */
+    .rec-card{background:rgba(255,215,0,.05);border:1px solid rgba(255,215,0,.15);
+      border-radius:12px;padding:16px;margin-bottom:10px}
+    .rec-topic{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:6px}
+    .rec-meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+    .rec-tag{display:inline-block;padding:2px 8px;background:rgba(255,255,255,.07);
+      border-radius:20px;font-size:11px;color:var(--muted)}
+    .rec-hook{font-size:12px;color:#93c5fd;font-style:italic;margin-bottom:6px}
+    .rec-reasoning{font-size:12px;color:var(--muted);line-height:1.5}
+    .rec-used{opacity:.4}
+
+    /* Video table */
+    .tbl{width:100%;border-collapse:collapse;font-size:12px}
+    .tbl th{text-align:left;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;
+      padding:0 8px 8px;border-bottom:1px solid var(--border)}
+    .tbl td{padding:9px 8px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--text)}
+    .tbl tr:last-child td{border-bottom:none}
+    .tbl tr:hover td{background:rgba(255,255,255,.02)}
+
+    /* Stat row */
+    .stat-row{display:flex;justify-content:space-between;align-items:center;
+      padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px}
+    .stat-row:last-child{border-bottom:none}
+    .stat-key{color:var(--muted)}.stat-val{font-weight:600;color:var(--text)}
+
+    /* Bar */
+    .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    .bar-label{font-size:12px;color:var(--text);min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bar-track{flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+    .bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s}
+    .bar-val{font-size:11px;color:var(--muted);min-width:50px;text-align:right}
+
+    /* States */
+    .empty{color:var(--muted);font-size:13px;text-align:center;padding:24px}
+
+    /* Page tabs */
+    .page-tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);
+      border-radius:12px;padding:4px;margin-bottom:24px;overflow-x:auto}
+    .page-tab{padding:8px 16px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;
+      color:var(--muted);transition:all .2s;white-space:nowrap;border:none;background:transparent}
+    .page-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000}
+    .page-section{display:none}.page-section.active{display:block}
+
+    /* Calendar */
+    .cal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+    .cal-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px}
+    .cal-card.published{opacity:.55;border-color:rgba(74,222,128,.3)}
+    .cal-card.skipped{opacity:.4}
+    .cal-date{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:5px}
+    .cal-topic{font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;line-height:1.3}
+    .cal-hook{font-size:11px;color:#93c5fd;font-style:italic;margin-bottom:8px}
+    .cal-tag{padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;
+      background:rgba(255,255,255,.07);color:var(--muted);display:inline-block;margin-right:4px}
+    .cal-actions{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap}
+    .cal-btn{padding:4px 9px;border-radius:6px;font-size:10px;font-weight:700;border:none;cursor:pointer}
+    .cal-btn-pub{background:rgba(74,222,128,.15);color:#4ade80}
+    .cal-btn-skip{background:rgba(248,113,113,.1);color:#f87171}
+    .cal-btn-gen{background:rgba(255,215,0,.15);color:var(--accent)}
+
+    /* Per-video grade */
+    .grade-circle{display:inline-flex;align-items:center;justify-content:center;
+      width:42px;height:42px;border-radius:50%;font-size:15px;font-weight:900;flex-shrink:0}
+    .grade-Ap,.grade-A{background:rgba(74,222,128,.2);color:#4ade80;border:2px solid rgba(74,222,128,.4)}
+    .grade-B{background:rgba(255,215,0,.2);color:#FFD700;border:2px solid rgba(255,215,0,.35)}
+    .grade-C{background:rgba(251,191,36,.2);color:#fbbf24;border:2px solid rgba(251,191,36,.3)}
+    .grade-D,.grade-F{background:rgba(248,113,113,.15);color:#f87171;border:2px solid rgba(248,113,113,.3)}
+
+    /* Benchmarks */
+    .bench-row{display:grid;grid-template-columns:130px 1fr 1fr 65px;
+      align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+    .bench-row:last-child{border-bottom:none}
+    .bench-metric{font-size:12px;color:var(--muted)}
+    .bench-bar-wrap{position:relative;height:8px;background:rgba(255,255,255,.08);border-radius:4px;overflow:visible}
+    .bench-channel-bar{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+    .bench-bench-line{position:absolute;top:-3px;width:2px;height:14px;background:#60a5fa;border-radius:1px}
+    .bench-diff{font-size:11px;font-weight:700;text-align:right}
+    .diff-pos{color:#4ade80}.diff-neg{color:#f87171}.diff-neu{color:var(--muted)}
+
+    /* Alerts */
+    .alert-card{border-radius:12px;padding:16px;margin-bottom:10px;border:1px solid}
+    .alert-high{background:rgba(248,113,113,.07);border-color:rgba(248,113,113,.25)}
+    .alert-medium{background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.25)}
+    .alert-low{background:rgba(96,165,250,.07);border-color:rgba(96,165,250,.2)}
+    .alert-urgency{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+    .alert-high .alert-urgency{color:#f87171}
+    .alert-medium .alert-urgency{color:#fbbf24}
+    .alert-low .alert-urgency{color:#60a5fa}
+    .alert-topic{font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px}
+    .alert-hook{font-size:12px;color:#93c5fd;font-style:italic;margin-bottom:6px}
+    .alert-reasoning{font-size:12px;color:var(--muted);line-height:1.5}
+    .alert-read{opacity:.4}
+    .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.2);
+      border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .trend-up{color:var(--success)}
+    .trend-down{color:var(--danger)}
+    .trend-stable{color:#fbbf24}
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <h1>🤖 Channel Intelligence</h1>
+      <p>Agente de IA aprende com os dados do canal e gera insights, padrões e recomendações</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" onclick="syncVideos()" id="btnSync">🔄 Sincronizar Vídeos</button>
+      <button class="btn btn-ghost btn-sm" onclick="collectMetrics()" id="btnCollect">📊 Coletar Métricas</button>
+      <button class="btn btn-primary btn-sm" onclick="triggerAnalysis()" id="btnAnalyze">⚡ Analisar Agora</button>
+      <a href="/hub" class="btn btn-ghost btn-sm">🧠 Hub</a>
+      <a href="/" class="btn btn-ghost btn-sm">← Início</a>
+    </div>
+  </div>
+
+  <!-- Channel selector -->
+  <div class="channel-bar">
+    <span style="font-size:13px;color:var(--muted)">Canal:</span>
+    <select class="channel-select" id="channelSelect" onchange="loadChannel(this.value)">
+      <option value="">Carregando canais...</option>
+    </select>
+    <span id="channelBadge"></span>
+    <span id="channelStats" style="font-size:12px;color:var(--muted)"></span>
+  </div>
+
+  <!-- Page tabs -->
+  <div class="page-tabs">
+    <button class="page-tab active" onclick="switchSection('overview',this)">📊 Visão Geral</button>
+    <button class="page-tab" onclick="switchSection('calendar',this)">📅 Calendário</button>
+    <button class="page-tab" onclick="switchSection('videos',this)">🎬 Por Vídeo</button>
+    <button class="page-tab" onclick="switchSection('benchmarks',this)">📈 Benchmarks</button>
+    <button class="page-tab" onclick="switchSection('alerts',this)" id="tabAlerts">🔔 Alertas</button>
+  </div>
+
+  <div id="section-overview" class="page-section active">
+
+  <!-- KPIs -->
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-icon">👁️</div><div class="kpi-val" id="kpi-avgviews">—</div><div class="kpi-lbl">Views Médias</div></div>
+    <div class="kpi"><div class="kpi-icon">💬</div><div class="kpi-val" id="kpi-engagement">—</div><div class="kpi-lbl">Engajamento</div></div>
+    <div class="kpi"><div class="kpi-icon">✅</div><div class="kpi-val" id="kpi-completion">—</div><div class="kpi-lbl">Conclusão</div></div>
+    <div class="kpi"><div class="kpi-icon">🎯</div><div class="kpi-val" id="kpi-ctr">—</div><div class="kpi-lbl">CTR</div></div>
+    <div class="kpi"><div class="kpi-icon">📈</div><div class="kpi-val" id="kpi-trend">—</div><div class="kpi-lbl">Tendência</div></div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span>📊</span> Views ao longo do tempo (30 dias)</div>
+      <div class="chart-wrap"><canvas id="chartViews"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>💬</span> Engajamento & CTR</div>
+      <div class="chart-wrap"><canvas id="chartEngagement"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Top videos chart -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title"><span>🏆</span> Top 10 vídeos por views</div>
+    <div class="chart-wrap" style="height:240px"><canvas id="chartTopVideos"></canvas></div>
+  </div>
+
+  <!-- AI Insights + Patterns -->
+  <div class="grid-2">
+    <!-- Latest AI Insight -->
+    <div class="card" id="insightCard">
+      <div class="card-title">
+        <span>🤖</span> Análise da IA
+        <span id="insightSource" style="margin-left:auto"></span>
+      </div>
+      <div id="insightContent"><div class="empty">Nenhuma análise ainda. Clique em "Analisar Agora".</div></div>
+    </div>
+
+    <!-- Patterns -->
+    <div class="card">
+      <div class="card-title"><span>🧠</span> Padrões Aprendidos</div>
+      <div id="patternsContent"><div class="empty">Nenhum padrão aprendido ainda.</div></div>
+    </div>
+  </div>
+
+  <!-- Strengths / Weaknesses / Opportunities -->
+  <div class="grid-3" id="swoSection" style="display:none">
+    <div class="card">
+      <div class="card-title"><span>💪</span> Pontos Fortes</div>
+      <ul class="insight-list" id="strengthsList"></ul>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>⚠️</span> Pontos Fracos</div>
+      <ul class="insight-list" id="weaknessesList"></ul>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🚀</span> Oportunidades</div>
+      <ul class="insight-list" id="opportunitiesList"></ul>
+    </div>
+  </div>
+
+  <!-- Recommendations -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title"><span>💡</span> Recomendações de Conteúdo</div>
+    <div id="recsContent"><div class="empty">Nenhuma recomendação ainda.</div></div>
+  </div>
+
+  <!-- Videos Table -->
+  <div class="card">
+    <div class="card-title"><span>📋</span> Todos os vídeos — <span id="videoCount" style="font-weight:400;text-transform:none">—</span></div>
+    <div style="overflow-x:auto">
+      <table class="tbl" id="videosTable">
+        <thead>
+          <tr>
+            <th style="min-width:200px">Título</th>
+            <th>Views</th>
+            <th>Likes</th>
+            <th>Comments</th>
+            <th>Conclusão</th>
+            <th>CTR</th>
+            <th>Engajamento</th>
+            <th>Duração</th>
+            <th>Publicado</th>
+          </tr>
+        </thead>
+        <tbody id="videosBody">
+          <tr><td colspan="9" class="empty">Selecione um canal para ver os vídeos.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  </div><!-- /section-overview -->
+
+  <!-- ══ CALENDÁRIO ══ -->
+  <div id="section-calendar" class="page-section">
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span><span>📅</span> Calendário de Publicações (30 dias)</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-primary btn-sm" onclick="generateCalendar()" id="btnGenCal">✨ Gerar Calendário</button>
+        </div>
+      </div>
+      <div id="calendarGrid" class="cal-grid"><div class="empty">Clique em "Gerar Calendário" para criar um plano de conteúdo de 30 dias com IA.</div></div>
+    </div>
+  </div>
+
+  <!-- ══ POR VÍDEO ══ -->
+  <div id="section-videos" class="page-section">
+    <div class="card">
+      <div class="card-title"><span>🎬</span> Análise Individual por Vídeo</div>
+      <div id="videoAnalysisList"><div class="empty">Carregando vídeos...</div></div>
+    </div>
+  </div>
+
+  <!-- ══ BENCHMARKS ══ -->
+  <div id="section-benchmarks" class="page-section">
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span><span>📈</span> Benchmarks do Nicho</span>
+        <button class="btn btn-ghost btn-sm" onclick="fetchBenchmarks()" id="btnFetchBench">🔄 Atualizar</button>
+      </div>
+      <div id="benchmarksContent"><div class="empty">Clique em "Atualizar" para comparar com benchmarks do nicho.</div></div>
+    </div>
+  </div>
+
+  <!-- ══ ALERTAS ══ -->
+  <div id="section-alerts" class="page-section">
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span><span>🔔</span> Alertas de Tendência</span>
+        <button class="btn btn-ghost btn-sm" onclick="refreshAlerts()" id="btnRefreshAlerts">🔄 Detectar Tendências</button>
+      </div>
+      <div id="alertsList"><div class="empty">Clique em "Detectar Tendências" para identificar oportunidades no seu nicho.</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let _channelId = null;
+let _charts = {};
+
+async function api(url, opts={}) {
+  try {
+    const r = await fetch(url, {credentials:'include', ...opts});
+    if (r.status === 401) { window.location.href = '/auth/login?next=/channel-intelligence'; return null; }
+    if (!r.ok) {
+      const body = await r.text();
+      console.error(`API ${url} → ${r.status}:`, body);
+      showError(`Erro ${r.status} em ${url}: ${body.substring(0,200)}`);
+      return null;
+    }
+    return r;
+  } catch(e) {
+    console.error(`API ${url} falhou:`, e);
+    showError(`Erro de rede em ${url}: ${e.message}`);
+    return null;
+  }
+}
+
+function showError(msg) {
+  let el = document.getElementById('globalError');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'globalError';
+    el.style.cssText = 'background:rgba(248,113,113,.1);border:1px solid #f87171;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#f87171;';
+    document.querySelector('.page').insertBefore(el, document.querySelector('.channel-bar').nextSibling);
+  }
+  el.textContent = '⚠️ ' + msg;
+  el.style.display = '';
+}
+
+function fmt(n, d=0) { return n != null ? Number(n).toLocaleString('pt-BR', {maximumFractionDigits:d}) : '—'; }
+function pct(v, d=1) { return v != null ? Number(v).toFixed(d)+'%' : '—'; }
+function trendClass(t) { return t==='growing'?'trend-up':t==='declining'?'trend-down':'trend-stable'; }
+function trendLabel(t) { return t==='growing'?'↑ Crescendo':t==='declining'?'↓ Caindo':'→ Estável'; }
+function durLabel(s) { if(!s)return '—'; if(s<60)return s+'s'; return Math.floor(s/60)+'m'+(s%60?s%60+'s':''); }
+
+// ── Load channels ──────────────────────────────────────────────────────────────
+async function loadChannels() {
+  const r = await api('/channel-intel/channels');
+  if (!r) return;
+  const channels = await r.json();
+  const sel = document.getElementById('channelSelect');
+  if (!channels.length) {
+    sel.innerHTML = '<option>Nenhum canal conectado</option>';
+    return;
+  }
+  sel.innerHTML = channels.map(c =>
+    `<option value="${c.channel_id}">${c.name} (${c.platform})</option>`
+  ).join('');
+  // Prefere YouTube (mais dados disponíveis); fallback para primeiro
+  const preferred = channels.find(c => c.platform === 'youtube') || channels[0];
+  _channelId = preferred.channel_id;
+  sel.value = _channelId;
+  updateChannelBadge(preferred);
+  await loadChannel(_channelId);
+}
+
+function updateChannelBadge(ch) {
+  const badge = ch.platform === 'youtube' ? `<span class="channel-badge badge-yt">▶ YouTube</span>` :
+                `<span class="channel-badge badge-tt">♪ TikTok</span>`;
+  document.getElementById('channelBadge').innerHTML = badge;
+  const statsText = ch.videos_analyzed
+    ? `${fmt(ch.videos_analyzed)} vídeos analisados · ${fmt(ch.avg_views)} views médias`
+    : ch.handle ? `@${ch.handle}` : 'Canal conectado';
+  document.getElementById('channelStats').textContent = statsText;
+}
+
+async function loadChannel(channelId) {
+  if (!channelId) return;
+  _channelId = channelId;
+  // Update badge from selector
+  const r0 = await api('/channel-intel/channels');
+  if (r0) {
+    const chs = await r0.json();
+    const ch = chs.find(c => c.channel_id === channelId);
+    if (ch) updateChannelBadge(ch);
+  }
+  await Promise.all([
+    loadPerformance(channelId),
+    loadInsights(channelId),
+    loadPatterns(channelId),
+    loadRecommendations(channelId),
+  ]);
+}
+
+// ── Performance + Charts ───────────────────────────────────────────────────────
+async function loadPerformance(channelId) {
+  const r = await api(`/channel-intel/${channelId}/performance`);
+  if (!r) return;
+  const d = await r.json();
+
+  // KPIs from top videos average
+  const top = d.top_videos || [];
+  if (top.length) {
+    const avgViews = top.reduce((a,v)=>a+v.views,0)/top.length;
+    const avgEng = top.reduce((a,v)=>a+v.engagement_rate,0)/top.length;
+    const avgComp = top.reduce((a,v)=>a+v.completion_rate,0)/top.length;
+    const avgCtr = top.reduce((a,v)=>a+v.ctr,0)/top.length;
+    document.getElementById('kpi-avgviews').textContent = fmt(avgViews);
+    document.getElementById('kpi-engagement').textContent = pct(avgEng);
+    document.getElementById('kpi-completion').textContent = pct(avgComp);
+    document.getElementById('kpi-ctr').textContent = pct(avgCtr);
+  }
+
+  // Charts
+  const hist = d.history || [];
+  buildLineChart('chartViews', hist.map(h=>h.date), hist.map(h=>h.views), 'Views', '#FFD700');
+  buildDualLineChart('chartEngagement',
+    hist.map(h=>h.date),
+    hist.map(h=>h.engagement_rate), 'Engajamento %',
+    hist.map(h=>h.ctr), 'CTR %'
+  );
+  buildBarChart('chartTopVideos',
+    top.slice(0,10).map(v=>v.title.substring(0,30)+'…'),
+    top.slice(0,10).map(v=>v.views)
+  );
+
+  // Videos table
+  document.getElementById('videoCount').textContent = `${d.total_videos} vídeos`;
+  const tbody = document.getElementById('videosBody');
+  if (!d.all_videos?.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="padding:24px;text-align:center">
+      <div style="color:var(--muted);font-size:13px;line-height:1.8">
+        📭 Nenhum vídeo sincronizado ainda.<br>
+        <span style="font-size:12px">Clique em <strong style="color:var(--accent)">🔄 Sincronizar Vídeos</strong> para importar os vídeos do canal,<br>
+        depois <strong style="color:var(--accent)">⚡ Analisar Agora</strong> para gerar insights.</span>
+      </div>
+    </td></tr>`;
+    return;
+  }
+  tbody.innerHTML = d.all_videos.map(v => `
+    <tr>
+      <td title="${v.title}">${v.title.substring(0,50)}${v.title.length>50?'…':''}</td>
+      <td>${fmt(v.views)}</td>
+      <td>${fmt(v.likes)}</td>
+      <td>${fmt(v.comments)}</td>
+      <td>${pct(v.completion_rate)}</td>
+      <td>${pct(v.ctr)}</td>
+      <td>${pct(v.engagement_rate)}</td>
+      <td>${durLabel(v.duration_seconds)}</td>
+      <td>${v.published_at||'—'}</td>
+    </tr>`).join('');
+}
+
+// ── Insights ───────────────────────────────────────────────────────────────────
+async function loadInsights(channelId) {
+  const r = await api(`/channel-intel/${channelId}/insights?limit=1`);
+  if (!r || !r.ok) return;
+  const insights = await r.json();
+  if (!insights.length) {
+    document.getElementById('insightContent').innerHTML = '<div class="empty">Nenhuma análise ainda. Clique em "Analisar Agora".</div>';
+    return;
+  }
+  const i = insights[0];
+  document.getElementById('kpi-trend').innerHTML = `<span class="${trendClass('stable')}">${trendLabel('stable')}</span>`;
+  document.getElementById('insightSource').innerHTML =
+    `<span class="source-badge source-${i.source}">${i.source==='groq'?'🤖 Groq AI':'📊 Stats'}</span>`;
+
+  document.getElementById('insightContent').innerHTML = `
+    <div class="insight-summary">${i.summary || '—'}</div>
+    <div class="insight-full">${i.full_analysis || '—'}</div>
+    <div style="font-size:11px;color:var(--muted)">Gerado em: ${i.generated_at ? new Date(i.generated_at).toLocaleString('pt-BR') : '—'} · ${i.videos_analyzed} vídeos</div>`;
+
+  // Strengths/Weaknesses/Opportunities
+  const section = document.getElementById('swoSection');
+  if ((i.strengths?.length || i.weaknesses?.length || i.opportunities?.length)) {
+    section.style.display = '';
+    renderList('strengthsList', i.strengths||[], 'dot-green');
+    renderList('weaknessesList', i.weaknesses||[], 'dot-red');
+    renderList('opportunitiesList', i.opportunities||[], 'dot-yellow');
+  } else {
+    section.style.display = 'none';
+  }
+}
+
+function renderList(id, items, dotClass) {
+  document.getElementById(id).innerHTML = items.map(item =>
+    `<li class="insight-item"><span class="insight-dot ${dotClass}"></span>${item}</li>`
+  ).join('') || '<li class="insight-item" style="color:var(--muted)">Nenhum item.</li>';
+}
+
+// ── Patterns ───────────────────────────────────────────────────────────────────
+async function loadPatterns(channelId) {
+  const r = await api(`/channel-intel/${channelId}/patterns`);
+  if (!r || !r.ok) return;
+  const p = await r.json();
+  if (p.message) {
+    document.getElementById('patternsContent').innerHTML = `<div class="empty">${p.message}</div>`;
+    return;
+  }
+
+  const trend = p.views_trend || 'stable';
+  document.getElementById('kpi-trend').innerHTML = `<span class="${trendClass(trend)}">${trendLabel(trend)}</span>`;
+
+  let html = '';
+  html += `<div class="stat-row"><span class="stat-key">📈 Tendência</span><span class="stat-val ${trendClass(trend)}">${trendLabel(trend)}</span></div>`;
+  html += `<div class="stat-row"><span class="stat-key">🏆 Top 10 views médias</span><span class="stat-val">${fmt(p.avg_views_top10)}</span></div>`;
+  html += `<div class="stat-row"><span class="stat-key">📉 Bottom 10 views médias</span><span class="stat-val">${fmt(p.avg_views_bottom10)}</span></div>`;
+  html += `<div class="stat-row"><span class="stat-key">⚡ Ratio top/bottom</span><span class="stat-val">${(p.performance_ratio||1).toFixed(1)}×</span></div>`;
+
+  if (p.best_durations?.length) {
+    html += '<div style="margin-top:12px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Melhores durações</div>';
+    const maxViews = Math.max(...p.best_durations.map(d=>d.avg_views));
+    p.best_durations.slice(0,4).forEach(d => {
+      html += `<div class="bar-row">
+        <span class="bar-label">${d.range}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${maxViews>0?((d.avg_views/maxViews)*100).toFixed(0):0}%"></div></div>
+        <span class="bar-val">${fmt(d.avg_views)} v</span>
+      </div>`;
+    });
+  }
+
+  if (p.best_topics?.length) {
+    html += '<div style="margin-top:12px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Palavras-chave que performam</div>';
+    html += '<div style="display:flex;flex-wrap:wrap;gap:5px">' +
+      p.best_topics.slice(0,8).map(t =>
+        `<span style="background:rgba(255,215,0,.1);color:var(--accent);padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">${t.topic}</span>`
+      ).join('') + '</div>';
+  }
+
+  document.getElementById('patternsContent').innerHTML = html;
+}
+
+// ── Recommendations ────────────────────────────────────────────────────────────
+async function loadRecommendations(channelId) {
+  const r = await api(`/channel-intel/${channelId}/recommendations?limit=3`);
+  if (!r || !r.ok) return;
+  const recs = await r.json();
+  if (!recs.length) {
+    document.getElementById('recsContent').innerHTML = '<div class="empty">Nenhuma recomendação ainda.</div>';
+    return;
+  }
+  document.getElementById('recsContent').innerHTML = recs.map(rec => `
+    <div class="rec-card ${rec.used ? 'rec-used' : ''}">
+      <div class="rec-topic">${rec.used ? '✅ ' : '💡 '}${rec.topic}</div>
+      <div class="rec-meta">
+        <span class="rec-tag">⏱ ${durLabel(rec.suggested_duration)}</span>
+        <span class="rec-tag">🕐 ${rec.posting_hour}h</span>
+        <span class="rec-tag">📌 ${rec.format_type || 'tutorial'}</span>
+        <span class="rec-tag">🎯 ${(rec.confidence*100).toFixed(0)}% confiança</span>
+        <span class="rec-tag">👁️ ~${fmt(rec.predicted_views)} views prev.</span>
+      </div>
+      ${rec.hook_style ? `<div class="rec-hook">"${rec.hook_style}"</div>` : ''}
+      ${rec.reasoning ? `<div class="rec-reasoning">${rec.reasoning}</div>` : ''}
+      ${!rec.used ? `<div style="margin-top:10px">
+        <button class="btn btn-primary btn-sm" onclick="useRec('${rec.id}',this)">✓ Usar este tópico</button>
+        <button class="btn btn-ghost btn-sm" style="margin-left:6px" onclick="generateVideo('${encodeURIComponent(rec.topic)}','${rec.suggested_duration||45}')">🎬 Gerar vídeo</button>
+      </div>` : '<div style="margin-top:8px;font-size:11px;color:var(--muted)">Já utilizada</div>'}
+    </div>`).join('');
+}
+
+async function useRec(id, btn) {
+  btn.disabled = true; btn.textContent = '⏳ Marcando...';
+  const r = await api(`/channel-intel/recommendations/${id}/use`, {method:'POST'});
+  if (r && r.ok) { loadRecommendations(_channelId); }
+}
+
+function generateVideo(topic, duration) {
+  // Pre-fill the video generator and redirect
+  const params = new URLSearchParams({topic: decodeURIComponent(topic)});
+  window.location.href = `/?${params}`;
+}
+
+// ── Sync videos ───────────────────────────────────────────────────────────────
+async function syncVideos() {
+  if (!_channelId) { alert('Selecione um canal primeiro.'); return; }
+  const btn = document.getElementById('btnSync');
+  btn.innerHTML = '<span class="spinner"></span>Sincronizando...'; btn.disabled = true;
+  const r = await api(`/social/channels/${_channelId}/sync-videos`, {method:'POST'});
+  if (r) {
+    const d = await r.json();
+    btn.innerHTML = '✅ Sincronizado!';
+    // Aguarda 2s e recarrega performance
+    setTimeout(async () => {
+      await loadPerformance(_channelId);
+      btn.innerHTML = '🔄 Sincronizar Vídeos'; btn.disabled = false;
+    }, 2000);
+  } else {
+    btn.innerHTML = '🔄 Sincronizar Vídeos'; btn.disabled = false;
+  }
+}
+
+// ── Collect metrics ───────────────────────────────────────────────────────────
+async function collectMetrics() {
+  if (!_channelId) { alert('Selecione um canal primeiro.'); return; }
+  const btn = document.getElementById('btnCollect');
+  btn.innerHTML = '<span class="spinner"></span>Coletando...'; btn.disabled = true;
+  const r = await api(`/social/channels/${_channelId}/sync-analytics`, {method:'POST'});
+  if (r) {
+    btn.innerHTML = '✅ Métricas coletadas!';
+    setTimeout(async () => {
+      await loadPerformance(_channelId);
+      btn.innerHTML = '📊 Coletar Métricas'; btn.disabled = false;
+    }, 3000);
+  } else {
+    btn.innerHTML = '📊 Coletar Métricas'; btn.disabled = false;
+  }
+}
+
+// ── Trigger analysis ──────────────────────────────────────────────────────────
+async function triggerAnalysis() {
+  if (!_channelId) { alert('Selecione um canal primeiro.'); return; }
+  const btn = document.getElementById('btnAnalyze');
+  btn.innerHTML = '<span class="spinner"></span>Analisando...'; btn.disabled = true;
+  const r = await api(`/channel-intel/${_channelId}/analyze`, {method:'POST'});
+  if (r) {
+    const d = await r.json();
+    if (d.status === 'no_data') {
+      alert('Nenhum dado de vídeo disponível ainda. Sincronize o canal primeiro.');
+      btn.innerHTML = '⚡ Analisar Agora'; btn.disabled = false;
+      return;
+    }
+    // Análise roda em background — polling até insight aparecer (máx 60s)
+    btn.innerHTML = '⏳ Aguardando IA...';
+    let attempts = 0;
+    const poll = setInterval(async () => {
+      attempts++;
+      try {
+        const pr = await fetch(`/channel-intel/${_channelId}/insights?limit=1`, {credentials:'include'});
+        if (pr.ok) {
+          const data = await pr.json();
+          // Verifica se há um insight novo (gerado nos últimos 90s)
+          const latest = data[0];
+          if (latest) {
+            const genAt = new Date(latest.generated_at);
+            if ((Date.now() - genAt) < 90000) {
+              clearInterval(poll);
+              await loadChannel(_channelId);
+              btn.innerHTML = '⚡ Analisar Agora'; btn.disabled = false;
+              return;
+            }
+          }
+        }
+      } catch(_) {}
+      if (attempts >= 12) { // 60s máximo
+        clearInterval(poll);
+        await loadChannel(_channelId);
+        btn.innerHTML = '⚡ Analisar Agora'; btn.disabled = false;
+      }
+    }, 5000);
+  } else {
+    btn.innerHTML = '⚡ Analisar Agora'; btn.disabled = false;
+  }
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+const CHART_DEFAULTS = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: {legend: {labels: {color:'#7070a0', font:{size:11}}}},
+  scales: {
+    x: {ticks: {color:'#7070a0', maxTicksLimit:7, font:{size:10}}, grid: {color:'rgba(255,255,255,.05)'}},
+    y: {ticks: {color:'#7070a0', font:{size:10}}, grid: {color:'rgba(255,255,255,.05)'}},
+  }
+};
+
+function destroyChart(id) {
+  if (_charts[id]) { _charts[id].destroy(); delete _charts[id]; }
+}
+
+function buildLineChart(id, labels, data, label, color) {
+  destroyChart(id);
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  _charts[id] = new Chart(ctx, {
+    type:'line',
+    data: {
+      labels,
+      datasets: [{label, data, borderColor:color, backgroundColor:color+'22',
+        fill:true, tension:.3, pointRadius:2, borderWidth:2}]
+    },
+    options: {...CHART_DEFAULTS}
+  });
+}
+
+function buildDualLineChart(id, labels, data1, label1, data2, label2) {
+  destroyChart(id);
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  _charts[id] = new Chart(ctx, {
+    type:'line',
+    data: {
+      labels,
+      datasets: [
+        {label:label1, data:data1, borderColor:'#FFD700', backgroundColor:'#FFD70022', fill:false, tension:.3, pointRadius:2, borderWidth:2},
+        {label:label2, data:data2, borderColor:'#60a5fa', backgroundColor:'#60a5fa22', fill:false, tension:.3, pointRadius:2, borderWidth:2},
+      ]
+    },
+    options: {...CHART_DEFAULTS}
+  });
+}
+
+function buildBarChart(id, labels, data) {
+  destroyChart(id);
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  _charts[id] = new Chart(ctx, {
+    type:'bar',
+    data: {
+      labels,
+      datasets: [{
+        label:'Views', data,
+        backgroundColor: labels.map((_,i) => `hsl(${40+i*12}, 90%, 55%)`),
+        borderRadius:6, borderSkipped:false,
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      indexAxis:'y',
+      scales: {
+        x: {ticks:{color:'#7070a0',font:{size:10}}, grid:{color:'rgba(255,255,255,.05)'}},
+        y: {ticks:{color:'#c0c0d8',font:{size:10},maxTicksLimit:10}, grid:{display:false}},
+      }
+    }
+  });
+}
+
+// ── Page sections ─────────────────────────────────────────────────────────────
+function switchSection(name, btn) {
+  document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.page-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('section-'+name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'calendar' && _channelId) loadCalendar();
+  if (name === 'videos'   && _channelId) loadVideoAnalyses();
+  if (name === 'benchmarks' && _channelId) loadBenchmarks();
+  if (name === 'alerts'   && _channelId) loadAlerts();
+}
+
+// ── Calendar ──────────────────────────────────────────────────────────────────
+async function loadCalendar() {
+  const r = await api(`/channel-intel/${_channelId}/calendar`);
+  if (!r) return;
+  const entries = await r.json();
+  renderCalendar(entries);
+}
+
+async function generateCalendar() {
+  if (!_channelId) return;
+  const btn = document.getElementById('btnGenCal');
+  btn.innerHTML = '<span class="spinner"></span>Gerando com IA...'; btn.disabled = true;
+  const r = await api(`/channel-intel/${_channelId}/calendar/generate`, {method:'POST'});
+  if (r) await loadCalendar();
+  btn.innerHTML = '✨ Gerar Calendário'; btn.disabled = false;
+}
+
+function renderCalendar(entries) {
+  const grid = document.getElementById('calendarGrid');
+  if (!entries.length) {
+    grid.innerHTML = '<div class="empty">Nenhuma entrada no calendário. Clique em "Gerar Calendário".</div>';
+    return;
+  }
+  const urgColors = {tutorial:'#60a5fa',challenge:'#f472b6',educational:'#34d399',trend:'#fbbf24',reaction:'#c084fc'};
+  grid.innerHTML = entries.map(e => `
+    <div class="cal-card ${e.status}" id="cal-${e.id}">
+      <div class="cal-date">📅 ${e.publish_date} às ${e.publish_hour}h</div>
+      <div class="cal-topic">${e.topic}</div>
+      ${e.hook_suggestion ? `<div class="cal-hook">"${e.hook_suggestion}"</div>` : ''}
+      <div>
+        <span class="cal-tag" style="color:${urgColors[e.format_type]||'var(--muted)'}">${e.format_type||'tutorial'}</span>
+        <span class="cal-tag">~${fmt(e.estimated_views)} views</span>
+        ${e.status !== 'pending' ? `<span class="cal-tag">${e.status==='published'?'✅ Publicado':'⏭ Pulado'}</span>` : ''}
+      </div>
+      ${e.rationale ? `<div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4">${e.rationale}</div>` : ''}
+      ${e.status === 'pending' ? `
+      <div class="cal-actions">
+        <button class="cal-btn cal-btn-gen" onclick="useCalTopic('${encodeURIComponent(e.topic)}')">🎬 Gerar vídeo</button>
+        <button class="cal-btn cal-btn-pub" onclick="updateCalStatus('${e.id}','published')">✅ Publicado</button>
+        <button class="cal-btn cal-btn-skip" onclick="updateCalStatus('${e.id}','skipped')">⏭ Pular</button>
+      </div>` : ''}
+    </div>`).join('');
+}
+
+async function updateCalStatus(id, status) {
+  const r = await api(`/channel-intel/${_channelId}/calendar/${id}/status`, {
+    method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status})
+  });
+  if (r) await loadCalendar();
+}
+
+function useCalTopic(encodedTopic) {
+  const topic = decodeURIComponent(encodedTopic);
+  window.open(`/?topic=${encodeURIComponent(topic)}`, '_blank');
+}
+
+// ── Per-video analysis ────────────────────────────────────────────────────────
+async function loadVideoAnalyses() {
+  const r = await api(`/channel-intel/${_channelId}/performance`);
+  if (!r) return;
+  const data = await r.json();
+  const videos = data.all_videos || [];
+  if (!videos.length) {
+    document.getElementById('videoAnalysisList').innerHTML = '<div class="empty">Nenhum vídeo encontrado. Sincronize o canal primeiro.</div>';
+    return;
+  }
+  // Render video cards (analysis loaded on demand)
+  document.getElementById('videoAnalysisList').innerHTML = videos.slice(0,20).map(v => `
+    <div class="card" style="margin-bottom:12px;padding:14px" id="vcard-${v.id}">
+      <div style="display:flex;align-items:flex-start;gap:12px">
+        <div class="grade-circle grade-?" id="grade-${v.id}">?</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v.title}</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)">
+            <span>👁 ${fmt(v.views)}</span>
+            <span>💬 ${pct(v.engagement_rate)}</span>
+            <span>✅ ${pct(v.completion_rate)}</span>
+            <span>🎯 ${pct(v.ctr)}</span>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="analyzeVideoBtn('${v.id}','${v.id}')" id="abtn-${v.id}">🔍 Analisar</button>
+      </div>
+      <div id="analysis-${v.id}" style="margin-top:10px;display:none"></div>
+    </div>`).join('');
+  // Auto-load analyses that already exist
+  for (const v of videos.slice(0,5)) {
+    loadVideoAnalysis(v.id);
+  }
+}
+
+async function loadVideoAnalysis(videoId) {
+  const r = await api(`/channel-intel/${_channelId}/videos/${videoId}/analysis`);
+  if (!r) return;
+  const data = await r.json();
+  if (data.analyzed) renderVideoAnalysis(videoId, data);
+}
+
+async function analyzeVideoBtn(videoId) {
+  const btn = document.getElementById(`abtn-${videoId}`);
+  btn.innerHTML = '<span class="spinner"></span>'; btn.disabled = true;
+  const r = await api(`/channel-intel/${_channelId}/videos/${videoId}/analyze`, {method:'POST'});
+  if (r) {
+    const data = await r.json();
+    if (!data.error) renderVideoAnalysis(videoId, data);
+  }
+  btn.innerHTML = '🔍 Analisar'; btn.disabled = false;
+}
+
+function renderVideoAnalysis(videoId, data) {
+  const grade = data.grade || '?';
+  const gradeEl = document.getElementById(`grade-${videoId}`);
+  if (gradeEl) {
+    gradeEl.textContent = grade;
+    gradeEl.className = `grade-circle grade-${grade.replace('+','p')}`;
+  }
+  const el = document.getElementById(`analysis-${videoId}`);
+  if (!el) return;
+  el.style.display = '';
+  el.innerHTML = `
+    <div style="font-size:13px;color:#c0c0d8;margin-bottom:8px">${data.summary || ''}</div>
+    ${data.strengths?.length ? `<div style="margin-bottom:6px">${data.strengths.map(s=>`<div style="font-size:12px;color:#4ade80;padding:3px 0">✓ ${s}</div>`).join('')}</div>` : ''}
+    ${data.weaknesses?.length ? `<div style="margin-bottom:6px">${data.weaknesses.map(w=>`<div style="font-size:12px;color:#f87171;padding:3px 0">✗ ${w}</div>`).join('')}</div>` : ''}
+    ${data.suggestions?.length ? `<div style="margin-top:8px;padding:10px;background:rgba(255,215,0,.07);border-radius:8px">
+      <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:4px">💡 SUGESTÕES</div>
+      ${data.suggestions.map(s=>`<div style="font-size:12px;color:#c0c0d8;padding:2px 0">• ${s}</div>`).join('')}
+    </div>` : ''}`;
+}
+
+// ── Benchmarks ────────────────────────────────────────────────────────────────
+async function loadBenchmarks() {
+  const r = await api(`/channel-intel/${_channelId}/benchmarks`);
+  if (!r) return;
+  const data = await r.json();
+  if (!data.fetched) { document.getElementById('benchmarksContent').innerHTML = '<div class="empty">Clique em "Atualizar" para buscar benchmarks do nicho.</div>'; return; }
+  renderBenchmarks(data);
+}
+
+async function fetchBenchmarks() {
+  const btn = document.getElementById('btnFetchBench');
+  btn.innerHTML = '<span class="spinner"></span>Buscando...'; btn.disabled = true;
+  const r = await api(`/channel-intel/${_channelId}/benchmarks/fetch`, {method:'POST'});
+  if (r) await loadBenchmarks();
+  btn.innerHTML = '🔄 Atualizar'; btn.disabled = false;
+}
+
+function renderBenchmarks(data) {
+  const el = document.getElementById('benchmarksContent');
+  const maxVal = m => Math.max(m.channel, m.benchmark, 1);
+  el.innerHTML = `
+    <div style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap">
+      <div style="font-size:13px;color:var(--muted)">🏷 Nicho: <strong style="color:var(--text)">${data.niche}</strong></div>
+      <div style="font-size:13px;color:var(--muted)">📊 Saturação: <strong style="color:${data.saturation_score>0.7?'#f87171':'#4ade80'}">${(data.saturation_score*100).toFixed(0)}%</strong></div>
+      <div style="font-size:13px;color:var(--muted)">🚀 Oportunidade: <strong style="color:${data.opportunity_score>0.6?'#4ade80':'#fbbf24'}">${(data.opportunity_score*100).toFixed(0)}%</strong></div>
+      <div style="font-size:11px;color:var(--muted);margin-left:auto">Fonte: ${data.source}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:130px 1fr 1fr 65px;gap:12px;padding:6px 0;border-bottom:1px solid var(--border);margin-bottom:4px">
+      <span style="font-size:10px;color:var(--muted);text-transform:uppercase">Métrica</span>
+      <span style="font-size:10px;color:var(--accent)">■ Seu canal</span>
+      <span style="font-size:10px;color:#60a5fa">| Benchmark</span>
+      <span style="font-size:10px;color:var(--muted)">Dif.</span>
+    </div>
+    ${(data.metrics||[]).map(m => {
+      const max = maxVal(m);
+      const chPct = (m.channel/max*100).toFixed(0);
+      const bePct = (m.benchmark/max*100).toFixed(0);
+      const diff = m.channel && m.benchmark ? ((m.channel-m.benchmark)/m.benchmark*100).toFixed(1) : 0;
+      const diffClass = diff > 5 ? 'diff-pos' : diff < -5 ? 'diff-neg' : 'diff-neu';
+      return `<div class="bench-row">
+        <span class="bench-metric">${m.metric}</span>
+        <div class="bench-bar-wrap">
+          <div class="bench-channel-bar" style="width:${chPct}%"></div>
+          <div class="bench-bench-line" style="left:${bePct}%"></div>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">
+          Canal: <strong>${m.channel}${m.unit}</strong><br>
+          Bench: <span style="color:#60a5fa">${m.benchmark}${m.unit}</span>
+        </div>
+        <div class="bench-diff ${diffClass}">${diff>0?'+':''}${diff}%</div>
+      </div>`;
+    }).join('')}
+    <div style="margin-top:14px;font-size:13px;color:var(--muted)">${data.summary||''}</div>`;
+}
+
+// ── Trend Alerts ──────────────────────────────────────────────────────────────
+async function loadAlerts() {
+  const r = await api(`/channel-intel/${_channelId}/alerts`);
+  if (!r) return;
+  const alerts = await r.json();
+  renderAlerts(alerts);
+}
+
+async function refreshAlerts() {
+  const btn = document.getElementById('btnRefreshAlerts');
+  btn.innerHTML = '<span class="spinner"></span>Detectando...'; btn.disabled = true;
+  const r = await api(`/channel-intel/${_channelId}/alerts/refresh`, {method:'POST'});
+  if (r) await loadAlerts();
+  btn.innerHTML = '🔄 Detectar Tendências'; btn.disabled = false;
+}
+
+function renderAlerts(alerts) {
+  const el = document.getElementById('alertsList');
+  if (!alerts.length) {
+    el.innerHTML = '<div class="empty">Nenhum alerta. Clique em "Detectar Tendências" para escanear o nicho.</div>';
+    return;
+  }
+  const urgLabel = {high:'🔴 Alta urgência',medium:'🟡 Média urgência',low:'🔵 Baixa urgência'};
+  el.innerHTML = alerts.map(a => `
+    <div class="alert-card alert-${a.urgency} ${a.is_read?'alert-read':''}" id="alert-${a.id}">
+      <div class="alert-urgency">${urgLabel[a.urgency]||a.urgency} · ${a.window_days}d de janela · força ${(a.trend_strength*100).toFixed(0)}%</div>
+      <div class="alert-topic">${a.topic}</div>
+      ${a.suggested_hook ? `<div class="alert-hook">"${a.suggested_hook}"</div>` : ''}
+      <div class="alert-reasoning">${a.reasoning||''}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" onclick="useAlertTopic('${encodeURIComponent(a.topic)}','${a.id}')">🎬 Criar vídeo</button>
+        ${!a.is_read ? `<button class="btn btn-ghost btn-sm" onclick="markAlertRead('${a.id}')">✓ Marcar como lido</button>` : ''}
+      </div>
+    </div>`).join('');
+  // Badge no tab
+  const unread = alerts.filter(a=>!a.is_read).length;
+  const tab = document.getElementById('tabAlerts');
+  tab.textContent = unread > 0 ? `🔔 Alertas (${unread})` : '🔔 Alertas';
+}
+
+async function markAlertRead(id) {
+  await api(`/channel-intel/alerts/${id}/read`, {method:'PATCH'});
+  await loadAlerts();
+}
+
+function useAlertTopic(encoded, alertId) {
+  markAlertRead(alertId);
+  window.open(`/?topic=${encoded}`, '_blank');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadChannels();
+
+// Pre-fill topic from URL if coming from recommendations
+const urlTopic = new URLSearchParams(window.location.search).get('topic');
+if (urlTopic && window.opener == null) {
+  // Opened directly — just show the page normally
+}
+</script>
+</body>
+</html>

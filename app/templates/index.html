@@ -55,6 +55,32 @@
       transition: all .2s;
     }
     #userBar .logout-btn:hover { color: var(--danger); border-color: var(--danger); }
+    /* ── Menu de navegação (fixo topo-esquerdo, sempre visível) ── */
+    #navMenuWrap { position: fixed; top: 16px; left: 20px; z-index: 999; }
+    #navMenuBtn {
+      font-size: 13px; font-weight: 700; color: var(--text);
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+      border-radius: 40px; padding: 8px 16px; cursor: pointer; transition: all .2s;
+      display: flex; align-items: center; gap: 5px; backdrop-filter: blur(14px);
+    }
+    #navMenuBtn:hover { border-color: var(--accent); color: var(--accent); }
+    #navMenu {
+      position: absolute; top: 46px; left: 0; min-width: 240px;
+      background: #14141f; border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px; padding: 8px; display: none;
+      box-shadow: 0 12px 40px rgba(0,0,0,.5); z-index: 1000;
+    }
+    #navMenu.open { display: block; }
+    #navMenu a {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 9px; text-decoration: none;
+      color: var(--text); font-size: 14px; font-weight: 600; transition: background .15s;
+    }
+    #navMenu a:hover { background: rgba(255,255,255,.07); }
+    #navMenu a .ico { font-size: 17px; width: 22px; text-align: center; }
+    #navMenu a .desc { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+    #navMenu .sep { height: 1px; background: rgba(255,255,255,.08); margin: 6px 4px; }
+    #navMenu .grp { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 6px 12px 2px; }
     #loginBanner {
       background: rgba(255,107,53,.08);
       border: 1px solid rgba(255,107,53,.25); border-radius: var(--radius);
@@ -834,12 +860,45 @@
 <body>
 
 <!-- ── User bar ── -->
+<!-- Barra de navegação (sempre visível) -->
+<div id="navMenuWrap">
+  <button id="navMenuBtn" onclick="toggleNavMenu(event)">☰ Menu</button>
+  <div id="navMenu">
+    <div class="grp">Criar</div>
+    <a href="/"><span class="ico">🎬</span><span>Gerador de Vídeo<span class="desc">Criar um vídeo agora</span></span></a>
+    <a href="/factory"><span class="ico">🏭</span><span>Channel Factory<span class="desc">Produção em série automática</span></span></a>
+    <a href="/batch"><span class="ico">📦</span><span>Lote (Batch)<span class="desc">Vários vídeos de uma vez</span></span></a>
+    <div class="sep"></div>
+    <div class="grp">Resultados</div>
+    <a href="/dashboard"><span class="ico">📊</span><span>Dashboard<span class="desc">Métricas e estatísticas</span></span></a>
+    <div class="sep"></div>
+    <div class="grp">Monetização</div>
+    <a href="/developer"><span class="ico">🔑</span><span>Portal do Desenvolvedor<span class="desc">API white-label B2B</span></span></a>
+    <a href="/ebook" target="_blank"><span class="ico">📕</span><span>Página do Ebook<span class="desc">Sua página de vendas</span></span></a>
+    <div class="sep" id="navAdminSep" style="display:none"></div>
+    <a id="navAdminLink" href="/admin" style="display:none"><span class="ico">🛡️</span><span>Admin<span class="desc">Painel administrativo</span></span></a>
+  </div>
+</div>
+
 <div id="userBar">
   <img id="userAvatar" src="" alt="" onerror="this.style.display='none'" />
   <span id="userName" class="uname"></span>
   <a id="adminLink" href="/admin" class="logout-btn" style="display:none;text-decoration:none">Admin</a>
   <button class="logout-btn" onclick="doLogout()">Sair</button>
 </div>
+<script>
+  function toggleNavMenu(e){
+    e.stopPropagation();
+    document.getElementById('navMenu').classList.toggle('open');
+  }
+  document.addEventListener('click', function(e){
+    const m = document.getElementById('navMenu');
+    const w = document.getElementById('navMenuWrap');
+    if (m && m.classList.contains('open') && w && !w.contains(e.target)) {
+      m.classList.remove('open');
+    }
+  });
+</script>
 
 <div class="page">
 
@@ -2932,7 +2991,13 @@
         document.getElementById('userName').textContent = u.name || u.email || 'Usuário';
         const avatar = document.getElementById('userAvatar');
         if (u.avatar) { avatar.src = u.avatar; avatar.style.display = 'block'; }
-        if (u.role === 'admin') document.getElementById('adminLink').style.display = '';
+        if (u.role === 'admin') {
+          document.getElementById('adminLink').style.display = '';
+          const nal = document.getElementById('navAdminLink');
+          const nas = document.getElementById('navAdminSep');
+          if (nal) nal.style.display = '';
+          if (nas) nas.style.display = '';
+        }
         document.getElementById('userBar').classList.add('visible');
         document.getElementById('loginBanner').style.display = 'none';
       } else {

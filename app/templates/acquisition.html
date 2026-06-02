@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Métricas de Aquisição — Video AI Generator</title>
+<style>
+  :root{--bg:#08080f;--card:#12121f;--border:#22223a;--txt:#e8e8f0;--muted:#8888a8;
+        --gold:#FFD700;--orange:#FF6B35;--green:#22c55e;--blue:#3b82f6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);
+       padding:32px 20px;line-height:1.5}
+  .wrap{max-width:1100px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:12px}
+  h1{font-size:26px}h1 span{color:var(--orange)}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:28px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px}
+  .card .label{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+  .card .value{font-size:34px;font-weight:700;margin-top:6px}
+  .card .value.gold{color:var(--gold)}.card .value.green{color:var(--green)}
+  .card .hint{color:var(--muted);font-size:12px;margin-top:6px}
+  .section-title{font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;
+                 margin:28px 0 14px;border-bottom:1px solid var(--border);padding-bottom:8px}
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+  td,th{padding:12px 16px;text-align:left;border-bottom:1px solid var(--border);font-size:14px}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
+  .valuation{background:linear-gradient(135deg,#1a1530,#241a12);border:1px solid var(--gold);
+             border-radius:16px;padding:28px;margin-top:8px;text-align:center}
+  .valuation .big{font-size:42px;font-weight:800;color:var(--gold);margin:8px 0}
+  .valuation .note{color:var(--muted);font-size:13px;max-width:640px;margin:10px auto 0}
+  .badge{display:inline-block;background:var(--green);color:#04210f;font-weight:700;
+         padding:3px 10px;border-radius:20px;font-size:12px}
+  .loading{text-align:center;color:var(--muted);padding:60px}
+  a.back{color:var(--gold);text-decoration:none;font-size:14px}
+  .err{background:#2a1212;border:1px solid #6b2222;color:#ffb3b3;padding:16px;border-radius:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Métricas de <span>Aquisição</span></h1>
+    <a class="back" href="/admin">← Painel admin</a>
+  </header>
+  <div class="sub">Snapshot para due diligence — atualizado em <span id="date">…</span></div>
+
+  <div id="content"><div class="loading">Carregando métricas…</div></div>
+</div>
+
+<script>
+async function load(){
+  const c = document.getElementById('content');
+  try{
+    const r = await fetch('/api/admin/acquisition-metrics', {credentials:'include'});
+    if(!r.ok) throw new Error('HTTP '+r.status+' — faça login como admin');
+    const d = await r.json();
+    document.getElementById('date').textContent = d.snapshot_date;
+    const rev=d.revenue, cust=d.customers, use=d.usage, ue=d.unit_economics, val=d.valuation_indicative;
+    const fmt = n => n==null ? '—' : n;
+    c.innerHTML = `
+      <div class="grid">
+        <div class="card"><div class="label">MRR</div><div class="value gold">$${fmt(rev.mrr_usd)}</div><div class="hint">receita recorrente mensal</div></div>
+        <div class="card"><div class="label">ARR</div><div class="value gold">$${fmt(rev.arr_usd)}</div><div class="hint">receita anualizada</div></div>
+        <div class="card"><div class="label">Clientes pagantes</div><div class="value">${fmt(cust.paying_customers)}</div><div class="hint">${fmt(cust.total_users)} usuários · ${fmt(cust.conversion_pct)}% conversão</div></div>
+        <div class="card"><div class="label">Churn mensal</div><div class="value">${fmt(cust.churn_rate_pct)}%</div><div class="hint">LTV est. $${fmt(cust.ltv_usd)}</div></div>
+      </div>
+
+      <div class="section-title">Unit economics — o diferencial deste ativo</div>
+      <div class="grid">
+        <div class="card"><div class="label">Custo por vídeo</div><div class="value green">$${fmt(ue.cost_per_video_usd)}</div><div class="hint">Groq + stock gratuito + FFmpeg</div></div>
+        <div class="card"><div class="label">Margem bruta</div><div class="value green">${ue.gross_margin_pct==null?'—':ue.gross_margin_pct+'%'}</div><div class="hint">COGS ~zero <span class="badge">alto valor</span></div></div>
+        <div class="card"><div class="label">Vídeos no mês</div><div class="value">${fmt(use.videos_this_month)}</div><div class="hint">${fmt(use.videos_lifetime)} no total (lifetime)</div></div>
+        <div class="card"><div class="label">COGS do mês</div><div class="value">$${fmt(ue.cogs_this_month_usd)}</div><div class="hint">custo total de geração</div></div>
+      </div>
+
+      <div class="section-title">Breakdown do custo por vídeo (USD)</div>
+      <table>
+        <tr><th>Componente</th><th>Custo</th><th>Fonte</th></tr>
+        <tr><td>Geração de texto (roteiro, direção, hook, legendas)</td><td>$${ue.cost_breakdown_usd.groq_tokens}</td><td>Groq Llama 3.1 8B</td></tr>
+        <tr><td>Mídia (b-roll, imagens)</td><td>$${ue.cost_breakdown_usd.stock_media}</td><td>Pexels · Pixabay · Pollinations (grátis)</td></tr>
+        <tr><td>Narração (TTS)</td><td>$${ue.cost_breakdown_usd.tts}</td><td>edge-tts · XTTS self-hosted (grátis)</td></tr>
+        <tr><td>Render (compute)</td><td>$${ue.cost_breakdown_usd.compute}</td><td>FFmpeg em VPS</td></tr>
+      </table>
+
+      <div class="section-title">Valuation indicativo</div>
+      <div class="valuation">
+        <div class="label" style="color:var(--muted)">${val.method}</div>
+        <div class="big">$${fmt(val.range_usd[0])} – $${fmt(val.range_usd[1])}</div>
+        <div class="label" style="color:var(--muted)">≈ R$ ${fmt(val.range_brl_est[0])} – R$ ${fmt(val.range_brl_est[1])}</div>
+        <div class="note">${val.note}</div>
+      </div>
+    `;
+  }catch(e){
+    c.innerHTML = `<div class="err">Erro ao carregar: ${e.message}</div>`;
+  }
+}
+load();
+</script>
+</body>
+</html>
