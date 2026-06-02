@@ -428,6 +428,9 @@
     <a class="nav-item" onclick="showSection('audit')" href="#">
       <span class="nav-icon">📋</span> Auditoria
     </a>
+    <a class="nav-item" onclick="showSection('access')" href="#">
+      <span class="nav-icon">✉️</span> Acesso
+    </a>
     <div style="height:20px"></div>
     <a class="nav-item" href="/">
       <span class="nav-icon">↩</span> Voltar ao App
@@ -533,6 +536,31 @@
       </div>
     </div>
 
+    <!-- ── ACESSO / ALLOWLIST ── -->
+    <div id="section-access" class="section">
+      <div class="page-title">✉️ Acesso por convite</div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Liberar novo e-mail</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 0">
+          <input class="search-input" id="allowEmail" type="email" placeholder="email@exemplo.com" style="flex:1;min-width:220px" />
+          <input class="search-input" id="allowNote" type="text" placeholder="nota (opcional)" style="flex:1;min-width:160px" />
+          <button class="page-btn" onclick="addAllowedEmail()">+ Liberar acesso</button>
+        </div>
+        <div id="allowMsg" style="font-size:13px;color:var(--muted);min-height:18px;padding-top:4px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title" id="allowCount">—</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>E-mail</th><th>Origem</th><th>Nota</th><th>Ações</th></tr></thead>
+            <tbody id="allowBody"><tr class="loading-row"><td colspan="4">Carregando…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
   </main>
 </div>
 
@@ -593,6 +621,66 @@
 
     if (name === 'users') loadUsers(1);
     if (name === 'audit') loadAudit(1);
+    if (name === 'access') loadAllowlist();
+  }
+
+  // ── Allowlist de acesso (convites) ─────────────────────────────────────────
+  async function loadAllowlist() {
+    const body = document.getElementById('allowBody');
+    try {
+      const r = await fetch('/api/admin/allowed-emails');
+      if (!r.ok) throw new Error('falha');
+      const d = await r.json();
+      const rows = [];
+      (d.admins_env || []).forEach(e => rows.push({ email: e, origem: 'admin (env)', note: '', fixed: true }));
+      (d.allowed_env || []).forEach(e => rows.push({ email: e, origem: 'env', note: '', fixed: true }));
+      (d.allowed_db || []).forEach(x => rows.push({ email: x.email, origem: 'painel', note: x.note || '', fixed: false }));
+      document.getElementById('allowCount').textContent = rows.length + ' e-mail(s) liberado(s)';
+      body.innerHTML = rows.length ? rows.map(x => `
+        <tr>
+          <td>${x.email}</td>
+          <td>${x.origem}</td>
+          <td>${x.note || '—'}</td>
+          <td>${x.fixed
+            ? '<span style="color:var(--muted);font-size:12px">fixo</span>'
+            : `<button class="page-btn" onclick="removeAllowedEmail('${x.email}')">Remover</button>`}</td>
+        </tr>`).join('') : '<tr><td colspan="4">Nenhum e-mail liberado.</td></tr>';
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="4">Erro ao carregar.</td></tr>';
+    }
+  }
+
+  async function addAllowedEmail() {
+    const email = document.getElementById('allowEmail').value.trim();
+    const note = document.getElementById('allowNote').value.trim();
+    const msg = document.getElementById('allowMsg');
+    if (!email) { msg.textContent = 'Informe um e-mail.'; return; }
+    msg.textContent = 'Liberando…';
+    try {
+      const r = await fetch('/api/admin/allowed-emails', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, note })
+      });
+      const d = await r.json();
+      if (r.ok) {
+        msg.style.color = 'var(--success, #34D399)';
+        msg.textContent = '✓ ' + email + ' liberado.';
+        document.getElementById('allowEmail').value = '';
+        document.getElementById('allowNote').value = '';
+        loadAllowlist();
+      } else {
+        msg.style.color = 'var(--danger, #F87171)';
+        msg.textContent = d.detail || 'Falha ao liberar.';
+      }
+    } catch (e) { msg.textContent = 'Erro de rede.'; }
+  }
+
+  async function removeAllowedEmail(email) {
+    if (!confirm('Remover acesso de ' + email + '?')) return;
+    try {
+      const r = await fetch('/api/admin/allowed-emails/' + encodeURIComponent(email), { method: 'DELETE' });
+      if (r.ok) loadAllowlist();
+    } catch (e) {}
   }
 
   // ── Dashboard stats ───────────────────────────────────────────────────────

@@ -55,6 +55,7 @@ async def init_db() -> None:
     # Import models so SQLAlchemy registers them before create_all
     import app.models.user_profile       # noqa: F401
     import app.models.audit_log          # noqa: F401
+    import app.models.allowed_email      # noqa: F401
     import app.models.social.channel    # noqa: F401
     import app.models.social.video      # noqa: F401
     import app.models.social.analytics  # noqa: F401

@@ -295,3 +295,69 @@ async def get_audit_logs(
             for lg in logs
         ],
     }
+
+
+# ── Allowlist de acesso (convites) ────────────────────────────────────────────
+
+@router.get("/allowed-emails")
+async def list_allowed_emails(admin: dict = Depends(require_admin)):
+    """Lista e-mails liberados: admins (env), ALLOWED_EMAILS (env) e tabela."""
+    from app.models.allowed_email import AllowedEmail
+    from app.auth.access_control import admin_emails, env_allowed_emails
+
+    async with get_db_ctx() as session:
+        result = await session.execute(select(AllowedEmail).order_by(AllowedEmail.created_at.desc()))
+        rows = result.scalars().all()
+
+    return {
+        "admins_env": sorted(admin_emails()),
+        "allowed_env": sorted(env_allowed_emails()),
+        "allowed_db": [
+            {"email": r.email, "note": r.note, "created_by": r.created_by,
+             "created_at": r.created_at.isoformat() if r.created_at else None}
+            for r in rows
+        ],
+    }
+
+
+@router.post("/allowed-emails")
+async def add_allowed_email(body: dict, admin: dict = Depends(require_admin)):
+    """Adiciona um e-mail à allowlist (libera o cadastro/login dessa conta)."""
+    from app.models.allowed_email import AllowedEmail
+    from app.services.audit import log_action
+
+    email = str(body.get("email", "")).strip().lower()
+    note = (str(body.get("note", "")).strip() or None)
+    if "@" not in email or " " in email:
+        raise HTTPException(status_code=400, detail="E-mail inválido.")
+
+    async with get_db_ctx() as session:
+        existing = await session.execute(select(AllowedEmail).where(AllowedEmail.email == email))
+        if existing.scalar_one_or_none():
+            raise HTTPException(status_code=409, detail="E-mail já está na allowlist.")
+        session.add(AllowedEmail(email=email, note=note, created_by=admin["email"]))
+        await session.commit()
+
+    await log_action("allowed_email_added", user_id=admin["id"],
+                     user_email=admin["email"], resource=email, details={"note": note})
+    return {"status": "added", "email": email}
+
+
+@router.delete("/allowed-emails/{email}")
+async def remove_allowed_email(email: str, admin: dict = Depends(require_admin)):
+    """Remove um e-mail da allowlist (revoga o acesso de novas sessões)."""
+    from app.models.allowed_email import AllowedEmail
+    from app.services.audit import log_action
+
+    email = email.strip().lower()
+    async with get_db_ctx() as session:
+        result = await session.execute(select(AllowedEmail).where(AllowedEmail.email == email))
+        row = result.scalar_one_or_none()
+        if not row:
+            raise HTTPException(status_code=404, detail="E-mail não está na allowlist.")
+        await session.execute(delete(AllowedEmail).where(AllowedEmail.email == email))
+        await session.commit()
+
+    await log_action("allowed_email_removed", user_id=admin["id"],
+                     user_email=admin["email"], resource=email)
+    return {"status": "removed", "email": email}

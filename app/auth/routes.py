@@ -186,6 +186,16 @@ async def exchange(request: Request):
         user_data     = data.get("user", {})
         logger.info("[Auth] Login OK | user=%s", user_data.get("email"))
 
+        # ── Controle de acesso por convite (allowlist) ────────────────────────
+        # E-mail fora da lista: NÃO cria perfil, NÃO seta cookie. Acesso negado.
+        from app.auth.access_control import is_email_allowed
+        if not await is_email_allowed(user_data.get("email", "")):
+            logger.info("[Auth] Acesso negado (não convidado): %s", user_data.get("email"))
+            return JSONResponse({
+                "ok": False,
+                "detail": "Acesso restrito a convidados. Esta plataforma está em acesso por convite — solicite acesso ao administrador.",
+            }, status_code=403)
+
         # Upsert de perfil
         try:
             _uid   = user_data.get("id", "")
