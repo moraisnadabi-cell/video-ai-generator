@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Portal do Desenvolvedor — API White-label</title>
-<style>
-  :root{--bg:#08080f;--card:#12121f;--card2:#171728;--border:#24243a;--txt:#e8e8f0;
-        --muted:#8888a8;--gold:#FFD700;--orange:#FF6B35;--green:#22c55e;--red:#ef4444;--blue:#3b82f6}
+<link rel="stylesheet" href="/static/css/theme.css" />
+  <style>
+  :root{--bg:#0B0E1A;--card:#12121f;--card2:#171728;--border:#24243a;--txt:#e8e8f0;
+        --muted:#8888a8;--gold:#6366F1;--orange:#8B5CF6;--green:#22c55e;--red:#ef4444;--blue:#3b82f6}
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);padding:28px 18px;line-height:1.55}
   .wrap{max-width:980px;margin:0 auto}
@@ -89,7 +90,7 @@
 const $=id=>document.getElementById(id);
 const BASE=location.origin;
 $('base').textContent=BASE; document.querySelectorAll('.b').forEach(e=>e.textContent=BASE);
-function toast(m,ok=true){const t=$('toast');t.textContent=m;t.style.borderColor=ok?'#FFD700':'#ef4444';t.style.display='block';setTimeout(()=>t.style.display='none',4500);}
+function toast(m,ok=true){const t=$('toast');t.textContent=m;t.style.borderColor=ok?'#6366F1':'#ef4444';t.style.display='block';setTimeout(()=>t.style.display='none',4500);}
 
 async function createKey(){
   const body={name:$('kname').value||'default',brand_name:$('kbrand').value||null,rate_limit_per_hour:+$('krate').value};

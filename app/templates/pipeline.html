@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Pipeline Autônomo</title>
+  <link rel="stylesheet" href="/static/css/theme.css" />
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    :root{--bg:#08080f;--surface:rgba(255,255,255,.05);--surface2:rgba(255,255,255,.08);
-      --border:rgba(255,255,255,.10);--accent:#FFD700;--accent2:#FF6B35;
-      --text:#e8e8f0;--muted:#7070a0;--success:#4ade80;--danger:#f87171;
+    :root{--bg:#0B0E1A;--surface:rgba(255,255,255,.05);--surface2:rgba(255,255,255,.08);
+      --border:rgba(255,255,255,.10);--accent:#6366F1;--accent2:#8B5CF6;
+      --text:#e8e8f0;--muted:#8A90A6;--success:#4ade80;--danger:#f87171;
       --purple:#c084fc;--radius:14px}
     body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
       background:var(--bg);color:var(--text);min-height:100vh;
       background-image:
-        radial-gradient(ellipse at 0% 0%,rgba(255,107,53,.08) 0%,transparent 50%),
+        radial-gradient(ellipse at 0% 0%,rgba(139,92,246,.08) 0%,transparent 50%),
         radial-gradient(ellipse at 100% 100%,rgba(192,132,252,.06) 0%,transparent 50%)}
     .page{max-width:1100px;margin:0 auto;padding:32px 20px 80px}
     .header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:16px}
@@ -20,7 +21,7 @@
     .header p{font-size:13px;color:var(--muted);margin-top:4px}
     .btn{padding:10px 20px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:opacity .15s}
     .btn:hover{opacity:.85}
-    .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000}
+    .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
     .btn-ghost{background:var(--surface);border:1px solid var(--border);color:var(--text)}
     .btn-sm{padding:7px 14px;font-size:12px}
     .btn-danger{background:rgba(248,113,113,.15);border:1px solid rgba(248,113,113,.3);color:#f87171}
@@ -31,7 +32,7 @@
     .field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
     .field label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
     .field input,.field select,.field textarea{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;padding:9px 12px;outline:none;width:100%;font-family:inherit}
-    .field input:focus,.field select:focus{border-color:rgba(255,215,0,.4)}
+    .field input:focus,.field select:focus{border-color:rgba(99,102,241,.4)}
     .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
     .toggle-row:last-child{border-bottom:none}
     .toggle-label{font-size:13px;color:var(--text)}
@@ -44,7 +45,7 @@
     /* Pipeline status */
     .pipeline-status{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:10px;padding:14px 18px;margin-bottom:20px}
     .status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
-    .dot-idle{background:#7070a0}
+    .dot-idle{background:#8A90A6}
     .dot-running{background:var(--accent);animation:pulse 1s infinite}
     .dot-completed{background:var(--success)}
     .dot-failed{background:var(--danger)}
@@ -69,7 +70,7 @@
     .run-status-badge{padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
     .badge-completed{background:rgba(74,222,128,.15);color:#4ade80}
     .badge-failed{background:rgba(248,113,113,.15);color:#f87171}
-    .badge-running{background:rgba(255,215,0,.15);color:#fbbf24}
+    .badge-running{background:rgba(99,102,241,.15);color:#fbbf24}
     .badge-waiting{background:rgba(251,191,36,.15);color:#fbbf24}
     .run-topic{font-size:14px;font-weight:700;color:var(--text);flex:1}
     .run-time{font-size:11px;color:var(--muted)}

@@ -12,12 +12,13 @@
   <meta property="og:image"       content="{{ thumb_url }}" />
   {% endif %}
   <meta property="og:description" content="Vídeo gerado com Video AI Generator" />
+  <link rel="stylesheet" href="/static/css/theme.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #08080f; --surface: rgba(255,255,255,.06);
-      --border: rgba(255,255,255,.10); --accent: #FFD700;
-      --accent2: #FF6B35; --text: #e8e8f0; --muted: #7070a0;
+      --bg: #0B0E1A; --surface: rgba(255,255,255,.06);
+      --border: rgba(255,255,255,.10); --accent: #6366F1;
+      --accent2: #8B5CF6; --text: #e8e8f0; --muted: #8A90A6;
     }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -91,7 +92,7 @@
       display: flex; align-items: center; gap: 8px;
       transition: border-color .2s, background .2s;
     }
-    .btn-share:hover { border-color: var(--accent); background: rgba(255,215,0,.06); }
+    .btn-share:hover { border-color: var(--accent); background: rgba(99,102,241,.06); }
     .btn-share.copied { border-color: #4ade80; color: #4ade80; }
 
     /* Divisor */
@@ -155,7 +156,7 @@
   </div>
 
   <!-- Aviso sobre localhost -->
-  <div style="background:rgba(255,215,0,.06);border:1px solid rgba(255,215,0,.2);border-radius:10px;padding:12px 16px;font-size:12px;color:rgba(255,215,0,.8);line-height:1.6;width:100%;">
+  <div style="background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.2);border-radius:10px;padding:12px 16px;font-size:12px;color:rgba(99,102,241,.8);line-height:1.6;width:100%;">
     ⚠️ <strong>Link local:</strong> este endereço (<code>127.0.0.1</code>) só funciona
     no seu computador enquanto o servidor estiver rodando.<br>
     Para compartilhar externamente, use o botão <strong>↓ Baixar MP4</strong>

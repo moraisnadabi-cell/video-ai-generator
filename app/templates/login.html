@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Entrar — Video AI Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/theme.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #08080f; --bg2: #0d0d1a;
+      --bg: #0B0E1A; --bg2: #0F1322;
       --surface: rgba(255,255,255,.05); --surface2: rgba(255,255,255,.08);
       --border: rgba(255,255,255,.10);
-      --accent: #FFD700; --accent2: #FF6B35;
-      --text: #e8e8f0; --muted: #7070a0;
+      --accent: #6366F1; --accent2: #8B5CF6;
+      --text: #e8e8f0; --muted: #8A90A6;
       --radius: 16px;
     }
     body {
@@ -26,7 +27,7 @@
       padding: 24px;
       background-image:
         radial-gradient(ellipse at 20% 20%, rgba(120,60,220,.15) 0%, transparent 50%),
-        radial-gradient(ellipse at 80% 80%, rgba(255,107,53,.10) 0%, transparent 50%);
+        radial-gradient(ellipse at 80% 80%, rgba(139,92,246,.10) 0%, transparent 50%);
     }
     .login-wrap {
       display: grid;
@@ -41,7 +42,7 @@
     }
     /* Left panel */
     .login-left {
-      background: linear-gradient(160deg, rgba(120,60,220,.12), rgba(255,107,53,.08));
+      background: linear-gradient(160deg, rgba(120,60,220,.12), rgba(139,92,246,.08));
       border-right: 1px solid var(--border);
       padding: 48px 40px;
       display: flex;
@@ -86,7 +87,7 @@
     .divider { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
     .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
     .divider span { font-size: 12px; color: var(--muted); white-space: nowrap; }
-    .info-note { background: rgba(255,215,0,.06); border: 1px solid rgba(255,215,0,.15); border-radius: 10px; padding: 14px 16px; font-size: 13px; color: rgba(255,215,0,.8); line-height: 1.5; margin-bottom: 28px; }
+    .info-note { background: rgba(99,102,241,.06); border: 1px solid rgba(99,102,241,.15); border-radius: 10px; padding: 14px 16px; font-size: 13px; color: rgba(99,102,241,.8); line-height: 1.5; margin-bottom: 28px; }
     .lr-footer { font-size: 13px; color: var(--muted); text-align: center; }
     .lr-footer a { color: var(--accent); text-decoration: none; }
     .lr-footer a:hover { text-decoration: underline; }

@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Primeiros passos — Video AI Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/theme.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg:      #08080f;
+      --bg:      #0B0E1A;
       --surface: rgba(255,255,255,.05);
       --border:  rgba(255,255,255,.10);
-      --accent:  #FFD700;
-      --accent2: #FF6B35;
+      --accent:  #6366F1;
+      --accent2: #8B5CF6;
       --text:    #e8e8f0;
-      --muted:   #7070a0;
+      --muted:   #8A90A6;
       --danger:  #ff5555;
       --success: #4ade80;
       --radius:  16px;
@@ -49,8 +50,8 @@
       font-size: 12px; font-weight: 700; color: var(--muted); flex-shrink: 0;
       transition: all .3s;
     }
-    .step-dot.done { background: var(--success); border-color: var(--success); color: #000; }
-    .step-dot.active { border-color: var(--accent); color: var(--accent); background: rgba(255,215,0,.1); }
+    .step-dot.done { background: var(--success); border-color: var(--success); color:#fff; }
+    .step-dot.active { border-color: var(--accent); color: var(--accent); background: rgba(99,102,241,.1); }
     .step-line { flex: 1; height: 2px; background: var(--border); }
     .step-line.done { background: var(--success); }
     .progress-label { font-size: 13px; color: var(--muted); text-align: center; }
@@ -67,7 +68,7 @@
       display: inline-flex; align-items: center; justify-content: center;
       width: 36px; height: 36px; border-radius: 50%;
       background: linear-gradient(135deg, var(--accent), var(--accent2));
-      color: #000; font-size: 14px; font-weight: 800; margin-bottom: 16px;
+      color:#fff; font-size: 14px; font-weight: 800; margin-bottom: 16px;
     }
     .step-card h2 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
     .step-card p { font-size: 15px; color: var(--muted); line-height: 1.6; margin-bottom: 24px; }
@@ -83,14 +84,14 @@
       cursor: pointer; text-align: center; transition: all .15s;
     }
     .niche-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .niche-btn.selected { border-color: var(--accent); background: rgba(255,215,0,.1); color: var(--accent); }
+    .niche-btn.selected { border-color: var(--accent); background: rgba(99,102,241,.1); color: var(--accent); }
 
     /* Action buttons */
     .action-row { display: flex; gap: 12px; flex-wrap: wrap; }
     .btn-primary {
       padding: 13px 28px; border-radius: 10px;
       background: linear-gradient(135deg, var(--accent), var(--accent2));
-      color: #000; font-size: 15px; font-weight: 700; border: none; cursor: pointer;
+      color:#fff; font-size: 15px; font-weight: 700; border: none; cursor: pointer;
       transition: all .2s; flex: 1; min-width: 140px;
     }
     .btn-primary:hover { filter: brightness(1.1); }
@@ -127,7 +128,7 @@
       flex-shrink: 0; display: flex; align-items: center; justify-content: center;
       font-size: 11px;
     }
-    .checklist li.done .check { background: var(--success); border-color: var(--success); color: #000; }
+    .checklist li.done .check { background: var(--success); border-color: var(--success); color:#fff; }
 
     /* Confetti / final step */
     .final-card {
@@ -141,7 +142,7 @@
     /* Spinner */
     .spinner {
       width: 16px; height: 16px; border: 2px solid rgba(0,0,0,.3);
-      border-top-color: #000; border-radius: 50%;
+      border-top-color:#fff; border-radius: 50%;
       animation: spin .6s linear infinite; display: inline-block; vertical-align: middle;
     }
     @keyframes spin { to { transform: rotate(360deg); } }

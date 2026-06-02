@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard — Video AI Generator</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/theme.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #08080f; --surface: rgba(255,255,255,.05);
-      --border: rgba(255,255,255,.10); --accent: #FFD700;
-      --accent2: #FF6B35; --text: #e8e8f0; --muted: #7070a0;
+      --bg: #0B0E1A; --surface: rgba(255,255,255,.05);
+      --border: rgba(255,255,255,.10); --accent: #6366F1;
+      --accent2: #8B5CF6; --text: #e8e8f0; --muted: #8A90A6;
       --success: #4ade80; --radius: 14px;
     }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -28,7 +29,7 @@
     }
     .dash-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
     .btn-back { padding: 10px 22px; background: linear-gradient(135deg, var(--accent), var(--accent2));
-      color: #000; font-weight: 700; font-size: 13px; border-radius: 10px;
+      color:#fff; font-weight: 700; font-size: 13px; border-radius: 10px;
       text-decoration: none; border: none; cursor: pointer;
     }
     .btn-back:hover { opacity: .88; }
@@ -80,7 +81,7 @@
 
     /* Loading */
     .loading { text-align: center; padding: 60px; color: var(--muted); font-size: 15px; }
-    .spinner { width: 36px; height: 36px; border: 3px solid rgba(255,215,0,.15);
+    .spinner { width: 36px; height: 36px; border: 3px solid rgba(99,102,241,.15);
       border-top-color: var(--accent); border-radius: 50%;
       animation: spin .9s linear infinite; margin: 0 auto 16px;
     }
@@ -215,8 +216,8 @@ function render(d) {
       labels: (d.activity || []).map(a => a.date),
       datasets: [{
         data:            (d.activity || []).map(a => a.count),
-        backgroundColor: 'rgba(255,215,0,.5)',
-        borderColor:     '#FFD700',
+        backgroundColor: 'rgba(99,102,241,.5)',
+        borderColor:     '#6366F1',
         borderWidth:     1,
         borderRadius:    4,
       }],
@@ -225,8 +226,8 @@ function render(d) {
       responsive: true, maintainAspectRatio: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { ticks: { color: '#7070a0', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.05)' } },
-        y: { ticks: { color: '#7070a0', stepSize: 1, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.07)' }, beginAtZero: true },
+        x: { ticks: { color: '#8A90A6', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.05)' } },
+        y: { ticks: { color: '#8A90A6', stepSize: 1, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.07)' }, beginAtZero: true },
       },
     },
   });
@@ -235,7 +236,7 @@ function render(d) {
   const styles     = d.styles || {};
   const styleKeys  = Object.keys(styles);
   const styleCtx   = document.getElementById('stylesChart').getContext('2d');
-  const COLORS = ['#FFD700','#FF6B35','#7c3aed','#4ade80','#00FFDC'];
+  const COLORS = ['#6366F1','#8B5CF6','#7c3aed','#4ade80','#00FFDC'];
   if (styleKeys.length > 0) {
     new Chart(styleCtx, {
       type: 'doughnut',

@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Criar Conta — Video AI Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/theme.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #08080f; --bg2: #0d0d1a;
+      --bg: #0B0E1A; --bg2: #0F1322;
       --surface: rgba(255,255,255,.05); --surface2: rgba(255,255,255,.08);
       --border: rgba(255,255,255,.10);
-      --accent: #FFD700; --accent2: #FF6B35;
-      --text: #e8e8f0; --muted: #7070a0;
+      --accent: #6366F1; --accent2: #8B5CF6;
+      --text: #e8e8f0; --muted: #8A90A6;
       --radius: 16px;
     }
     body {
@@ -25,7 +26,7 @@
       justify-content: center;
       padding: 24px;
       background-image:
-        radial-gradient(ellipse at 80% 20%, rgba(255,107,53,.12) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(139,92,246,.12) 0%, transparent 50%),
         radial-gradient(ellipse at 20% 80%, rgba(120,60,220,.12) 0%, transparent 50%);
     }
     .reg-wrap {
@@ -50,13 +51,13 @@
     .rl-logo-text { font-size: 16px; font-weight: 800; background: linear-gradient(135deg, #fff 30%, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
     .rl-left h2 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
     .rl-left p { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 32px; }
-    .plan-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,215,0,.1); border: 1px solid rgba(255,215,0,.25); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 24px; }
+    .plan-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(99,102,241,.1); border: 1px solid rgba(99,102,241,.25); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 24px; }
     .feature-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
     .feature-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text); }
     .fcheck { width: 20px; height: 20px; border-radius: 50%; background: rgba(74,222,128,.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
     .fcheck svg { width: 11px; height: 11px; color: #4ade80; }
-    .upgrade-note { margin-top: 32px; padding: 16px; background: rgba(255,215,0,.05); border: 1px solid rgba(255,215,0,.15); border-radius: 12px; }
-    .upgrade-note p { font-size: 13px; color: rgba(255,215,0,.8); line-height: 1.6; }
+    .upgrade-note { margin-top: 32px; padding: 16px; background: rgba(99,102,241,.05); border: 1px solid rgba(99,102,241,.15); border-radius: 12px; }
+    .upgrade-note p { font-size: 13px; color: rgba(99,102,241,.8); line-height: 1.6; }
     .upgrade-note a { color: var(--accent); text-decoration: none; font-weight: 600; }
     /* Right */
     .reg-right {

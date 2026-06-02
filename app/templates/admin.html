@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin — Video AI Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/theme.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg:       #08080f;
+      --bg:       #0B0E1A;
       --surface:  rgba(255,255,255,.05);
       --border:   rgba(255,255,255,.10);
-      --accent:   #FFD700;
-      --accent2:  #FF6B35;
+      --accent:   #6366F1;
+      --accent2:  #8B5CF6;
       --text:     #e8e8f0;
-      --muted:    #7070a0;
+      --muted:    #8A90A6;
       --danger:   #ff5555;
       --success:  #4ade80;
       --warning:  #fbbf24;
@@ -56,7 +57,7 @@
     .header-brand span { font-size: 20px; }
     .admin-badge {
       background: linear-gradient(135deg,var(--accent),var(--accent2));
-      color: #000; font-size: 10px; font-weight: 800;
+      color:#fff; font-size: 10px; font-weight: 800;
       letter-spacing: 1.5px; text-transform: uppercase;
       padding: 2px 10px; border-radius: 20px;
     }
@@ -107,7 +108,7 @@
     .nav-item:hover { color: var(--text); background: var(--surface); }
     .nav-item.active {
       color: var(--accent);
-      background: rgba(255,215,0,.07);
+      background: rgba(99,102,241,.07);
       border-left-color: var(--accent);
     }
     .nav-icon { font-size: 16px; width: 20px; text-align: center; }
@@ -239,7 +240,7 @@
       display: inline-flex; align-items: center; justify-content: center;
       width: 28px; height: 28px; border-radius: 50%;
       background: linear-gradient(135deg,var(--accent),var(--accent2));
-      color: #000; font-size: 11px; font-weight: 800;
+      color:#fff; font-size: 11px; font-weight: 800;
       vertical-align: middle; margin-right: 8px;
     }
 
@@ -249,8 +250,8 @@
       font-size: 11px; font-weight: 700; letter-spacing: .5px;
     }
     .badge-admin {
-      background: rgba(255,215,0,.15); color: var(--accent);
-      border: 1px solid rgba(255,215,0,.3);
+      background: rgba(99,102,241,.15); color: var(--accent);
+      border: 1px solid rgba(99,102,241,.3);
     }
     .badge-user {
       background: rgba(96,165,250,.12); color: var(--info);
@@ -274,8 +275,8 @@
       border: 1px solid transparent; transition: all .2s;
       white-space: nowrap;
     }
-    .btn-suspend { background: rgba(255,215,0,.1); color: var(--accent); border-color: rgba(255,215,0,.3); }
-    .btn-suspend:hover { background: rgba(255,215,0,.2); }
+    .btn-suspend { background: rgba(99,102,241,.1); color: var(--accent); border-color: rgba(99,102,241,.3); }
+    .btn-suspend:hover { background: rgba(99,102,241,.2); }
     .btn-activate { background: rgba(74,222,128,.1); color: var(--success); border-color: rgba(74,222,128,.3); }
     .btn-activate:hover { background: rgba(74,222,128,.2); }
     .btn-promote { background: rgba(96,165,250,.1); color: var(--info); border-color: rgba(96,165,250,.3); }
@@ -571,7 +572,7 @@
       if (!res.ok) { window.location.href = '/auth/login?next=/admin'; return; }
       _currentUser = await res.json();
       if (_currentUser.role !== 'admin') {
-        document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;color:#e8e8f0;flex-direction:column;gap:16px"><div style="font-size:48px">🚫</div><h2>Acesso negado</h2><p style="color:#7070a0">Você não tem permissão para acessar esta área.</p><a href="/" style="background:linear-gradient(135deg,#FFD700,#FF6B35);color:#000;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700">Voltar ao app</a></div>';
+        document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;color:#e8e8f0;flex-direction:column;gap:16px"><div style="font-size:48px">🚫</div><h2>Acesso negado</h2><p style="color:#8A90A6">Você não tem permissão para acessar esta área.</p><a href="/" style="background:linear-gradient(135deg,#6366F1,#8B5CF6);color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700">Voltar ao app</a></div>';
         return;
       }
       document.getElementById('headerUser').style.display = 'flex';
@@ -613,7 +614,7 @@
         </div>
         <div class="stat-card">
           <div class="stat-label">Armazenamento usado</div>
-          <div class="stat-value">${d.storage_used_mb}<span style="font-size:14px;color:#7070a0"> MB</span></div>
+          <div class="stat-value">${d.storage_used_mb}<span style="font-size:14px;color:#8A90A6"> MB</span></div>
           <div class="stat-sub">${d.storage_free_mb} MB livres</div>
         </div>
         <div class="stat-card">

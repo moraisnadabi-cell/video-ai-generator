@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Planos — Video AI Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/theme.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg:      #08080f;
+      --bg:      #0B0E1A;
       --surface: rgba(255,255,255,.05);
       --border:  rgba(255,255,255,.10);
-      --accent:  #FFD700;
-      --accent2: #FF6B35;
+      --accent:  #6366F1;
+      --accent2: #8B5CF6;
       --text:    #e8e8f0;
-      --muted:   #7070a0;
+      --muted:   #8A90A6;
       --danger:  #ff5555;
       --success: #4ade80;
       --radius:  16px;
@@ -55,7 +56,7 @@
     .badge {
       display: inline-block;
       background: linear-gradient(135deg, var(--accent), var(--accent2));
-      color: #000; font-size: 11px; font-weight: 800;
+      color:#fff; font-size: 11px; font-weight: 800;
       letter-spacing: 2px; text-transform: uppercase;
       padding: 4px 14px; border-radius: 30px; margin-bottom: 16px;
     }
@@ -75,7 +76,7 @@
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 13px; cursor: pointer; transition: background .2s;
     }
-    .toggle.yearly { background: rgba(255,215,0,.25); border-color: var(--accent); }
+    .toggle.yearly { background: rgba(99,102,241,.25); border-color: var(--accent); }
     .toggle::after {
       content: ''; position: absolute; top: 3px; left: 3px;
       width: 18px; height: 18px; border-radius: 50%;
@@ -103,12 +104,12 @@
     .plan-card:hover { border-color: rgba(255,255,255,.2); transform: translateY(-2px); }
     .plan-card.popular {
       border-color: var(--accent);
-      background: linear-gradient(135deg, rgba(255,215,0,.06), rgba(255,107,53,.04));
+      background: linear-gradient(135deg, rgba(99,102,241,.06), rgba(139,92,246,.04));
     }
     .popular-tag {
       position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
       background: linear-gradient(135deg, var(--accent), var(--accent2));
-      color: #000; font-size: 11px; font-weight: 800; letter-spacing: 1px;
+      color:#fff; font-size: 11px; font-weight: 800; letter-spacing: 1px;
       text-transform: uppercase; padding: 3px 14px; border-radius: 20px;
     }
     .current-tag {
@@ -154,7 +155,7 @@
     .plan-cta.free-cta:hover { border-color: rgba(255,255,255,.2); color: var(--text); }
     .plan-cta.paid-cta {
       background: linear-gradient(135deg, var(--accent), var(--accent2));
-      color: #000;
+      color:#fff;
     }
     .plan-cta.paid-cta:hover { filter: brightness(1.1); transform: translateY(-1px); }
     .plan-cta.current-cta {
@@ -205,7 +206,7 @@
     .loading { display: none; }
     .spinner {
       width: 16px; height: 16px; border: 2px solid rgba(0,0,0,.3);
-      border-top-color: #000; border-radius: 50%;
+      border-top-color:#fff; border-radius: 50%;
       animation: spin .6s linear infinite; display: inline-block; vertical-align: middle;
     }
     @keyframes spin { to { transform: rotate(360deg); } }

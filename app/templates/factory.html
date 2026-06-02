@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Channel Factory — Produção em Série</title>
-<style>
-  :root{--bg:#08080f;--card:#12121f;--card2:#171728;--border:#24243a;--txt:#e8e8f0;
-        --muted:#8888a8;--gold:#FFD700;--orange:#FF6B35;--green:#22c55e;--red:#ef4444;--blue:#3b82f6}
+<link rel="stylesheet" href="/static/css/theme.css" />
+  <style>
+  :root{--bg:#0B0E1A;--card:#12121f;--card2:#171728;--border:#24243a;--txt:#e8e8f0;
+        --muted:#8888a8;--gold:#6366F1;--orange:#8B5CF6;--green:#22c55e;--red:#ef4444;--blue:#3b82f6}
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);padding:28px 18px;line-height:1.5}
   .wrap{max-width:1060px;margin:0 auto}
@@ -110,7 +111,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-function toast(msg, ok=true){const t=$('toast');t.textContent=msg;t.style.borderColor=ok?'#FFD700':'#ef4444';t.style.display='block';setTimeout(()=>t.style.display='none',4000);}
+function toast(msg, ok=true){const t=$('toast');t.textContent=msg;t.style.borderColor=ok?'#6366F1':'#ef4444';t.style.display='block';setTimeout(()=>t.style.display='none',4000);}
 function body(){
   return {
     name:$('name').value||'Minha Série', niche:$('niche').value.trim(),
