@@ -290,9 +290,6 @@ from app.routes import analytics as analytics_routes    # noqa: E402
 from app.routes import intelligence as intelligence_routes      # noqa: E402
 from app.routes import recommendations as recommendations_routes  # noqa: E402
 from app.routes import adaptive as adaptive_routes                # noqa: E402
-from app.routes import autonomous as autonomous_routes            # noqa: E402
-from app.routes import execution as execution_routes              # noqa: E402
-from app.routes import agents as agents_routes                    # noqa: E402
 from app.auth import routes as auth_routes                            # noqa: E402
 from app.routes import admin as admin_routes                          # noqa: E402
 
@@ -304,9 +301,6 @@ app.include_router(analytics_routes.router)
 app.include_router(intelligence_routes.router)
 app.include_router(recommendations_routes.router)
 app.include_router(adaptive_routes.router)
-app.include_router(autonomous_routes.router)
-app.include_router(execution_routes.router)
-app.include_router(agents_routes.router)
 # API pública v1 — white-label B2B (auth por X-API-Key)
 from app.routes import api_public as api_public_routes   # noqa: E402
 app.include_router(api_public_routes.router)

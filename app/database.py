@@ -66,10 +66,6 @@ async def init_db() -> None:
     import app.models.recommendation.recommendation  # noqa: F401
     import app.models.adaptive.channel_profile       # noqa: F401
     import app.models.adaptive.learning_signal       # noqa: F401
-    import app.models.autonomous.strategic_memory    # noqa: F401
-    import app.models.execution.experiment           # noqa: F401
-    import app.models.execution.optimization         # noqa: F401
-    import app.models.agents.memory                  # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
