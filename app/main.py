@@ -589,6 +589,12 @@ async def health():
     if slot_available:
         _video_semaphore.release()
 
+    try:
+        from app.services.cloud_storage import r2_enabled as _r2
+        r2_active = _r2()
+    except Exception:
+        r2_active = False
+
     return {
         "status": "ok",
         "service": "Video AI Generator",
@@ -598,6 +604,7 @@ async def health():
         "videos_stored": total_videos,
         "generation_slot_available": slot_available,
         "max_concurrent_videos": _MAX_CONCURRENT,
+        "r2_storage": r2_active,
     }
 
 
