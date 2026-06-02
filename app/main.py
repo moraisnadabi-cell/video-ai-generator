@@ -628,6 +628,8 @@ async def health():
         "r2_storage": r2_active,
         "voice_mode_env": os.getenv("VOICE_MODE", "") or "(default-do-request)",
         "hf_voice_configured": bool(os.getenv("HF_SPACE_URL") and os.getenv("HF_TOKEN")),
+        "hf_space_url_set": bool(os.getenv("HF_SPACE_URL")),
+        "hf_token_set": bool(os.getenv("HF_TOKEN")),
     }
 
 
