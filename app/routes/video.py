@@ -17,7 +17,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.auth.dependencies import get_current_user, get_optional_user
@@ -1303,8 +1303,11 @@ def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
 # ── GET /video/gallery ────────────────────────────────────────────────────────
 
 @router.get("/gallery", include_in_schema=False)
-def gallery(request: Request):
-    """Página de galeria com todos os vídeos gerados."""
+async def gallery(request: Request):
+    """Página de galeria com os vídeos do usuário. Requer login."""
+    from app.auth.dependencies import get_optional_user
+    if await get_optional_user(request, None) is None:
+        return RedirectResponse(url="/auth/login?next=/video/gallery", status_code=302)
     response = _templates.TemplateResponse(request, "gallery.html")
     response.headers["Cache-Control"] = "no-store, no-cache"
     return response

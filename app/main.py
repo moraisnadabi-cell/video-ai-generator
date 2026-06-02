@@ -351,7 +351,11 @@ async def index(request: Request):
 # ── Studio do gerador (app) ─────────────────────────────────────────────────────
 @app.get("/app", include_in_schema=False)
 async def studio(request: Request):
-    """Interface de geração de vídeo (o produto em si)."""
+    """Interface de geração de vídeo (o produto em si). Requer login."""
+    from app.auth.dependencies import get_optional_user
+    user = await get_optional_user(request, None)
+    if user is None:
+        return RedirectResponse(url="/auth/login?next=/app", status_code=302)
     response = templates.TemplateResponse(request, "index.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
@@ -454,6 +458,9 @@ async def watch_video(request: Request, filename: str):
 
 @app.get("/batch", include_in_schema=False)
 async def batch_page(request: Request):
+    from app.auth.dependencies import get_optional_user
+    if await get_optional_user(request, None) is None:
+        return RedirectResponse(url="/auth/login?next=/batch", status_code=302)
     response = templates.TemplateResponse(request, "batch.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
@@ -461,7 +468,10 @@ async def batch_page(request: Request):
 
 @app.get("/admin", include_in_schema=False)
 async def admin_page(request: Request):
-    """Painel administrativo. Auth e verificação de role tratados pelo JS do template."""
+    """Painel administrativo. Login exigido no servidor; verificação de role no JS do template."""
+    from app.auth.dependencies import get_optional_user
+    if await get_optional_user(request, None) is None:
+        return RedirectResponse(url="/auth/login?next=/admin", status_code=302)
     response = templates.TemplateResponse(request, "admin.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
@@ -469,6 +479,9 @@ async def admin_page(request: Request):
 
 @app.get("/dashboard", include_in_schema=False)
 async def dashboard(request: Request):
+    from app.auth.dependencies import get_optional_user
+    if await get_optional_user(request, None) is None:
+        return RedirectResponse(url="/auth/login?next=/dashboard", status_code=302)
     response = templates.TemplateResponse(request, "dashboard.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
