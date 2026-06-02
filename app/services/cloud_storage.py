@@ -155,3 +155,34 @@ def _public_url(key: str) -> str:
 def r2_enabled() -> bool:
     """Verifica se R2 está ativo (variáveis configuradas + boto3 disponível)."""
     return _get_client() is not None
+
+
+def r2_status() -> dict:
+    """Diagnóstico (sem expor valores): por que o R2 está ou não ativo."""
+    missing = [name for name, val in (
+        ("R2_ACCOUNT_ID", _R2_ACCOUNT_ID),
+        ("R2_ACCESS_KEY_ID", _R2_ACCESS_KEY),
+        ("R2_SECRET_ACCESS_KEY", _R2_SECRET_KEY),
+        ("R2_BUCKET_NAME", _R2_BUCKET),
+    ) if not val]
+    boto3_ok = True
+    try:
+        import boto3  # noqa: F401
+    except Exception:
+        boto3_ok = False
+    error = None
+    client = None
+    if not missing and boto3_ok:
+        try:
+            client = _get_client()
+            if client is None:
+                error = "client None"
+        except Exception as e:
+            error = f"{type(e).__name__}: {str(e)[:160]}"
+    return {
+        "enabled": client is not None,
+        "boto3": boto3_ok,
+        "missing_vars": missing,
+        "public_domain_set": bool(_R2_PUBLIC_DOMAIN),
+        "error": error,
+    }

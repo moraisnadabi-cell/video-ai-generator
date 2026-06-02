@@ -590,10 +590,12 @@ async def health():
         _video_semaphore.release()
 
     try:
-        from app.services.cloud_storage import r2_enabled as _r2
-        r2_active = _r2()
-    except Exception:
+        from app.services.cloud_storage import r2_status as _r2s
+        r2_detail = _r2s()
+        r2_active = bool(r2_detail.get("enabled"))
+    except Exception as _e:
         r2_active = False
+        r2_detail = {"enabled": False, "error": f"status falhou: {_e}"}
 
     return {
         "status": "ok",
@@ -605,6 +607,7 @@ async def health():
         "generation_slot_available": slot_available,
         "max_concurrent_videos": _MAX_CONCURRENT,
         "r2_storage": r2_active,
+        "r2_detail": r2_detail,
     }
 
 
