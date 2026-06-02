@@ -67,6 +67,9 @@ async def login(request: Request, next: str = "/"):
         "redirect_to":           redirect_to,
         "code_challenge":        challenge,
         "code_challenge_method": "s256",
+        # Força o Google a SEMPRE mostrar o seletor de contas, em vez de reusar
+        # silenciosamente a sessão já ativa no navegador (senão troca de conta falha).
+        "prompt":                "select_account",
     })
     oauth_url = f"{supabase_url}/auth/v1/authorize?{params}"
 

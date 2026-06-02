@@ -1218,11 +1218,11 @@ def list_videos(current_user: dict = Depends(get_current_user)) -> dict:
                 except Exception:
                     pass
 
-        # Exibe apenas vídeos do usuário autenticado.
-        # Vídeos sem user_id (gerados antes da implementação de auth) são
-        # omitidos para não vazar conteúdo de sessões anônimas antigas.
+        # Exibe APENAS vídeos do usuário autenticado. Qualquer vídeo cujo user_id
+        # não bata exatamente com o do usuário (incluindo meta SEM user_id, de
+        # sessões antigas/anônimas) é omitido para não vazar conteúdo entre contas.
         meta_uid = meta.get("user_id", "")
-        if meta_uid and meta_uid != uid:
+        if meta_uid != uid:
             continue
 
         videos.append({
@@ -1248,7 +1248,21 @@ def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
     import collections
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    mp4_files = list(OUTPUT_DIR.glob("video_*.mp4"))
+    uid = current_user.get("id", "")
+
+    def _owned_by_user(f) -> bool:
+        parts = f.stem.split("_")  # video_{id}_{ts}
+        if len(parts) != 3:
+            return False
+        mp = OUTPUT_DIR / f"meta_{parts[1]}_{parts[2]}.json"
+        try:
+            m = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+        except Exception:
+            m = {}
+        return m.get("user_id", "") == uid
+
+    # Estatísticas apenas dos vídeos do usuário autenticado (isolamento por conta).
+    mp4_files = [f for f in OUTPUT_DIR.glob("video_*.mp4") if _owned_by_user(f)]
 
     total_videos  = len(mp4_files)
     total_size_mb = round(sum(f.stat().st_size for f in mp4_files) / (1024 * 1024), 1)
