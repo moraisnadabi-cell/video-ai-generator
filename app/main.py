@@ -133,26 +133,6 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"[startup] TikTok config falhou (continuando): {e}")
 
-    # ── Live Reaction System (Phase 8) ──────────────────────────────
-    try:
-        from app.services.realtime import live_reactions as _lr
-        _lr.start()
-    except Exception as e:
-        logger.warning(f"[startup] LiveReactions falhou (continuando): {e}")
-        class _lr:  # noqa: N801
-            @staticmethod
-            def stop(): pass
-
-    # ── Execution Queue Engine (Phase 11) ────────────────────────────
-    try:
-        from app.services.operations import execution_queue as _eq
-        _eq.start()
-    except Exception as e:
-        logger.warning(f"[startup] ExecutionQueue falhou (continuando): {e}")
-        class _eq:  # noqa: N801
-            @staticmethod
-            def stop(): pass
-
     # ── Limpeza inicial de arquivos antigos ─────────────────────────────
     try:
         removed = _cleanup_old_outputs()
@@ -172,8 +152,6 @@ async def lifespan(app: FastAPI):
     yield
 
     _cleanup_task.cancel()
-    _lr.stop()
-    _eq.stop()
     stop_scheduler()
     logger.info("Video AI Generator encerrado.")
 
@@ -315,27 +293,6 @@ from app.routes import adaptive as adaptive_routes                # noqa: E402
 from app.routes import autonomous as autonomous_routes            # noqa: E402
 from app.routes import execution as execution_routes              # noqa: E402
 from app.routes import agents as agents_routes                    # noqa: E402
-from app.routes import realtime as realtime_routes                # noqa: E402
-from app.routes import predictive as predictive_routes            # noqa: E402
-from app.routes import strategy as strategy_routes                # noqa: E402
-from app.routes import operations as operations_routes            # noqa: E402
-from app.routes import cognitive as cognitive_routes              # noqa: E402
-from app.routes import evolution as evolution_routes              # noqa: E402
-from app.routes import distributed as distributed_routes          # noqa: E402
-from app.routes import infrastructure as infrastructure_routes    # noqa: E402
-from app.routes import marketplace as marketplace_routes          # noqa: E402
-from app.routes import negotiation as negotiation_routes          # noqa: E402
-from app.routes import budget as budget_routes                    # noqa: E402
-from app.routes import strategic_scoring as strategic_scoring_routes  # noqa: E402
-from app.routes import hypothesis_routes                              # noqa: E402
-from app.routes import experimentation_routes                         # noqa: E402
-from app.routes import discovery_routes                               # noqa: E402
-from app.routes import causal_analysis_routes                         # noqa: E402
-from app.routes import recursive_optimization_routes                  # noqa: E402
-from app.routes import world_model_routes                             # noqa: E402
-from app.routes import business_intel_routes                          # noqa: E402
-from app.routes import enterprise_routes                              # noqa: E402
-from app.routes import global_mesh_routes                             # noqa: E402
 from app.auth import routes as auth_routes                            # noqa: E402
 from app.routes import admin as admin_routes                          # noqa: E402
 
@@ -350,27 +307,13 @@ app.include_router(adaptive_routes.router)
 app.include_router(autonomous_routes.router)
 app.include_router(execution_routes.router)
 app.include_router(agents_routes.router)
-app.include_router(realtime_routes.router)
-app.include_router(predictive_routes.router)
-app.include_router(strategy_routes.router)
-app.include_router(operations_routes.router)
-app.include_router(cognitive_routes.router)
-app.include_router(evolution_routes.router)
-app.include_router(distributed_routes.router)
-app.include_router(infrastructure_routes.router)
-app.include_router(marketplace_routes.router)
-app.include_router(negotiation_routes.router)
-app.include_router(budget_routes.router)
-app.include_router(strategic_scoring_routes.router)
-app.include_router(hypothesis_routes.router)
-app.include_router(experimentation_routes.router)
-app.include_router(discovery_routes.router)
-app.include_router(causal_analysis_routes.router)
-app.include_router(recursive_optimization_routes.router)
-app.include_router(world_model_routes.router)
-app.include_router(business_intel_routes.router)
-app.include_router(enterprise_routes.router)
-app.include_router(global_mesh_routes.router)
+# API pública v1 — white-label B2B (auth por X-API-Key)
+from app.routes import api_public as api_public_routes   # noqa: E402
+app.include_router(api_public_routes.router)
+
+# Channel Factory — produção em série automatizada
+from app.routes import factory as factory_routes         # noqa: E402
+app.include_router(factory_routes.router)
 
 
 # ── Diagnóstico temporário da rota / ─────────────────────────────────────────
@@ -526,6 +469,44 @@ async def terms(request: Request):
     response = templates.TemplateResponse(request, "terms.html")
     response.headers["Cache-Control"] = "public, max-age=3600"
     return response
+
+
+@app.get("/factory", include_in_schema=False)
+async def factory_page(request: Request):
+    """Channel Factory — produção em série automatizada."""
+    from app.auth.dependencies import get_optional_user
+    user = await get_optional_user(request, None)
+    if user is None:
+        return RedirectResponse(url="/auth/login?next=/factory", status_code=302)
+    response = templates.TemplateResponse(request, "factory.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
+@app.get("/developer", include_in_schema=False)
+async def developer_page(request: Request):
+    """Portal do desenvolvedor — API keys white-label."""
+    from app.auth.dependencies import get_optional_user
+    user = await get_optional_user(request, None)
+    if user is None:
+        return RedirectResponse(url="/auth/login?next=/developer", status_code=302)
+    response = templates.TemplateResponse(request, "developer.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
+@app.get("/ebook", include_in_schema=False)
+async def ebook_sales(request: Request):
+    """Página de vendas do ebook — pública, sem login."""
+    from fastapi.responses import FileResponse
+    p = Path(__file__).parent / "static" / "ebook" / "index.html"
+    if p.exists():
+        return FileResponse(str(p), media_type="text/html")
+    # fallback: template na pasta templates
+    tp = Path(__file__).parent / "templates" / "ebook_sales.html"
+    if tp.exists():
+        return templates.TemplateResponse(request, "ebook_sales.html")
+    return Response("Página não encontrada", status_code=404)
 
 
 @app.get("/tiktokm5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn.txt", include_in_schema=False)

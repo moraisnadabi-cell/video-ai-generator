@@ -70,23 +70,6 @@ async def init_db() -> None:
     import app.models.execution.experiment           # noqa: F401
     import app.models.execution.optimization         # noqa: F401
     import app.models.agents.memory                  # noqa: F401
-    import app.models.realtime.events                # noqa: F401
-    import app.models.predictive.forecasts           # noqa: F401
-    import app.models.strategy.plans                 # noqa: F401
-    import app.models.operations.records             # noqa: F401
-    import app.models.cognitive.sessions             # noqa: F401
-    import app.models.evolution.cycles               # noqa: F401
-    import app.models.distributed.nodes              # noqa: F401
-    import app.models.infrastructure.records         # noqa: F401
-    import app.models.economy.economic_models        # noqa: F401
-    import app.models.economy.negotiation_models     # noqa: F401
-    import app.models.economy.resource_models        # noqa: F401
-    import app.models.economy.strategic_value_models # noqa: F401
-    import app.models.research.hypothesis_models     # noqa: F401
-    import app.models.research.experimentation_models # noqa: F401
-    import app.models.research.research_graph_models # noqa: F401
-    import app.models.research.causal_models         # noqa: F401
-    import app.models.research.recursive_memory_models # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
