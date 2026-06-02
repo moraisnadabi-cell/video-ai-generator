@@ -626,6 +626,8 @@ async def health():
         "generation_slot_available": slot_available,
         "max_concurrent_videos": _MAX_CONCURRENT,
         "r2_storage": r2_active,
+        "voice_mode_env": os.getenv("VOICE_MODE", "") or "(default-do-request)",
+        "hf_voice_configured": bool(os.getenv("HF_SPACE_URL") and os.getenv("HF_TOKEN")),
     }
 
 
