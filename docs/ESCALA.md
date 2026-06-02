@@ -27,7 +27,7 @@ manualmente como test users (máx. 100)** conseguem conectar o YouTube. Acima di
 manual e trava. Os escopos do YouTube são **sensíveis/restritos** → exigem revisão do Google.
 
 **O que fazer (Google Cloud Console → APIs & Services → OAuth consent screen):**
-1. Preencher tudo: nome do app, logo, домínio, política de privacidade (já existe `/privacy`)
+1. Preencher tudo: nome do app, logo, domínio, política de privacidade (já existe `/privacy`)
    e termos (`/terms`), domínios autorizados.
 2. Mudar o status de **Testing → In production** (Publish app).
 3. Submeter para **verificação** (Google revisa; escopos de YouTube podem pedir vídeo de
