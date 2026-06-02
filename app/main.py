@@ -512,6 +512,26 @@ async def developer_page(request: Request):
     return response
 
 
+# ── Páginas autenticadas adicionais (antes órfãs, agora roteadas) ──────────────
+def _auth_page(template: str, route: str):
+    """Fábrica de rota: serve um template, redirecionando anônimo para o login."""
+    async def _page(request: Request):
+        from app.auth.dependencies import get_optional_user
+        user = await get_optional_user(request, None)
+        if user is None:
+            return RedirectResponse(url=f"/auth/login?next={route}", status_code=302)
+        response = templates.TemplateResponse(request, template)
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        return response
+    return _page
+
+app.add_api_route("/billing", _auth_page("billing.html", "/billing"), include_in_schema=False)
+app.add_api_route("/onboarding", _auth_page("onboarding.html", "/onboarding"), include_in_schema=False)
+app.add_api_route("/pipeline", _auth_page("pipeline.html", "/pipeline"), include_in_schema=False)
+app.add_api_route("/channel-intelligence", _auth_page("channel_intel.html", "/channel-intelligence"), include_in_schema=False)
+app.add_api_route("/acquisition", _auth_page("acquisition.html", "/acquisition"), include_in_schema=False)
+
+
 @app.get("/ebook", include_in_schema=False)
 async def ebook_sales(request: Request):
     """Página de vendas do ebook — pública, sem login."""

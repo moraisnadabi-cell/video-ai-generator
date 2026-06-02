@@ -1,0 +1,64 @@
+<!-- App shell compartilhado — navegação lateral única (tema em /static/css/theme.css) -->
+<button class="vshell-toggle" id="vshellToggle" aria-label="Abrir menu">☰</button>
+<div class="vshell-backdrop" id="vshellBackdrop"></div>
+<aside class="vshell-nav" id="vshellNav">
+  <a href="/app" class="vshell-brand"><span class="logo">🎬</span> Video AI</a>
+
+  <div class="vshell-group">Criar</div>
+  <a href="/app" class="vshell-link" data-path="/app"><span class="ic">🎬</span> Studio</a>
+  <a href="/factory" class="vshell-link" data-path="/factory"><span class="ic">🏭</span> Channel Factory</a>
+  <a href="/pipeline" class="vshell-link" data-path="/pipeline"><span class="ic">🤖</span> Pipeline Autônomo</a>
+
+  <div class="vshell-group">Analisar</div>
+  <a href="/dashboard" class="vshell-link" data-path="/dashboard"><span class="ic">📊</span> Dashboard</a>
+  <a href="/channel-intelligence" class="vshell-link" data-path="/channel-intelligence"><span class="ic">🧠</span> Channel Intelligence</a>
+
+  <div class="vshell-group">Conta &amp; Negócio</div>
+  <a href="/video/gallery" class="vshell-link" data-path="/video/gallery"><span class="ic">🖼️</span> Galeria</a>
+  <a href="/billing" class="vshell-link" data-path="/billing"><span class="ic">💳</span> Planos</a>
+  <a href="/developer" class="vshell-link" data-path="/developer"><span class="ic">🔑</span> Portal Dev</a>
+
+  <a href="/admin" class="vshell-link" data-path="/admin" id="vshellAdmin" style="display:none"><span class="ic">🛡️</span> Admin</a>
+
+  <div class="vshell-foot">
+    <div class="vshell-user" id="vshellUser">Carregando…</div>
+    <a class="vshell-logout" id="vshellLogout"><span class="ic">↩</span> Sair</a>
+  </div>
+</aside>
+<script>
+(function () {
+  var nav = document.getElementById('vshellNav'),
+      tog = document.getElementById('vshellToggle'),
+      bd  = document.getElementById('vshellBackdrop');
+  if (tog) tog.addEventListener('click', function () { nav.classList.add('open'); bd.classList.add('open'); });
+  if (bd)  bd.addEventListener('click', function () { nav.classList.remove('open'); bd.classList.remove('open'); });
+
+  // Destaque do item ativo conforme a rota atual
+  var path = (location.pathname.replace(/\/+$/, '') || '/');
+  document.querySelectorAll('.vshell-link').forEach(function (a) {
+    var p = a.getAttribute('data-path');
+    if (p === path || (p !== '/app' && p !== '/' && path.indexOf(p) === 0)) a.classList.add('active');
+  });
+
+  // Usuário + revelação do link Admin
+  fetch('/auth/me', { credentials: 'include' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (u) {
+      if (!u) return;
+      var ue = document.getElementById('vshellUser');
+      if (ue) ue.textContent = u.email || u.name || 'Conta';
+      if (u.role === 'admin') {
+        var al = document.getElementById('vshellAdmin');
+        if (al) al.style.display = '';
+      }
+    })
+    .catch(function () {});
+
+  // Logout
+  var lo = document.getElementById('vshellLogout');
+  if (lo) lo.addEventListener('click', function () {
+    fetch('/auth/logout', { method: 'POST', credentials: 'include' })
+      .finally(function () { location.href = '/'; });
+  });
+})();
+</script>

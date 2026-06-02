@@ -1303,11 +1303,11 @@ def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
 # ── GET /video/gallery ────────────────────────────────────────────────────────
 
 @router.get("/gallery", include_in_schema=False)
-def gallery():
+def gallery(request: Request):
     """Página de galeria com todos os vídeos gerados."""
-    html_path = TEMPLATES_DIR / "gallery.html"
-    html = html_path.read_text(encoding="utf-8")
-    return HTMLResponse(content=html, headers={"Cache-Control": "no-store, no-cache"})
+    response = _templates.TemplateResponse(request, "gallery.html")
+    response.headers["Cache-Control"] = "no-store, no-cache"
+    return response
 
 
 # ── DELETE /video/delete/{filename} ──────────────────────────────────────────
