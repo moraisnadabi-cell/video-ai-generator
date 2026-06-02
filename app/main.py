@@ -206,7 +206,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
-        if os.getenv("ENV", "development") == "production":
+        # HSTS sempre que a requisição for HTTPS (Railway encaminha x-forwarded-proto)
+        # ou em ENV=production — não depende mais só da variável de ambiente.
+        _https = (
+            request.url.scheme == "https"
+            or request.headers.get("x-forwarded-proto", "").split(",")[0].strip() == "https"
+            or os.getenv("ENV", "development") == "production"
+        )
+        if _https:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         # CSP permissiva para o frontend existente; restrinja por rota conforme necessário
         response.headers["Content-Security-Policy"] = (
