@@ -220,8 +220,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
             "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: blob:; "
-            "media-src 'self' blob:; "
+            "img-src 'self' data: blob: https:; "
+            "media-src 'self' blob: https:; "
             "connect-src 'self'; "
             "frame-ancestors 'none';"
         )
@@ -408,8 +408,7 @@ async def stream_video(filename: str):
 
 @app.get("/watch/{filename}", include_in_schema=False)
 async def watch_video(request: Request, filename: str):
-    """Página pública de visualização de um vídeo gerado."""
-    from pathlib import Path as _Path
+    """Página pública de visualização. Usa o R2 (DB) ou o arquivo local."""
     import json as _json
 
     # Proteção contra path traversal
@@ -418,38 +417,52 @@ async def watch_video(request: Request, filename: str):
         return PlainTextResponse("Arquivo inválido.", status_code=400)
 
     output_dir = OUTPUT_DIR
-    video_path = output_dir / filename
-    logger.info(f"[watch] filename={filename!r} | exists={video_path.exists()}")
-    if not video_path.exists():
+    local_exists = (output_dir / filename).exists()
+
+    # Registro persistente (R2 + metadados)
+    v = None
+    try:
+        from app.database import get_db_ctx
+        from app.services.video_store import get_video
+        async with get_db_ctx() as _db:
+            v = await get_video(filename, _db)
+    except Exception:
+        v = None
+
+    # URL do vídeo: R2 tem prioridade; senão arquivo local
+    video_url = (v.r2_url if v and v.r2_url else
+                 (f"/static/outputs/{filename}" if local_exists else None))
+
+    if not video_url:
         from fastapi.responses import HTMLResponse
         return HTMLResponse(content=f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Vídeo não encontrado</title>
 <style>
-  body{{font-family:sans-serif;background:#08080f;color:#e8e8f0;
+  body{{font-family:sans-serif;background:#0B0E1A;color:#E7E9F0;
     display:flex;flex-direction:column;align-items:center;
     justify-content:center;min-height:100vh;gap:16px;padding:20px;text-align:center;}}
-  h2{{color:#FFD700;font-size:22px;}}
-  p{{color:#7070a0;font-size:14px;}}
+  h2{{color:#6366F1;font-size:22px;}}
+  p{{color:#8A90A6;font-size:14px;}}
   a{{display:inline-block;margin-top:12px;padding:12px 28px;
-    background:linear-gradient(135deg,#FFD700,#FF6B35);color:#000;
+    background:linear-gradient(135deg,#6366F1,#8B5CF6);color:#fff;
     font-weight:700;border-radius:10px;text-decoration:none;}}
 </style></head>
 <body>
   <div style="font-size:48px">🎬</div>
   <h2>Vídeo não encontrado</h2>
-  <p>O arquivo <code>{filename}</code> não existe mais no servidor.<br>
+  <p>O arquivo <code>{filename}</code> não foi encontrado.<br>
      Pode ter sido apagado ou a geração falhou.</p>
-  <a href="/">Gerar novo vídeo</a>
+  <a href="/app">Gerar novo vídeo</a>
   &nbsp;
-  <a href="/video/gallery" style="background:rgba(255,255,255,.1);color:#e8e8f0;">Ver galeria</a>
+  <a href="/video/gallery" style="background:rgba(255,255,255,.1);color:#E7E9F0;">Ver galeria</a>
 </body></html>""", status_code=404)
 
-    # Carrega metadados
-    stem  = video_path.stem
-    parts = stem.split("_")   # video_{id}_{ts}
+    # Metadados: DB tem prioridade; fallback meta JSON local
+    stem  = filename[:-4]
     meta  = {}
+    parts = stem.split("_")   # video_{id}_{ts}
     if len(parts) == 3:
         mp = output_dir / f"meta_{parts[1]}_{parts[2]}.json"
         if mp.exists():
@@ -458,17 +471,18 @@ async def watch_video(request: Request, filename: str):
             except Exception:
                 pass
 
-    thumb_name = f"thumb_{stem}.jpg"
-    thumb_url  = f"/static/outputs/{thumb_name}" if (output_dir / thumb_name).exists() else None
+    thumb_url = (v.thumb_url if v and v.thumb_url else
+                 (f"/static/outputs/thumb_{stem}.jpg"
+                  if (output_dir / f"thumb_{stem}.jpg").exists() else None))
 
     response = templates.TemplateResponse(request, "watch.html", context={
         "filename":     filename,
-        "video_url":    f"/static/outputs/{filename}",
+        "video_url":    video_url,
         "download_url": f"/video/download/{filename}",
         "thumb_url":    thumb_url,
-        "topic":        meta.get("topic", filename),
-        "style":        meta.get("style", ""),
-        "duration":     meta.get("duration", ""),
+        "topic":        (v.topic if v and v.topic else meta.get("topic", filename)),
+        "style":        (v.style if v and v.style else meta.get("style", "")),
+        "duration":     (v.duration if v and v.duration else meta.get("duration", "")),
     })
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
