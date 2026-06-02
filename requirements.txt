@@ -9,7 +9,7 @@ python-dotenv>=1.2.2
 
 groq==1.2.0
 
-replicate==0.34.1
+stripe>=10.0.0
 
 Pillow>=12.2.0
 
@@ -30,7 +30,6 @@ asyncpg>=0.30.0
 
 isodate==0.7.2
 scipy==1.17.1
-anthropic>=0.40.0
 
 
 edge-tts>=6.1.12
@@ -59,9 +58,6 @@ urllib3>=2.7.0
 
 idna>=3.15
 
-langchain-core>=1.2.28
-langsmith>=0.7.31
-
-#  NOTA: FFmpeg deve ser instalado separadamente 
+#  NOTA: FFmpeg deve ser instalado separadamente
 # Download Windows: https://github.com/BtbN/FFmpeg-Builds/releases
 # Descompacte e adicione a pasta 'bin' ao PATH do sistema
