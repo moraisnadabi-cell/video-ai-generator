@@ -334,12 +334,35 @@ async def diag_index(request: Request):
     return PlainTextResponse("\n".join(info))
 
 
-# ── Página inicial (frontend HTML) ────────────────────────────────────────────
+# ── Landing pública (raiz) ─────────────────────────────────────────────────────
 @app.get("/", include_in_schema=False)
 async def index(request: Request):
-    response = templates.TemplateResponse(request, "index.html")
+    """Página de marketing pública. Usuário já autenticado vai direto ao app."""
+    from app.auth.dependencies import get_optional_user
+    user = await get_optional_user(request, None)
+    if user is not None:
+        return RedirectResponse(url="/app", status_code=302)
+    response = templates.TemplateResponse(request, "landing.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     response.headers["tiktok-developers-site-verification"] = "m5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn"
+    return response
+
+
+# ── Studio do gerador (app) ─────────────────────────────────────────────────────
+@app.get("/app", include_in_schema=False)
+async def studio(request: Request):
+    """Interface de geração de vídeo (o produto em si)."""
+    response = templates.TemplateResponse(request, "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
+# ── Página de cadastro ───────────────────────────────────────────────────────
+@app.get("/register", include_in_schema=False)
+async def register_page(request: Request):
+    """Página de criação de conta (CTA da landing)."""
+    response = templates.TemplateResponse(request, "register.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
 
 
