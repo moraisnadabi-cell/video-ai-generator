@@ -630,6 +630,7 @@ async def health():
         "hf_voice_configured": bool(os.getenv("HF_SPACE_URL") and os.getenv("HF_TOKEN")),
         "hf_space_url_set": bool(os.getenv("HF_SPACE_URL")),
         "hf_token_set": bool(os.getenv("HF_TOKEN")),
+        "youtube_oauth_configured": bool(os.getenv("YOUTUBE_CLIENT_ID") and os.getenv("YOUTUBE_CLIENT_SECRET")),
     }
 
 

@@ -140,6 +140,22 @@ async def connect_channel(platform: str):
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@router.get("/{platform}/connect", include_in_schema=False)
+async def connect_redirect(platform: str, request: Request):
+    """Inicia o OAuth redirecionando o NAVEGADOR ao provedor (uso via link/botão).
+
+    Vincula o canal ao usuário logado (user_id vai no state e é resgatado no callback).
+    """
+    user = await get_optional_user(request, None)
+    if user is None:
+        return RedirectResponse(url=f"/auth/login?next=/social/{platform}/connect", status_code=302)
+    try:
+        data = channel_service.get_oauth_url(platform, user_id=user.get("id", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return RedirectResponse(url=data["auth_url"], status_code=302)
+
+
 @router.get("/youtube/callback", include_in_schema=False)
 async def youtube_callback(
     state: str,
