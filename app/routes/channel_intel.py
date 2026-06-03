@@ -70,6 +70,8 @@ async def list_channels(
 @router.get("/{channel_id}/diagnose")
 async def diagnose_channel(
     channel_id: str,
+    run_sync: bool = False,
+    run_collect: bool = False,
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -77,6 +79,10 @@ async def diagnose_channel(
 
     Mostra o erro REAL (em vez da mensagem genérica de 500) para descobrir
     por que o dashboard fica vazio. Não expõe tokens.
+
+    Query params (opcionais):
+      ?run_sync=1     → roda sync_videos SÍNCRONO e reporta quantos vídeos entraram
+      ?run_collect=1  → roda a coleta de analytics SÍNCRONA e reporta snapshots
     """
     from app.models.social.video import SocialVideo
     from app.models.analytics.snapshot import AnalyticsSnapshot
@@ -122,7 +128,24 @@ async def diagnose_channel(
                     pass
             out["youtube_api_error"] = f"{type(exc).__name__}: {exc}{detail}"
 
-    # 3. Estado no banco
+    # 3. Ações síncronas opcionais (sync / collect) com erro real reportado
+    if run_sync:
+        try:
+            from app.services.social.video_service import sync_videos
+            synced = await sync_videos(ch, db)
+            out["run_sync_result"] = f"ok — {len(synced)} vídeo(s) sincronizado(s)"
+        except Exception as exc:
+            out["run_sync_result"] = f"FALHOU — {type(exc).__name__}: {exc}"
+
+    if run_collect:
+        try:
+            from app.services.analytics.youtube_collector import collect_channel
+            saved = await collect_channel(ch, db)
+            out["run_collect_result"] = f"ok — {saved} snapshot(s) salvos"
+        except Exception as exc:
+            out["run_collect_result"] = f"FALHOU — {type(exc).__name__}: {exc}"
+
+    # 4. Estado no banco (após as ações, se houver)
     vids = await db.execute(
         select(func.count()).select_from(SocialVideo).where(SocialVideo.channel_id == channel_id)
     )
