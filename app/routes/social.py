@@ -146,7 +146,7 @@ async def connect_redirect(platform: str, request: Request):
 
     Vincula o canal ao usuário logado (user_id vai no state e é resgatado no callback).
     """
-    user = await get_optional_user(request, None)
+    user = await get_optional_user(request, None, None)
     if user is None:
         return RedirectResponse(url=f"/auth/login?next=/social/{platform}/connect", status_code=302)
     try:

@@ -4,12 +4,19 @@ import logging
 import os
 from datetime import datetime
 
-from fastapi import Request, HTTPException, Depends
+from fastapi import Request, HTTPException, Depends, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.auth.supabase_client import get_supabase
 
 _bearer = HTTPBearer(auto_error=False)
 logger = logging.getLogger(__name__)
+
+# Cookies de sessão (espelha app/auth/routes.py)
+_COOKIE_MAX_AGE = 60 * 60 * 24 * 7  # 7 dias
+
+
+def _is_https() -> bool:
+    return os.getenv("BASE_URL", "http://localhost:8000").rstrip("/").startswith("https")
 
 # Emails que recebem role "admin" automaticamente (pode ser lista separada por vírgula)
 _ADMIN_EMAILS: set[str] = {
@@ -67,10 +74,13 @@ async def _upsert_user_profile(
 
 async def get_current_user(
     request: Request,
+    response: Response,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> dict:
     """
     Valida o JWT Supabase via Authorization header ou cookie de sessão.
+    Se o access token estiver expirado, tenta renovar automaticamente com o
+    sb_refresh_token do cookie e grava cookies novos na resposta.
     Retorna dict com id, email, name, avatar, role.
     Lança 401 se não autenticado, 403 se conta suspensa.
     """
@@ -82,16 +92,54 @@ async def get_current_user(
     if not token:
         token = request.cookies.get("sb_access_token")
 
-    if not token:
+    refresh_cookie = request.cookies.get("sb_refresh_token")
+
+    if not token and not refresh_cookie:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     try:
         sb = get_supabase()
-        response = sb.auth.get_user(token)
-        if not response or not response.user:
+
+        # 1. Tenta validar o access token atual
+        user = None
+        if token:
+            try:
+                resp = sb.auth.get_user(token)
+                user = resp.user if resp else None
+            except Exception:
+                user = None
+
+        # 2. Access token ausente/expirado → tenta renovar via refresh token
+        if user is None and refresh_cookie:
+            try:
+                session = sb.auth.refresh_session(refresh_cookie)
+                if session and session.session:
+                    new_access = session.session.access_token
+                    user = session.user
+                    if user is None and new_access:
+                        r2 = sb.auth.get_user(new_access)
+                        user = r2.user if r2 else None
+                    if user is not None and response is not None:
+                        _https = _is_https()
+                        response.set_cookie(
+                            "sb_access_token", new_access,
+                            max_age=_COOKIE_MAX_AGE, httponly=True,
+                            secure=_https, samesite="lax",
+                        )
+                        if session.session.refresh_token:
+                            response.set_cookie(
+                                "sb_refresh_token", session.session.refresh_token,
+                                max_age=_COOKIE_MAX_AGE * 4, httponly=True,
+                                secure=_https, samesite="lax",
+                            )
+                        logger.info("[auth] Sessão renovada automaticamente via refresh token")
+            except Exception as exc:
+                logger.info("[auth] Auto-refresh falhou: %s", exc)
+                user = None
+
+        if user is None:
             raise HTTPException(status_code=401, detail="Invalid or expired token")
 
-        user = response.user
         user_id = user.id
         email = user.email or ""
         name = (user.user_metadata or {}).get("full_name", "")
@@ -130,10 +178,11 @@ async def get_current_user(
 
 async def get_optional_user(
     request: Request,
+    response: Response,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> dict | None:
     """Igual ao get_current_user mas retorna None em vez de lançar 401."""
     try:
-        return await get_current_user(request, credentials)
+        return await get_current_user(request, response, credentials)
     except HTTPException:
         return None

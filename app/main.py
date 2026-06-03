@@ -368,7 +368,7 @@ async def diag_index(request: Request):
 async def index(request: Request):
     """Página de marketing pública. Usuário já autenticado vai direto ao app."""
     from app.auth.dependencies import get_optional_user
-    user = await get_optional_user(request, None)
+    user = await get_optional_user(request, None, None)
     if user is not None:
         return RedirectResponse(url="/app", status_code=302)
     response = templates.TemplateResponse(request, "landing.html")
@@ -382,7 +382,7 @@ async def index(request: Request):
 async def studio(request: Request):
     """Interface de geração de vídeo (o produto em si). Requer login."""
     from app.auth.dependencies import get_optional_user
-    user = await get_optional_user(request, None)
+    user = await get_optional_user(request, None, None)
     if user is None:
         return RedirectResponse(url="/auth/login?next=/app", status_code=302)
     response = templates.TemplateResponse(request, "index.html")
@@ -502,7 +502,7 @@ async def watch_video(request: Request, filename: str):
 @app.get("/batch", include_in_schema=False)
 async def batch_page(request: Request):
     from app.auth.dependencies import get_optional_user
-    if await get_optional_user(request, None) is None:
+    if await get_optional_user(request, None, None) is None:
         return RedirectResponse(url="/auth/login?next=/batch", status_code=302)
     response = templates.TemplateResponse(request, "batch.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
@@ -513,7 +513,7 @@ async def batch_page(request: Request):
 async def admin_page(request: Request):
     """Painel administrativo. Login exigido no servidor; verificação de role no JS do template."""
     from app.auth.dependencies import get_optional_user
-    if await get_optional_user(request, None) is None:
+    if await get_optional_user(request, None, None) is None:
         return RedirectResponse(url="/auth/login?next=/admin", status_code=302)
     response = templates.TemplateResponse(request, "admin.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
@@ -523,7 +523,7 @@ async def admin_page(request: Request):
 @app.get("/dashboard", include_in_schema=False)
 async def dashboard(request: Request):
     from app.auth.dependencies import get_optional_user
-    if await get_optional_user(request, None) is None:
+    if await get_optional_user(request, None, None) is None:
         return RedirectResponse(url="/auth/login?next=/dashboard", status_code=302)
     response = templates.TemplateResponse(request, "dashboard.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
@@ -548,7 +548,7 @@ async def terms(request: Request):
 async def factory_page(request: Request):
     """Channel Factory — produção em série automatizada."""
     from app.auth.dependencies import get_optional_user
-    user = await get_optional_user(request, None)
+    user = await get_optional_user(request, None, None)
     if user is None:
         return RedirectResponse(url="/auth/login?next=/factory", status_code=302)
     response = templates.TemplateResponse(request, "factory.html")
@@ -560,7 +560,7 @@ async def factory_page(request: Request):
 async def developer_page(request: Request):
     """Portal do desenvolvedor — API keys white-label."""
     from app.auth.dependencies import get_optional_user
-    user = await get_optional_user(request, None)
+    user = await get_optional_user(request, None, None)
     if user is None:
         return RedirectResponse(url="/auth/login?next=/developer", status_code=302)
     response = templates.TemplateResponse(request, "developer.html")
@@ -573,7 +573,7 @@ def _auth_page(template: str, route: str):
     """Fábrica de rota: serve um template, redirecionando anônimo para o login."""
     async def _page(request: Request):
         from app.auth.dependencies import get_optional_user
-        user = await get_optional_user(request, None)
+        user = await get_optional_user(request, None, None)
         if user is None:
             return RedirectResponse(url=f"/auth/login?next={route}", status_code=302)
         response = templates.TemplateResponse(request, template)

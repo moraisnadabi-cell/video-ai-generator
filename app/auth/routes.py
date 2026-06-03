@@ -252,7 +252,7 @@ async def exchange(request: Request):
 async def me(request: Request):
     """Retorna o usuário atual via cookie ou header Authorization."""
     from app.auth.dependencies import get_current_user
-    user = await get_current_user(request, None)
+    user = await get_current_user(request, None, None)
     return user
 
 

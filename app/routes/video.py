@@ -1285,7 +1285,7 @@ async def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
 async def gallery(request: Request):
     """Página de galeria com os vídeos do usuário. Requer login."""
     from app.auth.dependencies import get_optional_user
-    if await get_optional_user(request, None) is None:
+    if await get_optional_user(request, None, None) is None:
         return RedirectResponse(url="/auth/login?next=/video/gallery", status_code=302)
     response = _templates.TemplateResponse(request, "gallery.html")
     response.headers["Cache-Control"] = "no-store, no-cache"
