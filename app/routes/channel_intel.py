@@ -65,6 +65,76 @@ async def list_channels(
     return result
 
 
+# ── Diagnóstico ───────────────────────────────────────────────────────────────
+
+@router.get("/{channel_id}/diagnose")
+async def diagnose_channel(
+    channel_id: str,
+    user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Diagnóstico ao vivo: token, chamada real à API, contagem de vídeos/snapshots.
+
+    Mostra o erro REAL (em vez da mensagem genérica de 500) para descobrir
+    por que o dashboard fica vazio. Não expõe tokens.
+    """
+    from app.models.social.video import SocialVideo
+    from app.models.analytics.snapshot import AnalyticsSnapshot
+    from app.services.social.channel_service import ensure_valid_token
+    from app.integrations.youtube.client import YouTubeClient
+    from sqlalchemy import func
+
+    ch = await _get_channel(channel_id, db)
+
+    out: dict = {
+        "channel_id": ch.id,
+        "name": ch.name,
+        "platform": ch.platform.value if hasattr(ch.platform, "value") else str(ch.platform),
+        "is_active": ch.is_active,
+        "has_refresh_token": bool(ch.refresh_token),
+        "token_expires_at": ch.token_expires_at.isoformat() if ch.token_expires_at else None,
+    }
+
+    # 1. Token: tenta obter um access token válido (refresh se preciso)
+    token = None
+    try:
+        token = await ensure_valid_token(ch, db)
+        out["token_status"] = "ok"
+    except Exception as exc:
+        out["token_status"] = "FALHOU"
+        out["token_error"] = f"{type(exc).__name__}: {exc}"
+
+    # 2. Chamada real à API do YouTube (só se temos token)
+    if token:
+        try:
+            info = await YouTubeClient(token).get_channel_info()
+            out["youtube_api"] = "ok"
+            out["youtube_video_count"] = info.get("video_count")
+            out["youtube_subscriber_count"] = info.get("subscriber_count")
+        except Exception as exc:
+            out["youtube_api"] = "FALHOU"
+            detail = ""
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                try:
+                    detail = f" | http={resp.status_code} body={resp.text[:300]}"
+                except Exception:
+                    pass
+            out["youtube_api_error"] = f"{type(exc).__name__}: {exc}{detail}"
+
+    # 3. Estado no banco
+    vids = await db.execute(
+        select(func.count()).select_from(SocialVideo).where(SocialVideo.channel_id == channel_id)
+    )
+    snaps = await db.execute(
+        select(func.count()).select_from(AnalyticsSnapshot).where(AnalyticsSnapshot.channel_id == channel_id)
+    )
+    out["videos_synced_in_db"] = vids.scalar() or 0
+    out["analytics_snapshots_in_db"] = snaps.scalar() or 0
+
+    return out
+
+
 # ── Insights ──────────────────────────────────────────────────────────────────
 
 @router.get("/{channel_id}/insights")
