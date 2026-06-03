@@ -50,6 +50,7 @@ async def collect_channel(channel: SocialChannel, db: AsyncSession) -> int:
         return 0
 
     analytics_client = YouTubeAnalyticsClient(token)
+    data_client = YouTubeClient(token)
     videos = await _load_videos(channel.id, db)
 
     if not videos:
@@ -59,7 +60,7 @@ async def collect_channel(channel: SocialChannel, db: AsyncSession) -> int:
     total = 0
     for video in videos:
         try:
-            saved = await collect_video(video, channel, analytics_client, db)
+            saved = await collect_video(video, channel, analytics_client, data_client, db)
             total += saved
         except Exception as exc:
             logger.error(
@@ -79,11 +80,15 @@ async def collect_video(
     video: SocialVideo,
     channel: SocialChannel,
     analytics_client: YouTubeAnalyticsClient,
+    data_client: YouTubeClient,
     db: AsyncSession,
 ) -> int:
     """Collect and persist one video's analytics. Returns 1 on success, 0 on failure."""
 
-    # ── Fetch metrics with retry ──────────────────────────────────────────────
+    # ── Fetch Analytics API metrics with retry (watch time, CTR, retention) ───
+    # A YouTube Analytics API costuma retornar vazio para canais pequenos —
+    # tratamos {} como dado válido (não falha), pois as estatísticas públicas
+    # vêm da Data API abaixo.
     raw: dict = {}
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
@@ -92,10 +97,10 @@ async def collect_video(
         except Exception as exc:
             if attempt == _MAX_RETRIES:
                 logger.error(
-                    "[YouTube] API failed after %d attempts | video=%s error=%s",
+                    "[YouTube] Analytics API failed after %d attempts | video=%s error=%s",
                     _MAX_RETRIES, video.platform_video_id, exc,
                 )
-                return 0
+                break
             delay = _RETRY_DELAY * attempt
             logger.warning(
                 "[YouTube] Attempt %d/%d failed | video=%s | retry in %.1fs | error=%s",
@@ -103,12 +108,23 @@ async def collect_video(
             )
             await asyncio.sleep(delay)
 
+    # ── Estatísticas públicas via Data API (views/likes/comments confiáveis) ──
+    stats: dict = {}
+    try:
+        stats = await data_client.get_video_statistics(video.platform_video_id)
+    except Exception as exc:
+        logger.warning(
+            "[YouTube] Data API stats failed | video=%s error=%s",
+            video.platform_video_id, exc,
+        )
+
     # ── Build enriched metrics dict ───────────────────────────────────────────
+    # views: prefere o total público (Data API); cai para a Analytics API
     metrics = enrich({
-        "views":                 raw.get("views", 0),
-        "likes":                 raw.get("likes", 0),
-        "comments":              raw.get("comments", 0),
-        "shares":                0,
+        "views":                 stats.get("views") if stats.get("views") is not None else raw.get("views", 0),
+        "likes":                 stats.get("likes", 0),
+        "comments":              stats.get("comments", 0),
+        "shares":                stats.get("shares", 0),
         "watch_time":            raw.get("watch_time_hours", 0.0),
         "average_view_duration": raw.get("average_view_duration", 0.0),
         "completion_rate":       raw.get("average_view_percentage", 0.0),

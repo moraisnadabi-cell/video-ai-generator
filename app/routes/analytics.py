@@ -255,8 +255,10 @@ async def _bg_video(video_id: str) -> None:
             return
 
         if channel.platform == Platform.youtube:
+            from app.integrations.youtube.client import YouTubeClient
             client = YouTubeAnalyticsClient(token)
-            await youtube_collector.collect_video(video, channel, client, db)
+            data_client = YouTubeClient(token)
+            await youtube_collector.collect_video(video, channel, client, data_client, db)
         elif channel.platform == Platform.tiktok:
             client = TikTokClient(token)
             await tiktok_collector.collect_video(video, channel, client, db)
