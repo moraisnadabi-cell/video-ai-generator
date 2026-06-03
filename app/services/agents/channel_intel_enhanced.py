@@ -356,6 +356,7 @@ Analise este vídeo e responda em JSON:
 Só JSON."""
 
     groq_data = await _groq(prompt)
+    used_groq = bool(groq_data)
 
     if not groq_data:
         groq_data = {
@@ -395,7 +396,7 @@ Só JSON."""
         views=views, engagement_rate=eng,
         completion_rate=comp, ctr=ctr,
         vs_avg_views=vs_views, vs_avg_engagement=vs_eng,
-        source="groq" if await _groq.__code__ else "fallback",
+        source="groq" if used_groq else "fallback",
     )
     db.add(rec)
     await db.commit()
