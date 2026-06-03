@@ -90,6 +90,11 @@
       <div id="min-wrap" style="display:none"><label>Minutos (Longo)</label><input id="minutes" type="number" value="6" min="3" max="12"></div>
     </div>
     <div class="check"><input type="checkbox" id="autopub"><label style="margin:0;text-transform:none">Publicar automaticamente no YouTube (requer canal conectado)</label></div>
+    <div class="row" style="margin-top:6px">
+      <div><label>Canal do YouTube (para publicar)</label>
+        <select id="ytchannel"><option value="">— selecione um canal conectado —</option></select>
+      </div>
+    </div>
     <div class="check"><input type="checkbox" id="buyer"><label style="margin:0;text-transform:none">💰 Modo afiliado: temas de intenção de compra (reviews, "melhores ferramentas", how-to)</label></div>
     <div class="row" style="margin-top:6px">
       <div><label>Link de afiliado (vai no topo da descrição)</label><input id="afflink" placeholder="https://seu-link-de-afiliado"></div>
@@ -120,6 +125,7 @@ function body(){
     videos_per_run:+$('vpr').value, cadence:$('cadence').value,
     duration:+$('duration').value, minutes:+$('minutes').value,
     auto_publish:$('autopub').checked, enabled:true,
+    youtube_channel_id:$('ytchannel').value || null,
     buyer_intent:$('buyer').checked,
     affiliate_link:$('afflink').value.trim(), affiliate_pitch:$('affpitch').value.trim(),
   };
@@ -202,6 +208,23 @@ async function loadSeries(){
       }).join('')+'</table>';
   }catch(e){box.innerHTML=`<div class="empty">Erro ao carregar: ${e.message}</div>`;}
 }
+async function loadChannels(){
+  try{
+    const r=await fetch('/social/channels',{credentials:'include'});
+    if(!r.ok) return;
+    const chs=await r.json();
+    const sel=$('ytchannel');
+    const yt=chs.filter(c=>c.platform==='youtube');
+    yt.forEach(c=>{
+      const o=document.createElement('option');
+      o.value=c.id;
+      o.textContent=(c.name||'Canal')+(c.handle?' ('+c.handle+')':'');
+      sel.appendChild(o);
+    });
+    if(yt.length===1) sel.value=yt[0].id;  // auto-seleciona se só há um
+  }catch(e){}
+}
+loadChannels();
 loadSeries();
 setInterval(loadSeries, 15000);  // atualiza status a cada 15s
 </script>
