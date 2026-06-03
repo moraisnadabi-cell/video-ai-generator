@@ -18,12 +18,22 @@ router = APIRouter(prefix="/channel-intel", tags=["channel-intel"])
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-async def _get_channel(channel_id: str, db: AsyncSession):
+async def _get_channel(channel_id: str, db: AsyncSession, user: dict | None = None):
+    """Busca o canal e impõe isolamento por usuário.
+
+    Só o dono (channel.user_id == user.id), canais legados sem dono
+    (user_id NULL) ou um admin podem acessar. Caso contrário responde 404
+    (não 403) para não revelar a existência do canal de outro usuário.
+    """
     from app.models.social.channel import SocialChannel
     r = await db.execute(select(SocialChannel).where(SocialChannel.id == channel_id))
     ch = r.scalar_one_or_none()
     if not ch:
         raise HTTPException(404, f"Canal {channel_id} não encontrado.")
+    if user is not None:
+        owner = ch.user_id
+        if owner is not None and owner != user.get("id") and user.get("role") != "admin":
+            raise HTTPException(404, f"Canal {channel_id} não encontrado.")
     return ch
 
 
@@ -38,7 +48,14 @@ async def list_channels(
     from app.models.social.channel import SocialChannel
     from app.models.agents.channel_intel_models import ChannelInsightRecord
 
-    r = await db.execute(select(SocialChannel).where(SocialChannel.is_active.is_(True)))
+    # Isolamento por usuário: cada um vê só os próprios canais (+ legados sem
+    # dono). Admin vê todos.
+    q = select(SocialChannel).where(SocialChannel.is_active.is_(True))
+    if user.get("role") != "admin":
+        q = q.where(
+            (SocialChannel.user_id == user.get("id")) | (SocialChannel.user_id.is_(None))
+        )
+    r = await db.execute(q)
     channels = list(r.scalars().all())
 
     result = []
@@ -90,13 +107,15 @@ async def diagnose_channel(
     from app.integrations.youtube.client import YouTubeClient
     from sqlalchemy import func
 
-    ch = await _get_channel(channel_id, db)
+    ch = await _get_channel(channel_id, db, user)
 
     out: dict = {
         "channel_id": ch.id,
         "name": ch.name,
         "platform": ch.platform.value if hasattr(ch.platform, "value") else str(ch.platform),
         "is_active": ch.is_active,
+        "channel_user_id": ch.user_id,
+        "requested_by_user_id": user.get("id"),
         "has_refresh_token": bool(ch.refresh_token),
         "token_expires_at": ch.token_expires_at.isoformat() if ch.token_expires_at else None,
     }
@@ -168,6 +187,7 @@ async def get_insights(
     db: AsyncSession = Depends(get_db),
 ):
     """Get the latest AI-generated insights for a channel."""
+    await _get_channel(channel_id, db, user)
     from app.models.agents.channel_intel_models import ChannelInsightRecord
 
     r = await db.execute(
@@ -207,6 +227,7 @@ async def get_patterns(
     db: AsyncSession = Depends(get_db),
 ):
     """Get learned channel patterns (latest cycle)."""
+    await _get_channel(channel_id, db, user)
     from app.models.agents.channel_intel_models import ChannelPatternRecord
 
     r = await db.execute(
@@ -243,6 +264,7 @@ async def get_recommendations(
     db: AsyncSession = Depends(get_db),
 ):
     """Get AI content recommendations for the channel."""
+    await _get_channel(channel_id, db, user)
     from app.models.agents.channel_intel_models import ContentRecommendationRecord
 
     r = await db.execute(
@@ -281,6 +303,7 @@ async def get_performance(
     db: AsyncSession = Depends(get_db),
 ):
     """Get performance time-series data for charts + top/worst videos."""
+    await _get_channel(channel_id, db, user)
     from app.models.analytics.snapshot import AnalyticsSnapshot
     from app.models.social.video import SocialVideo
     from datetime import timedelta, timezone, datetime
@@ -360,7 +383,7 @@ async def trigger_analysis(
     db: AsyncSession = Depends(get_db),
 ):
     """Trigger a learning cycle in the background (non-blocking)."""
-    await _get_channel(channel_id, db)
+    await _get_channel(channel_id, db, user)
 
     async def _run():
         from app.database import AsyncSessionLocal
@@ -401,6 +424,7 @@ async def get_calendar(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _get_channel(channel_id, db, user)
     from app.services.agents.channel_intel_enhanced import get_calendar as _get_cal
     return await _get_cal(channel_id, db)
 
@@ -411,7 +435,7 @@ async def generate_calendar(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await _get_channel(channel_id, db)
+    await _get_channel(channel_id, db, user)
     from app.services.agents.channel_intel_enhanced import generate_calendar as _gen
     entries = await _gen(channel_id, db)
     return {"status": "ok", "entries": len(entries)}
@@ -425,6 +449,7 @@ async def update_calendar_status(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _get_channel(channel_id, db, user)
     from app.models.agents.channel_intel_enhanced_models import ContentCalendarEntry
     r = await db.execute(
         select(ContentCalendarEntry)
@@ -450,6 +475,7 @@ async def get_video_analysis(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _get_channel(channel_id, db, user)
     from app.models.agents.channel_intel_enhanced_models import VideoPerformanceAnalysis
     r = await db.execute(
         select(VideoPerformanceAnalysis)
@@ -480,6 +506,7 @@ async def analyze_video(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _get_channel(channel_id, db, user)
     from app.services.agents.channel_intel_enhanced import analyze_video as _analyze
     return await _analyze(video_id, channel_id, db)
 
@@ -492,6 +519,7 @@ async def get_benchmarks(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _get_channel(channel_id, db, user)
     from app.models.agents.channel_intel_enhanced_models import NicheBenchmarkRecord
     r = await db.execute(
         select(NicheBenchmarkRecord)
@@ -525,7 +553,7 @@ async def fetch_benchmarks(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await _get_channel(channel_id, db)
+    await _get_channel(channel_id, db, user)
     from app.services.agents.channel_intel_enhanced import fetch_benchmarks as _fetch
     return await _fetch(channel_id, db)
 
@@ -538,6 +566,7 @@ async def get_alerts(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _get_channel(channel_id, db, user)
     from app.models.agents.channel_intel_enhanced_models import TrendAlertRecord
     r = await db.execute(
         select(TrendAlertRecord)
@@ -564,7 +593,7 @@ async def refresh_alerts(
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await _get_channel(channel_id, db)
+    await _get_channel(channel_id, db, user)
     from app.services.agents.channel_intel_enhanced import detect_trends
     alerts = await detect_trends(channel_id, db)
     return {"status": "ok", "alerts": len(alerts)}
