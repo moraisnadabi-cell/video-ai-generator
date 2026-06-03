@@ -68,6 +68,15 @@ async def init_db() -> None:
     import app.models.recommendation.recommendation  # noqa: F401
     import app.models.adaptive.channel_profile       # noqa: F401
     import app.models.adaptive.learning_signal       # noqa: F401
+    # Modelos cujos routers importam de forma lazy (dentro de funções) — precisam
+    # ser registrados aqui, senão create_all não cria as tabelas num banco novo
+    # (ex.: PostgreSQL de produção). Sem isto, /channel-intel/* retorna 500.
+    import app.models.agents.channel_intel_models           # noqa: F401
+    import app.models.agents.channel_intel_enhanced_models  # noqa: F401
+    import app.models.agents.pipeline_models                # noqa: F401
+    import app.models.billing                               # noqa: F401
+    import app.models.api_key                                # noqa: F401
+    import app.models.channel_factory                        # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
