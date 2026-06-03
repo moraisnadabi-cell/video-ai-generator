@@ -137,6 +137,14 @@ async def lifespan(app: FastAPI):
         logger.warning(f"[startup] Scheduler falhou (continuando): {e}")
         stop_scheduler = lambda: None  # noqa: E731
 
+    # ── Scheduler do Channel Factory (produção em série) ─────────────
+    try:
+        from app.services.channel_factory.scheduler import start as start_factory, stop as stop_factory
+        start_factory()
+    except Exception as e:
+        logger.warning(f"[startup] Factory scheduler falhou (continuando): {e}")
+        stop_factory = lambda: None  # noqa: E731
+
     # ── Diagnóstico de configuração OAuth ───────────────────────────
     try:
         from app.integrations.tiktok.config import log_oauth_config
@@ -164,6 +172,7 @@ async def lifespan(app: FastAPI):
 
     _cleanup_task.cancel()
     stop_scheduler()
+    stop_factory()
     logger.info("Video AI Generator encerrado.")
 
 
