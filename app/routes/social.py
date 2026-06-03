@@ -48,6 +48,28 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/social", tags=["Social Integration"])
 
 
+# ── Helpers de isolamento por usuário ─────────────────────────────────────────
+
+async def _owned_channel(channel_id: str, db: AsyncSession, current_user: dict | None):
+    """Retorna o canal se pertencer ao usuário (ou for legado sem dono, ou admin); senão 404."""
+    channel = await channel_service.get_channel(channel_id, db)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Channel not found")
+    uid = (current_user or {}).get("id")
+    if channel.user_id is not None and channel.user_id != uid and (current_user or {}).get("role") != "admin":
+        raise HTTPException(status_code=404, detail="Channel not found")
+    return channel
+
+
+async def _owned_video(video_id: str, db: AsyncSession, current_user: dict | None):
+    """Retorna o vídeo se o canal dele pertencer ao usuário; senão 404."""
+    video = await video_service.get_video(video_id, db)
+    if not video:
+        raise HTTPException(status_code=404, detail="Video not found")
+    await _owned_channel(video.channel_id, db, current_user)
+    return video
+
+
 # ── OAuth — login redirects (browser entry points) ───────────────────────────
 
 @router.get(
@@ -324,18 +346,16 @@ async def list_channels(db: AsyncSession = Depends(get_db), current_user: dict |
     response_model=ChannelResponse,
     summary="Detalhes de um canal",
 )
-async def get_channel(channel_id: str, db: AsyncSession = Depends(get_db)):
-    channel = await channel_service.get_channel(channel_id, db)
-    if not channel:
-        raise HTTPException(status_code=404, detail="Channel not found")
-    return channel
+async def get_channel(channel_id: str, db: AsyncSession = Depends(get_db), current_user: dict = Depends(get_current_user)):
+    return await _owned_channel(channel_id, db, current_user)
 
 
 @router.delete(
     "/channels/{channel_id}",
     summary="Desconecta um canal",
 )
-async def disconnect_channel(channel_id: str, db: AsyncSession = Depends(get_db)):
+async def disconnect_channel(channel_id: str, db: AsyncSession = Depends(get_db), current_user: dict = Depends(get_current_user)):
+    await _owned_channel(channel_id, db, current_user)
     ok = await channel_service.disconnect_channel(channel_id, db)
     if not ok:
         raise HTTPException(status_code=404, detail="Channel not found")
@@ -352,11 +372,9 @@ async def sync_channel_videos(
     channel_id: str,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
 ):
-    channel = await channel_service.get_channel(channel_id, db)
-    if not channel:
-        raise HTTPException(status_code=404, detail="Channel not found")
-
+    await _owned_channel(channel_id, db, current_user)
     background_tasks.add_task(_bg_sync_videos, channel_id)
     return {"status": "sync_started", "channel_id": channel_id}
 
@@ -375,11 +393,8 @@ async def _bg_sync_videos(channel_id: str) -> None:
     response_model=VideoListResponse,
     summary="Lista vídeos sincronizados do canal",
 )
-async def list_channel_videos(channel_id: str, db: AsyncSession = Depends(get_db)):
-    channel = await channel_service.get_channel(channel_id, db)
-    if not channel:
-        raise HTTPException(status_code=404, detail="Channel not found")
-
+async def list_channel_videos(channel_id: str, db: AsyncSession = Depends(get_db), current_user: dict = Depends(get_current_user)):
+    await _owned_channel(channel_id, db, current_user)
     videos = await video_service.list_videos(channel_id, db)
     return VideoListResponse(videos=videos, total=len(videos), channel_id=channel_id)
 
@@ -389,11 +404,8 @@ async def list_channel_videos(channel_id: str, db: AsyncSession = Depends(get_db
     response_model=VideoResponse,
     summary="Detalhes de um vídeo",
 )
-async def get_video(video_id: str, db: AsyncSession = Depends(get_db)):
-    video = await video_service.get_video(video_id, db)
-    if not video:
-        raise HTTPException(status_code=404, detail="Video not found")
-    return video
+async def get_video(video_id: str, db: AsyncSession = Depends(get_db), current_user: dict = Depends(get_current_user)):
+    return await _owned_video(video_id, db, current_user)
 
 
 # ── Analytics ─────────────────────────────────────────────────────────────────
@@ -406,11 +418,9 @@ async def sync_channel_analytics(
     channel_id: str,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
 ):
-    channel = await channel_service.get_channel(channel_id, db)
-    if not channel:
-        raise HTTPException(status_code=404, detail="Channel not found")
-
+    await _owned_channel(channel_id, db, current_user)
     background_tasks.add_task(_bg_sync_analytics, channel_id)
     return {"status": "analytics_sync_started", "channel_id": channel_id}
 
@@ -429,10 +439,8 @@ async def _bg_sync_analytics(channel_id: str) -> None:
     response_model=AnalyticsResponse,
     summary="Coleta métricas atuais de um vídeo (síncrono)",
 )
-async def collect_video_metrics(video_id: str, db: AsyncSession = Depends(get_db)):
-    video = await video_service.get_video(video_id, db)
-    if not video:
-        raise HTTPException(status_code=404, detail="Video not found")
+async def collect_video_metrics(video_id: str, db: AsyncSession = Depends(get_db), current_user: dict = Depends(get_current_user)):
+    video = await _owned_video(video_id, db, current_user)
 
     channel = await channel_service.get_channel(video.channel_id, db)
     if not channel:
@@ -454,7 +462,9 @@ async def get_video_metrics(
     video_id: str,
     limit: int = Query(default=30, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
 ):
+    await _owned_video(video_id, db, current_user)
     return await analytics_service.get_video_analytics_history(video_id, db, limit)
 
 
@@ -491,9 +501,7 @@ async def youtube_upload_video(body: dict, db: AsyncSession = Depends(get_db), c
     if privacy_status not in ("unlisted", "private", "public"):
         raise HTTPException(status_code=422, detail="privacy_status must be unlisted | private | public")
 
-    channel = await channel_service.get_channel(channel_id, db)
-    if not channel:
-        raise HTTPException(status_code=404, detail="Channel not found")
+    channel = await _owned_channel(channel_id, db, current_user)
     if str(channel.platform.value) != "youtube":
         raise HTTPException(status_code=400, detail="Channel is not a YouTube channel")
 
@@ -525,12 +533,13 @@ async def youtube_upload_video(body: dict, db: AsyncSession = Depends(get_db), c
     response_model=AnalyticsSummary,
     summary="Sumário agregado de analytics",
 )
-async def get_video_summary(video_id: str, db: AsyncSession = Depends(get_db)):
+async def get_video_summary(video_id: str, db: AsyncSession = Depends(get_db), current_user: dict = Depends(get_current_user)):
+    video = await _owned_video(video_id, db, current_user)
+
     summary = await analytics_service.get_analytics_summary(video_id, db)
     if not summary:
         raise HTTPException(status_code=404, detail="No analytics data found for this video")
 
-    video = await video_service.get_video(video_id, db)
     channel = await channel_service.get_channel(video.channel_id, db) if video else None
     platform = channel.platform.value if channel else "unknown"
 

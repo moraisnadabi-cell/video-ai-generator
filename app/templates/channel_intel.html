@@ -193,6 +193,7 @@
       <button class="btn btn-ghost btn-sm" onclick="syncVideos()" id="btnSync">🔄 Sincronizar Vídeos</button>
       <button class="btn btn-ghost btn-sm" onclick="collectMetrics()" id="btnCollect">📊 Coletar Métricas</button>
       <button class="btn btn-primary btn-sm" onclick="triggerAnalysis()" id="btnAnalyze">⚡ Analisar Agora</button>
+      <button class="btn btn-ghost btn-sm" onclick="disconnectChannel()" id="btnDisconnect" title="Desconecta o canal selecionado">🔌 Desconectar</button>
       <a href="/hub" class="btn btn-ghost btn-sm">🧠 Hub</a>
       <a href="/" class="btn btn-ghost btn-sm">← Início</a>
     </div>
@@ -658,6 +659,20 @@ async function collectMetrics() {
     }, 3000);
   } else {
     btn.innerHTML = '📊 Coletar Métricas'; btn.disabled = false;
+  }
+}
+
+// ── Disconnect channel ────────────────────────────────────────────────────────
+async function disconnectChannel() {
+  if (!_channelId) { alert('Selecione um canal primeiro.'); return; }
+  if (!confirm('Desconectar este canal? Ele deixará de aparecer aqui e de ser coletado automaticamente. (Não apaga os dados já coletados.)')) return;
+  const btn = document.getElementById('btnDisconnect');
+  btn.innerHTML = '<span class="spinner"></span>Desconectando...'; btn.disabled = true;
+  const r = await api(`/social/channels/${_channelId}`, {method:'DELETE'});
+  if (r) {
+    location.reload();
+  } else {
+    btn.innerHTML = '🔌 Desconectar'; btn.disabled = false;
   }
 }
 
