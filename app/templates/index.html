@@ -1178,6 +1178,16 @@
         </div>
         <div class="row">
           <div class="form-group">
+            <label>🔗 Link do produto/afiliado (vai na descrição do YouTube)</label>
+            <input type="text" id="affiliate_link" placeholder="https://...seu-produto" maxlength="500" />
+          </div>
+          <div class="form-group">
+            <label>Chamada do produto</label>
+            <input type="text" id="affiliate_pitch" value="📕 Garanta aqui:" maxlength="200" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
             <label>Intro Animado</label>
             <select id="add_intro">
               <option value="true" selected>Com intro</option>
@@ -1960,6 +1970,8 @@
       channel_name: document.getElementById('channel_name').value || 'Video AI',
       cta_text:     document.getElementById('cta_text').value || 'Curtiu? Segue o canal!',
       cta_sub:      'Ativa o sino para nao perder!',
+      affiliate_link:  document.getElementById('affiliate_link')?.value.trim() || '',
+      affiliate_pitch: document.getElementById('affiliate_pitch')?.value.trim() || '',
       add_intro:    document.getElementById('add_intro').value === 'true',
       add_outro:    document.getElementById('add_outro').value === 'true',
       narrator:      document.getElementById('narrator').value,

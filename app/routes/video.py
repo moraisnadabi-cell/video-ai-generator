@@ -969,10 +969,17 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(get_curre
                             return None, None
                         _token  = await _cs.ensure_valid_token(_ch, _db)
                         _yt     = YouTubeClient(_token)
+                        # Descrição rica com link do produto/afiliado no topo (mais cliques)
+                        from app.services.youtube_publish import build_short_metadata
+                        _aff = (
+                            {"link": request.affiliate_link, "pitch": request.affiliate_pitch}
+                            if getattr(request, "affiliate_link", "") else None
+                        )
+                        _meta = build_short_metadata(request.topic, "", affiliate=_aff)
                         _result = await _yt.upload_video(
                             file_path=str(output_path),
-                            title=request.topic,
-                            description=f"Vídeo gerado por IA | estilo: {request.style}",
+                            title=_meta["title"],
+                            description=_meta["description"],
                             privacy_status=request.youtube_privacy,
                         )
                         return _result.get("video_id"), _result.get("url")
