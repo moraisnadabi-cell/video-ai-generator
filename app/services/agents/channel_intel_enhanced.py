@@ -323,6 +323,30 @@ async def analyze_video(video_id: str, channel_id: str, db: AsyncSession) -> dic
     comp  = round(float(snap.completion_rate or 0), 2) if snap else 0
     ctr   = round(float(snap.ctr or 0), 2) if snap else 0
 
+    # Sem nenhum dado (recém-publicado / não listado) → não dá para avaliar.
+    # Evita "dar nota F" e inventar que o conteúdo é ruim só porque tem 0 views.
+    if views == 0:
+        return {
+            "video_id": video_id, "video_title": video.title,
+            "viral_score": None, "grade": "—",
+            "summary": "Recém-publicado — ainda sem dados para analisar.",
+            "full_analysis": (
+                "Este vídeo ainda não tem views nem engajamento suficientes para uma "
+                "análise de performance. Isso é normal logo após publicar — e, se estiver "
+                "como 'não listado', ele não recebe alcance orgânico. Torne-o público e "
+                "aguarde alguns dias; depois colete as métricas e analise novamente."
+            ),
+            "strengths": [],
+            "weaknesses": [],
+            "suggestions": [
+                "Se ainda está 'não listado', torne o vídeo público para receber views",
+                "Aguarde 48–72h com o vídeo público e colete as métricas antes de analisar",
+            ],
+            "metrics": {"views": 0, "engagement_rate": 0, "completion_rate": comp, "ctr": ctr},
+            "vs_channel": {"views": 0, "engagement": 0},
+            "analyzed_at": None,
+        }
+
     stats = await _load_channel_stats(channel_id, db)
     avg_views = stats.get("avg_views", 1)
     avg_eng   = stats.get("avg_engagement", 0)
