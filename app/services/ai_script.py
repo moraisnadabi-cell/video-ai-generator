@@ -151,6 +151,35 @@ ROTEIRO SOMBRIO:"""
             "Use linguagem perturbadora, reveladora e que cria suspense. "
             "Responda APENAS com o texto do roteiro, sem introduções ou formatação extra."
         )
+    elif style in ("educativo", "motivacional"):
+        prompt = f"""Você é um educador que explica IA, produtividade e negócios de forma CLARA e direta para iniciantes.
+
+Crie um roteiro EDUCATIVO, CLARO e ÚTIL sobre o tema: "{topic}"
+
+REGRAS DE CLAREZA (as mais importantes):
+- Escreva em {lang_name}, aproximadamente {word_count} palavras
+- NOS PRIMEIROS 3 SEGUNDOS, deixe explícito o PROPÓSITO: o que a pessoa vai aprender ou ganhar.
+  Ex: "Em 30 segundos você vai entender como usar X para conseguir Y."
+- Entregue VALOR CONCRETO: passos, exemplos reais, números — NUNCA frases vagas ou de suspense.
+- Cada frase deve ser AUTOEXPLICATIVA: alguém que nunca ouviu falar do assunto entende sozinho.
+- Estrutura clara: (1) problema/promessa → (2) a explicação/solução em passos → (3) o que fazer agora.
+- Linguagem simples e direta; se usar um termo técnico, explique em poucas palavras.
+- PROIBIDO: intriga vaga ("eles não querem que você saiba"), enrolação, encher sem informação.
+- Termine com um próximo passo CLARO e acionável.
+- NÃO use marcadores, títulos, hashtags ou formatação — apenas o texto narrado.
+
+ROTEIRO EDUCATIVO:"""
+        system_msg = (
+            f"Você é um educador brasileiro que explica de forma clara e prática. O ano é {current_year}. "
+            "Cada vídeo tem UM propósito claro e entrega valor concreto e autoexplicativo, sem enrolação. "
+            "Responda APENAS com o texto do roteiro, sem introduções ou formatação."
+        )
+        try:
+            from app.services.retention_optimizer import retention_directives
+            prompt += retention_directives(topic, style)
+        except Exception as _re:
+            logger.warning(f"Retention directives skip: {_re}")
+
     else:
         prompt = f"""Você é um roteirista expert em vídeos virais para TikTok, Instagram Reels e YouTube Shorts.
 
@@ -161,6 +190,8 @@ REGRAS OBRIGATÓRIAS:
 - Aproximadamente {word_count} palavras
 - Tom: {style}
 - Comece com uma frase IMPACTANTE que prenda a atenção nos primeiros 3 segundos
+- Logo após o gancho, deixe CLARO o propósito: o que o espectador vai aprender/ganhar (nada de enrolação vaga)
+- Cada frase deve ser AUTOEXPLICATIVA e entregar informação concreta (exemplos, números), não só hype
 - Use linguagem simples, direta e conversacional
 - Inclua no máximo 3-4 pontos principais
 - Termine com uma call-to-action clara
