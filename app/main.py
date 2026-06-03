@@ -586,6 +586,7 @@ app.add_api_route("/onboarding", _auth_page("onboarding.html", "/onboarding"), i
 app.add_api_route("/pipeline", _auth_page("pipeline.html", "/pipeline"), include_in_schema=False)
 app.add_api_route("/channel-intelligence", _auth_page("channel_intel.html", "/channel-intelligence"), include_in_schema=False)
 app.add_api_route("/acquisition", _auth_page("acquisition.html", "/acquisition"), include_in_schema=False)
+app.add_api_route("/hub", _auth_page("hub.html", "/hub"), include_in_schema=False)
 
 
 @app.get("/ebook", include_in_schema=False)
