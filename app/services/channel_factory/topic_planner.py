@@ -13,12 +13,14 @@ import json
 import logging
 import os
 import re
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
 _PLANNER_PROMPT = """\
 Você é o estrategista de conteúdo de um canal dark/faceless de sucesso no YouTube em PT-BR.
 Nicho do canal: "{niche}"
+O ano atual é {year}. Se citar ano nos títulos, use {year} (ou o seguinte) — NUNCA anos passados.
 
 Gere {n} ideias de vídeo DISTINTAS entre si, cada uma com forte potencial de retenção e CTR,
 adequadas para monetização (ângulo original, história específica, não clichê genérico).
@@ -95,7 +97,8 @@ def _groq_plan(niche: str, n: int, avoid: list[str], api_key: str, buyer_intent:
         resp = client.chat.completions.create(
             model="llama-3.3-70b-versatile",
             messages=[{"role": "user", "content": _PLANNER_PROMPT.format(
-                niche=niche, n=n, avoid_block=avoid_block, intent_block=intent_block)}],
+                niche=niche, n=n, avoid_block=avoid_block, intent_block=intent_block,
+                year=datetime.now().year)}],
             max_tokens=1400, temperature=0.85,
             response_format={"type": "json_object"},   # modo JSON nativo — evita JSON quebrado
         )
