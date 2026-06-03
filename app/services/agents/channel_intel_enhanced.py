@@ -329,21 +329,36 @@ async def analyze_video(video_id: str, channel_id: str, db: AsyncSession) -> dic
     vs_views  = round(views / avg_views, 2) if avg_views else 1.0
     vs_eng    = round(eng / avg_eng, 2) if avg_eng else 1.0
 
-    # Compute grade
-    score = 0
-    if views > 0: score += min(30, (views / max(avg_views, 1)) * 20)
-    if eng > 0:   score += min(25, eng * 3)
-    if comp > 0:  score += min(25, comp * 0.4)
-    if ctr > 0:   score += min(20, ctr * 4)
-    score = min(100, score)
+    # Compute grade — normaliza pelos componentes COM dados disponíveis.
+    # Conclusão e CTR só existem via YouTube Analytics API (vazia em canais
+    # pequenos); quando ausentes (0) NÃO penalizam — senão todo vídeo cairia
+    # para D/F mesmo sendo o melhor do canal.
+    earned = 0.0
+    possible = 0.0
+    earned += min(30, (views / max(avg_views, 1)) * 20); possible += 30   # views vs média
+    earned += min(25, eng * 3); possible += 25                            # engajamento
+    if comp > 0:
+        earned += min(25, comp * 0.4); possible += 25                     # conclusão (se houver)
+    if ctr > 0:
+        earned += min(20, ctr * 4); possible += 20                        # CTR (se houver)
+    score = round((earned / possible) * 100, 1) if possible else 0.0
     grade = "A+" if score >= 90 else "A" if score >= 80 else "B" if score >= 65 else "C" if score >= 50 else "D" if score >= 35 else "F"
+
+    # Disponibilidade dos dados de retenção (canal pequeno → Analytics API vazia)
+    comp_txt = f"{comp:.1f}%" if comp > 0 else "indisponível (canal pequeno — sem dados de retenção)"
+    ctr_txt  = f"{ctr:.1f}%"  if ctr  > 0 else "indisponível"
 
     prompt = f"""Você é um especialista em análise de vídeos do YouTube para criadores brasileiros.
 
 Vídeo: "{video.title}"
-Views: {views:,} | Engajamento: {eng:.1f}% | Conclusão: {comp:.1f}% | CTR: {ctr:.1f}%
-Comparado com o canal: {vs_views:.1f}× a média de views | {vs_eng:.1f}× a média de engajamento
+Views: {views:,} ({vs_views:.1f}× a média do canal) | Engajamento: {eng:.1f}% ({vs_eng:.1f}× a média do canal)
+Conclusão: {comp_txt} | CTR: {ctr_txt}
 Score calculado: {score:.0f}/100 (Grade: {grade})
+
+IMPORTANTE:
+- Baseie o veredito em VIEWS e ENGAJAMENTO comparados à média do canal.
+- Conclusão/CTR "indisponível" NÃO é ponto negativo — apenas não há dados (canal pequeno). Não invente que estão ruins.
+- Seja coerente com os números: se views/engajamento estão ACIMA da média (×>1.0), NÃO diga que o vídeo está abaixo da média.
 
 Analise este vídeo e responda em JSON:
 {{
