@@ -134,7 +134,7 @@
 
     /* Pricing */
     #planos { background: var(--bg); }
-    .pricing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start; }
+    .pricing-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; align-items: start; max-width: 720px; margin: 0 auto; }
     .plan-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px 28px; position: relative; }
     .plan-card.popular { background: rgba(99,102,241,.04); border-color: rgba(99,102,241,.35); transform: scale(1.03); }
     .popular-badge { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; padding: 5px 16px; border-radius: 30px; white-space: nowrap; }
@@ -471,36 +471,22 @@
         </ul>
         <a href="/register" class="btn btn-secondary btn-lg plan-cta">Começar Grátis</a>
       </div>
-      <!-- Starter -->
+      <!-- Criadores -->
       <div class="plan-card popular fade-up">
         <div class="popular-badge">Mais Popular</div>
-        <div class="plan-name">Starter</div>
-        <div class="plan-tagline">Para criadores em crescimento</div>
-        <div class="plan-price"><span class="plan-currency">R$</span><span class="plan-amount">47</span><span class="plan-period">/mês</span></div>
-        <div class="plan-divider"></div>
-        <ul class="plan-features">
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>100 vídeos por mês</li>
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Sem marca d'água</li>
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Publicação no YouTube</li>
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Analytics básicos</li>
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Clonagem de voz</li>
-        </ul>
-        <a href="/register" class="btn btn-primary btn-lg plan-cta">Assinar Starter</a>
-      </div>
-      <!-- Pro -->
-      <div class="plan-card fade-up">
-        <div class="plan-name">Pro</div>
-        <div class="plan-tagline">Para criadores profissionais</div>
+        <div class="plan-name">Criadores</div>
+        <div class="plan-tagline">Tudo liberado para crescer de verdade</div>
         <div class="plan-price"><span class="plan-currency">R$</span><span class="plan-amount">97</span><span class="plan-period">/mês</span></div>
         <div class="plan-divider"></div>
         <ul class="plan-features">
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Vídeos ilimitados</li>
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>YouTube + TikTok</li>
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Analytics avançados</li>
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Pipeline autônomo</li>
-          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Suporte prioritário</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>100 vídeos por mês</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Todas as funções da plataforma</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Sem marca d'água</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Publicação automática YouTube + TikTok</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Analytics avançados + Pipeline autônomo</li>
+          <li><span class="pf-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>Clonagem de voz + Suporte prioritário</li>
         </ul>
-        <a href="/register" class="btn btn-secondary btn-lg plan-cta">Assinar Pro</a>
+        <a href="/register" class="btn btn-primary btn-lg plan-cta">Assinar Criadores</a>
       </div>
     </div>
   </div>
@@ -521,7 +507,7 @@
       </div>
       <div class="faq-item">
         <button class="faq-q">Posso usar minha própria voz nas narrações?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-        <div class="faq-a"><div class="faq-a-inner">Sim! A plataforma suporta clonagem de voz com XTTS v2. Faça upload de uma amostra de voz de no mínimo 30 segundos e a IA replicará sua voz nas narrações futuras. Disponível nos planos Starter e Pro.</div></div>
+        <div class="faq-a"><div class="faq-a-inner">Sim! A plataforma suporta clonagem de voz com XTTS v2. Faça upload de uma amostra de voz de no mínimo 30 segundos e a IA replicará sua voz nas narrações futuras. Disponível no plano Criadores.</div></div>
       </div>
       <div class="faq-item">
         <button class="faq-q">Quais redes sociais são suportadas?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>

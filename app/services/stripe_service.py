@@ -7,56 +7,51 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 # ── Plan definitions ──────────────────────────────────────────────────────────
-# video_limit: -1 = unlimited
+# Limites por plano (anti-abuso — ver app/services/usage_limiter.py):
+#   video_limit      : teto MENSAL de créditos. -1 = sem teto mensal (uso justo via diário).
+#   daily_limit      : teto DIÁRIO de créditos. Suaviza a fila e impede "queimar o mês numa hora".
+#   concurrent_limit : gerações simultâneas por usuário (impede 1 usuário tomar a fila inteira).
+# 1 Short = 1 crédito; 1 longform = LONGFORM_WEIGHT créditos (render muito mais caro).
+LONGFORM_WEIGHT = 3
+
+# Plano único pago "Criadores" (R$ 97/mês) + teste grátis (Free, 5 vídeos/mês).
+# Preços em centavos de REAL (BRL). 1 Short = 1 crédito; 1 longform = LONGFORM_WEIGHT créditos.
 PLANS: dict[str, dict] = {
     "free": {
         "name": "Free",
         "price_monthly": 0,
         "price_yearly": 0,
         "video_limit": 5,
+        "daily_limit": 2,
+        "concurrent_limit": 1,
         "auto_publish": False,
         "watermark": True,
         "advanced_analytics": False,
         "stripe_price_monthly": None,
         "stripe_price_yearly": None,
         "features": [
-            "5 vídeos por mês",
+            "5 vídeos por mês (até 2/dia)",
             "Geração com IA",
             "Download MP4",
             "Marca d'água",
         ],
     },
-    "starter": {
-        "name": "Starter",
-        "price_monthly": 1900,   # cents → $19
-        "price_yearly": 15200,   # cents → $152 (20% off)
+    "creator": {
+        "name": "Criadores",
+        "price_monthly": 9700,   # centavos → R$ 97,00
+        "price_yearly": 0,       # sem cobrança anual — apenas mensal
         "video_limit": 100,
-        "auto_publish": True,
-        "watermark": False,
-        "advanced_analytics": False,
-        "stripe_price_monthly": os.getenv("STRIPE_PRICE_STARTER_MONTHLY"),
-        "stripe_price_yearly": os.getenv("STRIPE_PRICE_STARTER_YEARLY"),
-        "features": [
-            "100 vídeos por mês",
-            "Publicação automática YouTube",
-            "Sem marca d'água",
-            "Analytics básicos",
-            "Suporte por e-mail",
-        ],
-    },
-    "pro": {
-        "name": "Pro",
-        "price_monthly": 4900,   # cents → $49
-        "price_yearly": 39200,   # cents → $392 (20% off)
-        "video_limit": -1,
+        "daily_limit": 15,
+        "concurrent_limit": 2,
         "auto_publish": True,
         "watermark": False,
         "advanced_analytics": True,
-        "stripe_price_monthly": os.getenv("STRIPE_PRICE_PRO_MONTHLY"),
-        "stripe_price_yearly": os.getenv("STRIPE_PRICE_PRO_YEARLY"),
+        "stripe_price_monthly": os.getenv("STRIPE_PRICE_CREATOR_MONTHLY"),
+        "stripe_price_yearly": None,
         "features": [
-            "Vídeos ilimitados",
-            "Publicação automática (todos os canais)",
+            "100 vídeos por mês (uso justo: 15/dia)",
+            "Todas as funções da plataforma liberadas",
+            "Publicação automática (YouTube/TikTok)",
             "Analytics avançados + IA adaptativa",
             "Sem marca d'água",
             "Suporte prioritário",
@@ -145,11 +140,11 @@ def construct_webhook_event(payload: bytes, sig_header: str):
 
 
 def plan_for_price_id(price_id: str) -> str:
-    """Reverse-lookup plan_id from a Stripe price ID. Returns 'starter' as fallback."""
+    """Reverse-lookup plan_id from a Stripe price ID. Returns 'creator' as fallback."""
     for plan_id, plan in PLANS.items():
         if price_id and price_id in (
             plan.get("stripe_price_monthly"),
             plan.get("stripe_price_yearly"),
         ):
             return plan_id
-    return "starter"
+    return "creator"

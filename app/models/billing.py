@@ -42,7 +42,7 @@ class BillingEvent(Base):
     event_type: Mapped[str] = mapped_column(String(100), nullable=False)
     plan_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
     amount: Mapped[int | None] = mapped_column(Integer, nullable=True)  # cents
-    currency: Mapped[str] = mapped_column(String(10), nullable=False, default="usd")
+    currency: Mapped[str] = mapped_column(String(10), nullable=False, default="brl")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
@@ -55,6 +55,23 @@ class UsageTracking(Base):
     videos_generated: Mapped[int] = mapped_column(Integer, default=0)
     videos_published: Mapped[int] = mapped_column(Integer, default=0)
     api_calls: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+
+class DailyUsage(Base):
+    """Contador DIÁRIO de créditos por usuário (anti-abuso de pico).
+
+    Separado de UsageTracking (mensal) para não conflitar com a query mensal,
+    que faz scalar_one_or_none sobre period_start >= início_do_mês.
+    """
+    __tablename__ = "daily_usage"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    day: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)  # meia-noite UTC do dia
+    videos_generated: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
     )

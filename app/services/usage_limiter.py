@@ -2,13 +2,22 @@
 Subscription quota enforcement.
 
 Usage: add `current_user: dict = Depends(require_video_quota)` to protected routes.
-The dependency checks the monthly video limit, increments the counter, and raises
-HTTP 403 with structured data if the quota is exceeded.
+The dependency enforces, em ordem:
+  1. Concorrência por usuário (in-memory)  → 429 se exceder
+  2. Teto MENSAL de créditos               → 403 se exceder
+  3. Teto DIÁRIO de créditos               → 403 se exceder
+e então incrementa os contadores (mensal + diário) pelo peso do conteúdo.
 
 Fails open on DB errors so outages never block users.
+
+NOTA: o crédito é debitado na ADMISSÃO (antes do render). Spam de requisições
+que falham ainda consome cota — proposital (anti-abuso). O contador de
+concorrência é in-memory: não sobrevive a restart nem escala horizontalmente
+(mesma limitação do rate-limiter por IP). Aceitável em instância única.
 """
 from __future__ import annotations
 import logging
+import threading
 from datetime import datetime
 from typing import Optional
 
@@ -21,6 +30,29 @@ from app.database import get_db
 from app.services.stripe_service import PLANS
 
 logger = logging.getLogger(__name__)
+
+# ── Concorrência por usuário (in-memory) ──────────────────────────────────────
+_active_by_user: dict[str, int] = {}
+_active_lock = threading.Lock()
+
+
+def _acquire_slot(user_id: str, limit: int) -> bool:
+    """Tenta ocupar um slot de geração simultânea. True se conseguiu."""
+    with _active_lock:
+        active = _active_by_user.get(user_id, 0)
+        if limit > 0 and active >= limit:
+            return False
+        _active_by_user[user_id] = active + 1
+        return True
+
+
+def _release_slot(user_id: str) -> None:
+    with _active_lock:
+        active = _active_by_user.get(user_id, 0) - 1
+        if active > 0:
+            _active_by_user[user_id] = active
+        else:
+            _active_by_user.pop(user_id, None)
 
 
 async def get_user_subscription(user_id: str, db: AsyncSession) -> dict:
@@ -72,13 +104,31 @@ async def get_current_period_usage(user_id: str, db: AsyncSession) -> int:
     return usage.videos_generated if usage else 0
 
 
-async def increment_video_usage(user_id: str, db: AsyncSession) -> None:
-    """Increment videos_generated for the current month, upserting the row."""
-    from app.models.billing import UsageTracking
+async def get_today_usage(user_id: str, db: AsyncSession) -> int:
+    """Return videos_generated count for the current UTC day."""
+    from app.models.billing import DailyUsage
+
+    day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+
+    result = await db.execute(
+        select(DailyUsage).where(
+            DailyUsage.user_id == user_id,
+            DailyUsage.day >= day_start,
+        )
+    )
+    usage = result.scalar_one_or_none()
+    return usage.videos_generated if usage else 0
+
+
+async def increment_video_usage(user_id: str, db: AsyncSession, weight: int = 1) -> None:
+    """Increment videos_generated (mensal + diário) by `weight`, upserting both rows."""
+    from app.models.billing import DailyUsage, UsageTracking
 
     now = datetime.utcnow()
     period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
+    # ── Mensal ────────────────────────────────────────────────────────────────
     result = await db.execute(
         select(UsageTracking).where(
             UsageTracking.user_id == user_id,
@@ -86,18 +136,38 @@ async def increment_video_usage(user_id: str, db: AsyncSession) -> None:
         )
     )
     usage = result.scalar_one_or_none()
-
     if usage:
-        usage.videos_generated += 1
+        usage.videos_generated += weight
         usage.updated_at = now
     else:
         db.add(
             UsageTracking(
                 user_id=user_id,
                 period_start=period_start,
-                videos_generated=1,
+                videos_generated=weight,
                 videos_published=0,
                 api_calls=0,
+                updated_at=now,
+            )
+        )
+
+    # ── Diário ────────────────────────────────────────────────────────────────
+    result = await db.execute(
+        select(DailyUsage).where(
+            DailyUsage.user_id == user_id,
+            DailyUsage.day >= day_start,
+        )
+    )
+    daily = result.scalar_one_or_none()
+    if daily:
+        daily.videos_generated += weight
+        daily.updated_at = now
+    else:
+        db.add(
+            DailyUsage(
+                user_id=user_id,
+                day=day_start,
+                videos_generated=weight,
                 updated_at=now,
             )
         )
@@ -138,46 +208,105 @@ async def increment_publish_usage(user_id: str, db: AsyncSession) -> None:
     await db.commit()
 
 
-async def require_video_quota(
-    current_user: dict = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> dict:
+async def enforce_quota(
+    current_user: dict,
+    db: AsyncSession,
+    weight: int = 1,
+):
     """
-    FastAPI dependency for video generation endpoints.
-    Checks the monthly quota, increments the counter, and raises 403 if exceeded.
-    Returns the enriched user dict (includes `subscription` and `plan` keys).
-    Fails open on DB errors to avoid blocking users during outages.
+    Núcleo de cota como ASYNC GENERATOR (dependency com teardown).
+
+    Ordem: concorrência → mensal → diário → incrementa. Faz `yield` exatamente
+    uma vez (sucesso ou fail-open) e libera o slot de concorrência no finally.
     """
     user_id = current_user["id"]
+    enriched = {**current_user, "subscription": {"plan_id": "free"}, "plan": PLANS["free"]}
+    slot_acquired = False
 
     try:
         sub = await get_user_subscription(user_id, db)
-        plan = PLANS[sub["plan_id"]]
-        limit: int = plan["video_limit"]
+        plan = PLANS.get(sub["plan_id"], PLANS["free"])
+        enriched = {**current_user, "subscription": sub, "plan": plan}
 
-        if limit != -1:  # -1 = unlimited (Pro plan)
+        # 1) Concorrência por usuário (in-memory, atômico) ── antes de debitar ──
+        climit = int(plan.get("concurrent_limit", 1) or 0)
+        if climit > 0:
+            if not _acquire_slot(user_id, climit):
+                raise HTTPException(
+                    status_code=429,
+                    detail={
+                        "error": "concurrency_limit",
+                        "message": (
+                            f"Você já tem {climit} vídeo(s) sendo gerado(s) no plano "
+                            f"{plan['name']}. Aguarde concluir ou faça upgrade."
+                        ),
+                        "concurrent_limit": climit,
+                        "upgrade_url": "/billing",
+                    },
+                )
+            slot_acquired = True
+
+        # 2) Teto MENSAL ──────────────────────────────────────────────────────
+        mlimit: int = plan["video_limit"]
+        if mlimit != -1:
             used = await get_current_period_usage(user_id, db)
-            if used >= limit:
+            if used + weight > mlimit:
                 raise HTTPException(
                     status_code=403,
                     detail={
                         "error": "quota_exceeded",
                         "message": (
-                            f"Você atingiu o limite de {limit} vídeos/mês do plano {plan['name']}. "
-                            "Faça upgrade para continuar."
+                            f"Você atingiu o limite de {mlimit} vídeos/mês do plano "
+                            f"{plan['name']}. Faça upgrade para continuar."
                         ),
                         "videos_used": used,
-                        "videos_limit": limit,
+                        "videos_limit": mlimit,
                         "upgrade_url": "/billing",
                     },
                 )
 
-        await increment_video_usage(user_id, db)
-        return {**current_user, "subscription": sub, "plan": plan}
+        # 3) Teto DIÁRIO (uso justo) ──────────────────────────────────────────
+        dlimit = int(plan.get("daily_limit", -1) or -1)
+        if dlimit != -1:
+            used_today = await get_today_usage(user_id, db)
+            if used_today + weight > dlimit:
+                raise HTTPException(
+                    status_code=403,
+                    detail={
+                        "error": "daily_limit",
+                        "message": (
+                            f"Você atingiu o limite de {dlimit} vídeos/dia do plano "
+                            f"{plan['name']}. Volte amanhã ou faça upgrade."
+                        ),
+                        "videos_used_today": used_today,
+                        "daily_limit": dlimit,
+                        "upgrade_url": "/billing",
+                    },
+                )
+
+        # 4) Debita crédito (mensal + diário) ─────────────────────────────────
+        await increment_video_usage(user_id, db, weight=weight)
 
     except HTTPException:
+        if slot_acquired:
+            _release_slot(user_id)
+            slot_acquired = False
         raise
     except Exception as exc:
-        # Fail open — DB hiccup should not block the user
+        # Fail open — soluço de DB não pode bloquear o usuário
         logger.warning("[usage_limiter] quota check failed for %s: %s", user_id, exc)
-        return {**current_user, "subscription": {"plan_id": "free"}, "plan": PLANS["free"]}
+
+    try:
+        yield enriched
+    finally:
+        if slot_acquired:
+            _release_slot(user_id)
+
+
+async def require_video_quota(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Dependency para geração de Short (peso 1). Ver enforce_quota."""
+    async for enriched in enforce_quota(current_user, db, weight=1):
+        yield enriched

@@ -62,7 +62,8 @@ async def billing_status(current_user: dict = Depends(get_current_user)):
         sub = await get_user_subscription(user_id, db)
         used = await get_current_period_usage(user_id, db)
 
-    plan = PLANS[sub["plan_id"]]
+    # .get com fallback: assinantes em planos legados (starter/pro) não quebram o endpoint
+    plan = PLANS.get(sub["plan_id"], PLANS["free"])
     limit: int = plan["video_limit"]
 
     return {
@@ -97,8 +98,8 @@ async def create_checkout(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    Create a Stripe Checkout session for upgrading to Starter or Pro.
-    Body: { "plan_id": "starter"|"pro", "interval": "monthly"|"yearly" }
+    Create a Stripe Checkout session for upgrading to the Criadores plan.
+    Body: { "plan_id": "creator", "interval": "monthly" }
     Returns: { "checkout_url": "...", "session_id": "..." }
     """
     from app.services.stripe_service import PLANS, create_checkout_session
@@ -238,7 +239,7 @@ async def _process_event(
                     stripe_event_id=stripe_event_id,
                     event_type="canceled",
                     plan_id=sub.plan_id if sub else None,
-                    currency="usd",
+                    currency="brl",
                 )
             )
 
@@ -252,7 +253,7 @@ async def _process_event(
                     stripe_event_id=stripe_event_id,
                     event_type="payment_succeeded",
                     amount=obj.get("amount_paid"),
-                    currency=obj.get("currency", "usd"),
+                    currency=obj.get("currency", "brl"),
                 )
             )
 
@@ -266,7 +267,7 @@ async def _process_event(
                     user_id=user_id,
                     stripe_event_id=stripe_event_id,
                     event_type="payment_failed",
-                    currency=obj.get("currency", "usd"),
+                    currency=obj.get("currency", "brl"),
                 )
             )
             res = await db.execute(
@@ -305,7 +306,7 @@ async def _upsert_subscription(obj: dict, stripe_event_id: str, db) -> None:
     period_end = datetime.utcfromtimestamp(obj.get("current_period_end") or 0)
 
     # Determine plan from metadata or price lookup
-    plan_id = meta.get("plan_id") or "starter"
+    plan_id = meta.get("plan_id") or "creator"
     items = (obj.get("items") or {}).get("data") or []
     if items:
         price_id = (items[0].get("price") or {}).get("id", "")
@@ -356,7 +357,7 @@ async def _upsert_subscription(obj: dict, stripe_event_id: str, db) -> None:
             stripe_event_id=stripe_event_id,
             event_type=evt_type,
             plan_id=plan_id,
-            currency="usd",
+            currency="brl",
         )
     )
 
