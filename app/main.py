@@ -591,6 +591,20 @@ def _auth_page(template: str, route: str):
     return _page
 
 app.add_api_route("/billing", _auth_page("billing.html", "/billing"), include_in_schema=False)
+
+
+@app.get("/billing/success", include_in_schema=False)
+async def billing_success_page(request: Request):
+    """Retorno do Stripe após pagamento — mostra o banner de confirmação."""
+    from app.auth.dependencies import get_optional_user
+    user = await get_optional_user(request, None, None)
+    if user is None:
+        return RedirectResponse(url="/auth/login?next=/billing", status_code=302)
+    response = templates.TemplateResponse(request, "billing.html", {"success": True})
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
 app.add_api_route("/onboarding", _auth_page("onboarding.html", "/onboarding"), include_in_schema=False)
 app.add_api_route("/pipeline", _auth_page("pipeline.html", "/pipeline"), include_in_schema=False)
 app.add_api_route("/channel-intelligence", _auth_page("channel_intel.html", "/channel-intelligence"), include_in_schema=False)
