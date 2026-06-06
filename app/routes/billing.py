@@ -194,12 +194,18 @@ async def stripe_webhook(request: Request):
 
     logger.info("[billing] webhook: %s (%s)", event_type, stripe_event_id)
 
+    proc_error: str | None = None
     async with get_db_ctx() as db:
         try:
             await _process_event(event_type, obj, stripe_event_id, db)
         except Exception as exc:
-            logger.error("[billing] webhook processing error (%s): %s", event_type, exc)
+            logger.exception("[billing] webhook processing error (%s)", event_type)
+            proc_error = f"{type(exc).__name__}: {exc}"
 
+    # Sempre 200 (não faz o Stripe reenviar em loop), mas expõe o erro no corpo
+    # para diagnóstico quando não há acesso aos logs.
+    if proc_error:
+        return {"received": True, "processing_error": proc_error}
     return {"received": True}
 
 
