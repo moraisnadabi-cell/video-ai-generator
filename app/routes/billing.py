@@ -177,20 +177,26 @@ async def stripe_webhook(request: Request):
     Validates signature with STRIPE_WEBHOOK_SECRET.
     No authentication header — Stripe posts directly.
     """
+    import json
+
     from app.services.stripe_service import construct_webhook_event
 
     payload = await request.body()
     sig = request.headers.get("stripe-signature", "")
 
     try:
-        event = construct_webhook_event(payload, sig)
+        construct_webhook_event(payload, sig)  # valida a assinatura (lança se inválida)
     except Exception as exc:
         logger.warning("[billing] invalid webhook: %s", exc)
         raise HTTPException(status_code=400, detail="Invalid webhook signature")
 
-    event_type: str = event["type"]
-    obj: dict = event["data"]["object"]
-    stripe_event_id: str = event["id"]
+    # Processa o JSON CRU como dict puro. O objeto retornado por
+    # construct_webhook_event é um StripeObject que NÃO suporta .get() de forma
+    # confiável (AttributeError) — usar o payload garante dicts nativos.
+    event_dict: dict = json.loads(payload)
+    event_type: str = event_dict["type"]
+    obj: dict = event_dict["data"]["object"]
+    stripe_event_id: str = event_dict["id"]
 
     logger.info("[billing] webhook: %s (%s)", event_type, stripe_event_id)
 
@@ -308,12 +314,18 @@ async def _upsert_subscription(obj: dict, stripe_event_id: str, db) -> None:
     status = obj.get("status", "active")
     cancel_at_period_end = obj.get("cancel_at_period_end", False)
 
-    period_start = datetime.utcfromtimestamp(obj.get("current_period_start") or 0)
-    period_end = datetime.utcfromtimestamp(obj.get("current_period_end") or 0)
+    items = (obj.get("items") or {}).get("data") or []
+
+    # Datas de período: na API nova (dahlia) saíram do nível da assinatura e
+    # vivem em items[].current_period_*. Faz fallback para os dois formatos.
+    first_item = items[0] if items else {}
+    ps = obj.get("current_period_start") or first_item.get("current_period_start")
+    pe = obj.get("current_period_end") or first_item.get("current_period_end")
+    period_start = datetime.utcfromtimestamp(ps) if ps else None
+    period_end = datetime.utcfromtimestamp(pe) if pe else None
 
     # Determine plan from metadata or price lookup
     plan_id = meta.get("plan_id") or "creator"
-    items = (obj.get("items") or {}).get("data") or []
     if items:
         price_id = (items[0].get("price") or {}).get("id", "")
         plan_id = plan_for_price_id(price_id) or plan_id
