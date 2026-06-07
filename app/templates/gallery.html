@@ -138,6 +138,10 @@
     <div class="stat"><div class="stat-n">...</div><div class="stat-l">Carregando</div></div>
   </div>
 
+  <div id="retentionNotice" style="display:none;margin:12px 0;padding:10px 14px;
+    border-radius:10px;font-size:13px;line-height:1.4;
+    background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.35);color:#C7CBE0;"></div>
+
   <div class="grid" id="grid">
     <div class="empty"><h2>Carregando...</h2></div>
   </div>
@@ -206,6 +210,23 @@ function updateStats() {
     '<div class="stat"><div class="stat-n">' + cards.length + '</div><div class="stat-l">Videos</div></div>' +
     '<div class="stat"><div class="stat-n">' + sizes.toFixed(1) + '</div><div class="stat-l">MB no disco</div></div>';
 }
+
+// Aviso de retenção — honesto sobre persistência (R2 vs disco local)
+fetch('/video/stats')
+  .then(function(r){ return r.json(); })
+  .then(function(s){
+    var st = (s && s.storage) || {};
+    var el = document.getElementById('retentionNotice');
+    if (!el) return;
+    if (st.persistent) {
+      el.innerHTML = '&#9989; Seus vídeos ficam <b>salvos permanentemente</b> na nuvem.';
+    } else if (st.retention_days) {
+      el.innerHTML = '&#9888;&#65039; Seus vídeos ficam disponíveis por <b>' + st.retention_days +
+        ' dias</b>. Baixe os que quiser guardar antes que sejam removidos.';
+    } else { return; }
+    el.style.display = 'block';
+  })
+  .catch(function(){ /* aviso é opcional */ });
 
 fetch('/video/list')
   .then(function(r){ return r.json(); })

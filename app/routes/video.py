@@ -1302,6 +1302,16 @@ async def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
         day = today - timedelta(days=i)
         activity.append({"date": day.strftime("%d/%m"), "count": day_counts.get(day, 0)})
 
+    # Política de retenção: com R2 os vídeos persistem; sem R2 o disco local é
+    # limpo após VIDEO_MAX_AGE_DAYS — o usuário precisa saber para baixar a tempo.
+    persistent = False
+    try:
+        from app.services.cloud_storage import r2_enabled
+        persistent = r2_enabled()
+    except Exception:
+        persistent = False
+    retention_days = int(os.getenv("VIDEO_MAX_AGE_DAYS", "7"))
+
     return {
         "total_videos":    total_videos,
         "total_size_mb":   total_size_mb,
@@ -1312,6 +1322,10 @@ async def video_stats(current_user: dict = Depends(get_current_user)) -> dict:
         "caption_styles":  dict(caption_styles),
         "top_topics":      [t for t, _ in collections.Counter(topics).most_common(5)],
         "activity":        activity,
+        "storage": {
+            "persistent":     persistent,
+            "retention_days": None if persistent else retention_days,
+        },
     }
 
 
