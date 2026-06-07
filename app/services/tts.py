@@ -107,6 +107,34 @@ def gerar_narracao_local(texto_roteiro: str, output_path: Path, language: str = 
         raise RuntimeError(f"XTTS v2 falhou: {e}")
 
 
+def warmup_hf_space(timeout: int = 15) -> bool:
+    """
+    Acorda o HF Space com uma requisição HTTP leve (sem rodar TTS), para que o
+    cold start (que pode levar minutos) não caia no PRIMEIRO usuário a gerar.
+    HF Spaces despertam com qualquer requisição. Best-effort e silencioso:
+    retorna True se o Space respondeu, False se ainda está acordando/indisponível.
+    """
+    import requests as _req
+
+    space_url = os.getenv("HF_SPACE_URL", "").rstrip("/")
+    if not space_url:
+        return False
+
+    headers = {}
+    token = os.getenv("HF_TOKEN", "")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    try:
+        r = _req.get(f"{space_url}/", headers=headers, timeout=timeout)
+        logger.info("[tts] HF Space warm-up: HTTP %s", r.status_code)
+        return True
+    except Exception as e:
+        # 503/timeout aqui é esperado: o Space está despertando. Não é erro fatal.
+        logger.info("[tts] HF Space warm-up: ainda acordando (%s)", type(e).__name__)
+        return False
+
+
 def gerar_narracao_hf_space(texto_roteiro: str, output_path: Path, language: str = "pt") -> Path:
     """
     Gera narração via HuggingFace Space (XTTS v2, Gradio 5).

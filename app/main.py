@@ -105,6 +105,31 @@ async def _cleanup_loop():
             logger.warning(f"[cleanup] Erro na limpeza periódica: {e}")
 
 
+async def _hf_warmup_loop():
+    """
+    Acorda o HF Space no startup (e o mantém quente se HF_KEEPALIVE_MINUTES > 0),
+    para o cold start do XTTS não cair no primeiro vídeo do primeiro usuário.
+    warmup_hf_space é síncrono (requests) — roda no executor p/ não travar o loop.
+    """
+    from app.services.tts import warmup_hf_space
+
+    loop = asyncio.get_event_loop()
+    try:
+        await loop.run_in_executor(None, warmup_hf_space)
+    except Exception as e:
+        logger.info(f"[startup] HF warm-up inicial falhou (continuando): {e}")
+
+    keepalive_min = int(os.getenv("HF_KEEPALIVE_MINUTES", "0") or 0)
+    if keepalive_min <= 0:
+        return  # keep-alive desligado (padrão) — só o warm-up inicial
+    while True:
+        await asyncio.sleep(keepalive_min * 60)
+        try:
+            await loop.run_in_executor(None, warmup_hf_space)
+        except Exception:
+            pass
+
+
 # ── Lifespan: código executado no startup/shutdown ────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -162,6 +187,12 @@ async def lifespan(app: FastAPI):
     # ── Task de limpeza periódica ────────────────────────────────────────
     _cleanup_task = asyncio.create_task(_cleanup_loop())
 
+    # ── Warm-up do HF Space (evita cold start no primeiro vídeo) ──────────
+    # Só faz sentido se o Space está configurado e o modo de voz pode ser LOCAL.
+    _hf_task = None
+    if os.getenv("HF_SPACE_URL") and os.getenv("VOICE_MODE", "").strip().upper() != "API":
+        _hf_task = asyncio.create_task(_hf_warmup_loop())
+
     free_mb = shutil.disk_usage(OUTPUT_DIR).free // (1024 * 1024)
     logger.info("=" * 60)
     logger.info("  Video AI Generator iniciado com sucesso!")
@@ -171,6 +202,8 @@ async def lifespan(app: FastAPI):
     yield
 
     _cleanup_task.cancel()
+    if _hf_task is not None:
+        _hf_task.cancel()
     stop_scheduler()
     stop_factory()
     logger.info("Video AI Generator encerrado.")
