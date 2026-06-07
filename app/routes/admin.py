@@ -68,6 +68,18 @@ async def get_stats(admin: dict = Depends(require_admin)):
     }
 
 
+# ── Funil de conversão ────────────────────────────────────────────────────────
+
+@router.get("/funnel")
+async def get_funnel(days: int = 0, admin: dict = Depends(require_admin)):
+    """Funil cadastro → primeiro vídeo → upgrade. days>0 limita a janela."""
+    from app.services.funnel import compute_funnel
+
+    window = days if days and days > 0 else None
+    async with get_db_ctx() as session:
+        return await compute_funnel(session, days=window)
+
+
 # ── Gestão de usuários ────────────────────────────────────────────────────────
 
 @router.get("/users")

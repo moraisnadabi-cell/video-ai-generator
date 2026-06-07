@@ -454,6 +454,11 @@
           <div class="empty-state">Carregando...</div>
         </div>
       </div>
+
+      <div class="chart-card">
+        <div class="chart-title">Funil de conversão — cadastro → primeiro vídeo → upgrade</div>
+        <div id="funnelBox"><div class="empty-state">Carregando...</div></div>
+      </div>
     </div>
 
     <!-- ── USERS ── -->
@@ -593,6 +598,7 @@
   document.addEventListener('DOMContentLoaded', async () => {
     await loadCurrentUser();
     await loadStats();
+    await loadFunnel();
   });
 
   async function loadCurrentUser() {
@@ -726,6 +732,35 @@
       }).join('');
     } catch(e) {
       document.getElementById('statsGrid').innerHTML = '<div class="empty-state">Erro ao carregar estatísticas.</div>';
+    }
+  }
+
+  // ── Funil de conversão ──────────────────────────────────────────────────────
+  async function loadFunnel() {
+    const box = document.getElementById('funnelBox');
+    try {
+      const res = await fetch('/api/admin/funnel');
+      if (!res.ok) throw new Error(res.statusText);
+      const d = await res.json();
+      const s = d.stages, r = d.rates;
+      const max = Math.max(s.signups, 1);
+      const bar = (label, val, sub, pct, color) => `
+        <div style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:#8A90A6;margin-bottom:4px">
+            <span>${label}</span><span><b style="color:#E7E9F0">${val}</b>${sub ? ` · ${sub}` : ''}</span>
+          </div>
+          <div style="background:rgba(255,255,255,.06);border-radius:8px;overflow:hidden">
+            <div style="width:${Math.max(pct,2)}%;height:22px;background:${color};border-radius:8px"></div>
+          </div>
+        </div>`;
+      box.innerHTML =
+        bar('Cadastros', s.signups, '', 100, 'linear-gradient(90deg,#6366F1,#8B5CF6)') +
+        bar('Geraram 1º vídeo', s.activated, `${r.activation}% dos cadastros`,
+            Math.round(s.activated / max * 100), 'linear-gradient(90deg,#8B5CF6,#A855F7)') +
+        bar('Viraram pagantes', s.paid, `${r.paid_conversion}% dos cadastros · ${r.activated_to_paid}% dos ativados`,
+            Math.round(s.paid / max * 100), 'linear-gradient(90deg,#10B981,#059669)');
+    } catch(e) {
+      box.innerHTML = '<div class="empty-state">Erro ao carregar o funil.</div>';
     }
   }
 

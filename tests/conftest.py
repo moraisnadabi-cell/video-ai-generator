@@ -14,6 +14,7 @@ from app.database import Base
 # Importa os modelos para registrá-los na metadata ANTES do create_all.
 import app.models.billing       # noqa: F401
 import app.models.user_profile  # noqa: F401
+import app.models.video         # noqa: F401
 
 
 @pytest_asyncio.fixture
