@@ -175,6 +175,75 @@ async def increment_video_usage(user_id: str, db: AsyncSession, weight: int = 1)
     await db.commit()
 
 
+async def refund_video_usage(user_id: str, db: AsyncSession, weight: int = 1) -> None:
+    """
+    Estorna `weight` créditos (mensal + diário) quando uma geração FALHA antes de
+    produzir um vídeo. Nunca deixa o contador abaixo de zero. Best-effort.
+
+    O crédito é debitado na ADMISSÃO (ver enforce_quota); se o render falhar, o
+    usuário pagante não pode perder o crédito — este estorno é a contrapartida.
+    """
+    from app.models.billing import DailyUsage, UsageTracking
+
+    now = datetime.utcnow()
+    period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    # ── Mensal ────────────────────────────────────────────────────────────────
+    result = await db.execute(
+        select(UsageTracking).where(
+            UsageTracking.user_id == user_id,
+            UsageTracking.period_start >= period_start,
+        )
+    )
+    usage = result.scalar_one_or_none()
+    if usage:
+        usage.videos_generated = max(0, usage.videos_generated - weight)
+        usage.updated_at = now
+
+    # ── Diário ────────────────────────────────────────────────────────────────
+    result = await db.execute(
+        select(DailyUsage).where(
+            DailyUsage.user_id == user_id,
+            DailyUsage.day >= day_start,
+        )
+    )
+    daily = result.scalar_one_or_none()
+    if daily:
+        daily.videos_generated = max(0, daily.videos_generated - weight)
+        daily.updated_at = now
+
+    await db.commit()
+
+
+def refund_video_usage_sync(user_id: str, weight: int = 1) -> None:
+    """
+    Wrapper síncrono de refund_video_usage para uso em generate_video (threadpool).
+    Roda a coroutine no loop principal capturado no startup. Best-effort — falha
+    de estorno nunca propaga para o cliente (já está em caminho de erro).
+    """
+    if not user_id:
+        return
+
+    async def _run():
+        from app.database import AsyncSessionLocal
+        async with AsyncSessionLocal() as db:
+            await refund_video_usage(user_id, db, weight=weight)
+
+    try:
+        import asyncio
+        try:
+            from app.main import _main_loop as loop
+        except Exception:
+            loop = None
+        if loop and loop.is_running():
+            asyncio.run_coroutine_threadsafe(_run(), loop).result(timeout=30)
+        else:
+            asyncio.run(_run())
+    except Exception as exc:
+        logger.warning("[usage_limiter] refund de crédito falhou para %s: %s", user_id, exc)
+
+
 async def increment_publish_usage(user_id: str, db: AsyncSession) -> None:
     """Increment videos_published for the current month."""
     from app.models.billing import UsageTracking

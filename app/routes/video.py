@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.templating import Jinja2Templates
 
 from app.auth.dependencies import get_current_user, get_optional_user
-from app.services.usage_limiter import require_video_quota
+from app.services.usage_limiter import require_video_quota, refund_video_usage_sync
 from app.models.video_request import (
     VideoRequest, VideoResponse,
     ImproveScriptRequest, CaptionRequest, AnalyzeScriptRequest, BatchStartRequest,
@@ -31,7 +31,7 @@ from app.services.background import prepare_video_background
 from app.services.intro_outro import generate_intro, generate_outro, concat_with_intro_outro
 from app.services.subtitle import save_srt
 from app.services.tts import generate_audio, get_audio_duration
-from app.services.video_editor import create_video, apply_logo_overlay, extract_thumbnail, export_multi_platform, create_preview
+from app.services.video_editor import create_video, apply_logo_overlay, apply_brand_watermark, extract_thumbnail, export_multi_platform, create_preview
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -620,10 +620,15 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(require_v
     """
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+    # O crédito já foi debitado na ADMISSÃO (require_video_quota). Qualquer saída
+    # SEM produzir vídeo precisa estornar — senão o pagante perde crédito à toa.
+    _uid_for_refund = current_user.get("id", "") if current_user else ""
+
     # ── Guarda de espaço em disco ─────────────────────────────────────────────
     free_mb = shutil.disk_usage(OUTPUT_DIR).free // (1024 * 1024)
     if free_mb < _MIN_FREE_MB:
         logger.error(f"Disco cheio: apenas {free_mb} MB livres (mínimo {_MIN_FREE_MB} MB)")
+        refund_video_usage_sync(_uid_for_refund)
         raise HTTPException(
             status_code=503,
             detail=f"Servidor sem espaço em disco ({free_mb} MB livres). Tente mais tarde.",
@@ -631,6 +636,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(require_v
 
     # ── Limita concorrência ───────────────────────────────────────────────────
     if not _video_semaphore.acquire(blocking=False):
+        refund_video_usage_sync(_uid_for_refund)
         raise HTTPException(
             status_code=429,
             detail=f"Servidor ocupado ({_MAX_CONCURRENT} vídeos sendo gerados). Tente novamente em alguns minutos.",
@@ -648,6 +654,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(require_v
         with _active_jobs_lock:
             if jid in _active_jobs:
                 _video_semaphore.release()
+                refund_video_usage_sync(_uid_for_refund)
                 raise HTTPException(
                     status_code=409,
                     detail="Este job já está sendo processado. Aguarde a conclusão.",
@@ -658,6 +665,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(require_v
 
     audio_path = OUTPUT_DIR / f"audio_{video_id}_{timestamp}.mp3"
     bg_video_path_ref: list[Path] = []   # mutável para o finally poder limpar
+    _succeeded = False                    # controla estorno de crédito no finally
 
     try:
         # ── 1. Roteiro ────────────────────────────────────────────────────
@@ -879,6 +887,22 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(require_v
                     logger.warning(f"[{video_id}] Logo falhou: {e}")
                     logo_out.unlink(missing_ok=True)
 
+        # ── 7b. Marca d'água da plataforma (plano Free) ───────────────────
+        # O plano define watermark=True para Free e False para Criadores. Default
+        # True por segurança: se o plano não puder ser resolvido, marca mesmo.
+        _plan = current_user.get("plan", {}) if current_user else {}
+        if _plan.get("watermark", True):
+            _emit(jid, "watermark", "Aplicando marca d'água...", 98)
+            wm_out = OUTPUT_DIR / f"tmp_wm_{video_id}.mp4"
+            try:
+                apply_brand_watermark(video_path=output_path, output_path=wm_out)
+                output_path.unlink(missing_ok=True)
+                wm_out.rename(output_path)
+                logger.info(f"[{video_id}] Marca d'água aplicada (plano Free)")
+            except Exception as e:
+                logger.warning(f"[{video_id}] Marca d'água falhou: {e}")
+                wm_out.unlink(missing_ok=True)
+
         # ── 8. Thumbnail + metadados ──────────────────────────────────────
         _thumb = None
         try:
@@ -1011,6 +1035,7 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(require_v
             except Exception as _yt_exc:
                 logger.warning(f"[{video_id}] Auto-upload YouTube falhou: {_yt_exc}", exc_info=True)
 
+        _succeeded = True
         return VideoResponse(
             success=True,
             message="Vídeo gerado com sucesso!",
@@ -1045,6 +1070,9 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(require_v
         if jid:
             with _active_jobs_lock:
                 _active_jobs.discard(jid)
+        # Estorna o crédito se a geração falhou sem entregar vídeo (não pune o pagante)
+        if not _succeeded:
+            refund_video_usage_sync(_uid_for_refund)
         # Garante limpeza de temporários mesmo em caso de erro
         for _p in [audio_path, *bg_video_path_ref]:
             try:

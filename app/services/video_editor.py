@@ -754,6 +754,89 @@ def apply_logo_overlay(
     return output_path
 
 
+def _brand_watermark_text() -> str:
+    """Texto da marca d'água do plano Free. Configurável via WATERMARK_TEXT."""
+    txt = (os.getenv("WATERMARK_TEXT") or "").strip()
+    if txt:
+        return txt
+    # Deriva do BASE_URL (ex.: https://meuapp.com → meuapp.com)
+    base = (os.getenv("BASE_URL") or "").strip()
+    if base:
+        host = base.split("//")[-1].split("/")[0].strip()
+        if host and "localhost" not in host and "127.0.0.1" not in host:
+            return host
+    return "Feito com IA"
+
+
+def _ensure_brand_watermark_png(text: str) -> Path:
+    """
+    Gera (e cacheia) um PNG transparente com o texto da marca d'água.
+    O nome inclui um hash do texto, então mudar WATERMARK_TEXT regenera o arquivo.
+    """
+    import hashlib
+
+    cache_dir = Path(__file__).parent.parent / "static"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    key = hashlib.md5(text.encode("utf-8")).hexdigest()[:10]
+    out = cache_dir / f"_brand_wm_{key}.png"
+    if out.exists():
+        return out
+
+    font = _get_font(40, "body")
+    # Mede o texto para dimensionar a tela com padding
+    tmp = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+    bbox = ImageDraw.Draw(tmp).textbbox((0, 0), text, font=font, stroke_width=3)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    pad = 24
+    img = Image.new("RGBA", (tw + pad * 2, th + pad * 2), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    # Branco semitransparente com contorno escuro — legível sobre qualquer fundo
+    draw.text(
+        (pad - bbox[0], pad - bbox[1]),
+        text,
+        font=font,
+        fill=(255, 255, 255, 200),
+        stroke_width=3,
+        stroke_fill=(0, 0, 0, 160),
+    )
+    img.save(out)
+    logger.info(f"Marca d'água gerada: '{text}' → {out.name}")
+    return out
+
+
+def apply_brand_watermark(
+    video_path: Path,
+    output_path: Path,
+    text: str | None = None,
+    ffmpeg: str | None = None,
+) -> Path:
+    """
+    Aplica a marca d'água da plataforma (plano Free) no topo-centro do vídeo.
+    Diferente de apply_logo_overlay (logo do usuário), esta é a marca do produto:
+    incentiva upgrade e divulga a plataforma. Lança em falha de FFmpeg.
+    """
+    ffmpeg = ffmpeg or _find_ffmpeg()
+    wm_text = text or _brand_watermark_text()
+    wm_png = _ensure_brand_watermark_png(wm_text)
+
+    cmd = [
+        ffmpeg, "-y",
+        "-i", str(video_path),
+        "-i", str(wm_png),
+        "-filter_complex",
+        "[1:v]format=rgba[wm];[0:v][wm]overlay=(W-w)/2:H*0.055",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+        "-pix_fmt", "yuv420p",
+        "-threads", "1",
+        "-c:a", "copy", "-movflags", "+faststart",
+        str(output_path),
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    if r.returncode != 0:
+        raise RuntimeError(f"Marca d'água falhou: {r.stderr[-400:]}")
+    return output_path
+
+
 def create_video(
     script: str,
     output_path: Path,

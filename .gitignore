@@ -16,6 +16,9 @@ __pycache__/
 # Logs
 *.log
 
+# Marca d'água gerada em runtime (cache)
+app/static/_brand_wm_*.png
+
 # Outputs gerados
 app/static/outputs/*.mp4
 app/static/outputs/*.jpg
