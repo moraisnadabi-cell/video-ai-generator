@@ -381,30 +381,6 @@ app.include_router(channel_intel_routes.router)
 app.include_router(pipeline_routes.router)
 
 
-# ── Diagnóstico temporário da rota / ─────────────────────────────────────────
-@app.get("/_diag", include_in_schema=False)
-async def diag_index(request: Request):
-    """Rota temporária de diagnóstico — remove após identificar o erro."""
-    import traceback as _tb
-    from fastapi.responses import PlainTextResponse
-    info = [
-        f"TEMPLATES_DIR: {TEMPLATES_DIR}",
-        f"TEMPLATES_DIR exists: {TEMPLATES_DIR.exists()}",
-        f"index.html exists: {(TEMPLATES_DIR / 'index.html').exists()}",
-        f"STATIC_DIR: {STATIC_DIR}",
-        f"STATIC_DIR exists: {STATIC_DIR.exists()}",
-        f"ENV: {os.getenv('ENV', 'unset')}",
-        f"BASE_DIR: {BASE_DIR}",
-    ]
-    try:
-        templates.TemplateResponse(request, "index.html")
-        info.append("TemplateResponse: OK")
-    except Exception as e:
-        info.append(f"TemplateResponse ERRO: {type(e).__name__}: {e}")
-        info.append(_tb.format_exc()[-1000:])
-    return PlainTextResponse("\n".join(info))
-
-
 # ── Landing pública (raiz) ─────────────────────────────────────────────────────
 @app.get("/", include_in_schema=False)
 async def index(request: Request):
