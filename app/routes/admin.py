@@ -123,6 +123,30 @@ async def list_users(
         except Exception:
             pass
 
+    # Resolver o plano de cada usuário (assinatura ativa/trialing → pago).
+    # Tolerante a falhas: se o billing pifar, todos caem em Free e a lista NÃO quebra.
+    from app.models.billing import Subscription
+    from app.services.stripe_service import PLANS
+
+    user_ids = [u.id for u in users]
+    subs_map: dict[str, Subscription] = {}
+    if user_ids:
+        try:
+            async with get_db_ctx() as session:
+                sub_rows = (await session.execute(
+                    select(Subscription).where(Subscription.user_id.in_(user_ids))
+                )).scalars().all()
+                subs_map = {s.user_id: s for s in sub_rows}
+        except Exception:
+            subs_map = {}
+
+    def _resolve_plan(uid: str) -> dict:
+        sub = subs_map.get(uid)
+        if sub and sub.status in ("active", "trialing") and sub.plan_id != "free":
+            plan = PLANS.get(sub.plan_id, PLANS["free"])
+            return {"plan_id": sub.plan_id, "plan_name": plan["name"], "sub_status": sub.status}
+        return {"plan_id": "free", "plan_name": PLANS["free"]["name"], "sub_status": (sub.status if sub else None)}
+
     return {
         "total": total,
         "page": page,
@@ -138,6 +162,7 @@ async def list_users(
                 "created_at": u.created_at.isoformat() if u.created_at else None,
                 "last_seen": u.last_seen.isoformat() if u.last_seen else None,
                 "videos_count": video_counts.get(u.id, 0),
+                **_resolve_plan(u.id),
             }
             for u in users
         ],
@@ -232,6 +257,50 @@ async def change_user_role(
         details={"target_email": target_email, "from": old_role, "to": new_role},
     )
     return {"role": new_role}
+
+
+@router.post("/users/{user_id}/downgrade")
+async def downgrade_user(user_id: str, admin: dict = Depends(require_admin)):
+    """
+    Rebaixa o usuário para Free cancelando a assinatura no banco.
+
+    Útil para limpar contas de teste que ficaram com assinatura paga (ex.: checkout
+    em modo teste do Stripe). Marca a Subscription como 'canceled' — como a resolução
+    de plano só considera 'active'/'trialing', a conta volta a Free na hora (e passa
+    a receber marca d'água). NÃO mexe no Stripe; é só o estado local.
+    """
+    from app.models.billing import BillingEvent, Subscription
+    from app.services.audit import log_action
+
+    async with get_db_ctx() as session:
+        sub = (await session.execute(
+            select(Subscription).where(Subscription.user_id == user_id)
+        )).scalar_one_or_none()
+
+        if not sub or sub.status not in ("active", "trialing") or sub.plan_id == "free":
+            raise HTTPException(status_code=400, detail="Usuário já está no plano Free.")
+
+        old_plan = sub.plan_id
+        sub.status = "canceled"
+        sub.cancel_at_period_end = True
+        sub.updated_at = datetime.utcnow()
+
+        session.add(BillingEvent(
+            user_id=user_id,
+            event_type="downgraded",
+            plan_id="free",
+            currency="brl",
+        ))
+        await session.commit()
+
+    await log_action(
+        "user_downgraded",
+        user_id=admin["id"],
+        user_email=admin["email"],
+        resource=user_id,
+        details={"from": old_plan, "to": "free"},
+    )
+    return {"plan_id": "free", "status": "canceled"}
 
 
 @router.delete("/users/{user_id}")

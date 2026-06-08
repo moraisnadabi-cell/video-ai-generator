@@ -509,6 +509,7 @@
                 <th>Usuário</th>
                 <th>Role</th>
                 <th>Status</th>
+                <th>Plano</th>
                 <th>Vídeos</th>
                 <th>Cadastro</th>
                 <th>Último acesso</th>
@@ -516,7 +517,7 @@
               </tr>
             </thead>
             <tbody id="usersBody">
-              <tr class="loading-row"><td colspan="7">Carregando usuários…</td></tr>
+              <tr class="loading-row"><td colspan="8">Carregando usuários…</td></tr>
             </tbody>
           </table>
         </div>
@@ -810,7 +811,7 @@
   async function loadUsers(page = 1) {
     _usersPage = page;
     const tbody = document.getElementById('usersBody');
-    tbody.innerHTML = '<tr class="loading-row"><td colspan="7">Carregando…</td></tr>';
+    tbody.innerHTML = '<tr class="loading-row"><td colspan="8">Carregando…</td></tr>';
 
     try {
       const params = new URLSearchParams({ page, limit: 20, search: _usersSearch });
@@ -822,7 +823,7 @@
       document.getElementById('usersCount').textContent = `${d.total} usuário(s)`;
 
       if (!d.users.length) {
-        tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state">Nenhum usuário encontrado.</div></td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state">Nenhum usuário encontrado.</div></td></tr>';
       } else {
         tbody.innerHTML = d.users.map(u => renderUserRow(u)).join('');
       }
@@ -832,7 +833,7 @@
       document.getElementById('usersPrev').disabled = page <= 1;
       document.getElementById('usersNext').disabled = page >= totalPages;
     } catch(e) {
-      tbody.innerHTML = `<tr class="loading-row"><td colspan="7">Erro: ${e.message}</td></tr>`;
+      tbody.innerHTML = `<tr class="loading-row"><td colspan="8">Erro: ${e.message}</td></tr>`;
     }
   }
 
@@ -848,6 +849,11 @@
     const statusBadge = u.status === 'active'
       ? `<span class="badge badge-active">Ativo</span>`
       : `<span class="badge badge-suspended">Suspenso</span>`;
+
+    const isPaid = u.plan_id && u.plan_id !== 'free';
+    const planBadge = isPaid
+      ? `<span class="badge badge-admin">${escHtml(u.plan_name || u.plan_id)}</span>`
+      : `<span class="badge badge-user">Free</span>`;
 
     const joined = u.created_at ? new Date(u.created_at).toLocaleDateString('pt-BR') : '—';
     const seen = u.last_seen ? timeAgo(u.last_seen) : '—';
@@ -866,6 +872,9 @@
       } else if (u.role === 'admin') {
         actions.push(`<button class="btn btn-demote" onclick="doRole('${u.id}','${escHtml(u.email)}','user')">⬇ User</button>`);
       }
+      if (isPaid) {
+        actions.push(`<button class="btn btn-demote" onclick="doDowngrade('${u.id}','${escHtml(u.email)}')">⬇ Free</button>`);
+      }
       actions.push(`<button class="btn btn-delete" onclick="doDelete('${u.id}','${escHtml(u.email)}')">🗑 Excluir</button>`);
     } else {
       actions.push('<span style="color:var(--muted);font-size:11px">Você</span>');
@@ -875,6 +884,7 @@
       <td>${avatarEl}<span>${escHtml(u.name || u.email)}<br><span style="font-size:11px;color:var(--muted)">${escHtml(u.email)}</span></span></td>
       <td>${roleBadge}</td>
       <td>${statusBadge}</td>
+      <td>${planBadge}</td>
       <td>${u.videos_count}</td>
       <td>${joined}</td>
       <td>${seen}</td>
@@ -904,6 +914,14 @@
     confirm2(`${label.charAt(0).toUpperCase() + label.slice(1)}?`, `Isso altera as permissões de ${email}.`, async () => {
       await adminAction('POST', `/api/admin/users/${userId}/role`, { role: newRole },
         `Role alterado para ${newRole}.`, 'Erro ao alterar role.');
+      loadUsers(_usersPage);
+    });
+  }
+
+  async function doDowngrade(userId, email) {
+    confirm2(`Rebaixar ${email} para Free?`, `Cancela a assinatura no sistema. A conta volta a Free e passa a receber marca d'água. Não mexe no Stripe.`, async () => {
+      await adminAction('POST', `/api/admin/users/${userId}/downgrade`, null,
+        'Usuário rebaixado para Free.', 'Erro ao rebaixar usuário.');
       loadUsers(_usersPage);
     });
   }
