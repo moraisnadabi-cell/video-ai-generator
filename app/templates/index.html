@@ -1311,6 +1311,9 @@
       <button class="btn btn-primary" id="btnScript" onclick="fetchVariants()">
         <span data-i18n="btn.generate">Gerar 3 Variações de Roteiro →</span>
       </button>
+      <button class="btn btn-ghost" id="btnOwnScript" onclick="writeOwnScript()" style="margin-top:10px;background:rgba(255,255,255,.07);border:1px solid var(--border);color:var(--text);">
+        ✍️ Escrever meu próprio roteiro (sem IA)
+      </button>
     </div>
     <!-- Histórico de vídeos -->
     <div class="history-section hidden" id="historySection">
@@ -2435,6 +2438,22 @@
   }
 
   // ── Navegação entre fases ──────────────────────────────────────────────────
+  // Escrever roteiro próprio (sem IA): vai direto pra fase 2 com editor vazio.
+  // O texto que o usuário escrever é usado verbatim no render — sem gerar variações.
+  function writeOwnScript() {
+    if (busy) return;
+    var topic = document.getElementById('topic').value.trim();
+    if (!topic) { alert('Informe um tema — ele é usado para escolher as cenas/visual do vídeo.'); return; }
+    cachedParams = collectParams();
+    _variants = [];
+    document.getElementById('variantsWrap').classList.add('hidden');
+    document.getElementById('btnScript').classList.remove('hidden');
+    document.getElementById('scriptEditor').value = '';
+    updateWordCount();
+    clearError('errorPhase1');
+    goToPhase2();
+  }
+
   function goToPhase2() {
     document.getElementById('phase1').classList.add('hidden');
     document.getElementById('phase2').classList.remove('hidden');
