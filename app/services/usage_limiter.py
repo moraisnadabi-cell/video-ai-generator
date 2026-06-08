@@ -287,8 +287,19 @@ async def enforce_quota(
 
     Ordem: concorrência → mensal → diário → incrementa. Faz `yield` exatamente
     uma vez (sucesso ou fail-open) e libera o slot de concorrência no finally.
+
+    Admins não têm limite de quota — bypassa todas as verificações.
     """
     user_id = current_user["id"]
+
+    # Admins não têm limite — retorna direto
+    if current_user.get("role") == "admin":
+        try:
+            yield {**current_user, "subscription": None, "plan": None}
+        finally:
+            pass
+        return
+
     enriched = {**current_user, "subscription": {"plan_id": "free"}, "plan": PLANS["free"]}
     slot_acquired = False
 
