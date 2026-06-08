@@ -157,6 +157,23 @@ def _apply_fallback_audio(src: Path, dst: Path, target_duration: int) -> None:
 # ── SSE progress queues (job_id → Queue) ─────────────────────────────────────
 _progress: dict[str, queue.Queue] = {}
 
+# ── Resultado final por job (job_id → dict) ──────────────────────────────────
+# Guarda o resultado de cada job ('done' com download_url, ou 'error' com msg)
+# para que a UI possa CONSULTAR (polling) mesmo se o SSE/fetch cair na geração
+# longa (ex.: narração XTTS de minutos). Limitado a ~200 entradas (FIFO).
+_job_results: dict[str, dict] = {}
+
+def _store_result(job_id: str, result: dict) -> None:
+    if not job_id:
+        return
+    _job_results[job_id] = result
+    if len(_job_results) > 200:
+        # remove a entrada mais antiga (ordem de inserção do dict)
+        try:
+            del _job_results[next(iter(_job_results))]
+        except StopIteration:
+            pass
+
 # ── Batch queues (batch_id → Queue) ──────────────────────────────────────────
 _batch_queues: dict[str, queue.Queue] = {}
 
@@ -273,9 +290,26 @@ def _emit(job_id: str, step: str, msg: str, pct: int, **extra) -> None:
     """Envia um evento de progresso para o SSE stream do job."""
     if not job_id:
         return
+    # Guarda o resultado final para consulta via polling (resiliente a queda de conexão)
+    if step in ("done", "error"):
+        _store_result(job_id, {"step": step, "msg": msg, **extra})
     q = _progress.get(job_id)
     if q:
         q.put({"step": step, "msg": msg, "pct": pct, **extra})
+
+
+@router.get("/result/{job_id}", summary="Consulta o resultado final de um job")
+def get_job_result(job_id: str) -> dict:
+    """
+    Fallback de polling: a UI consulta isto quando o SSE/fetch cai durante uma
+    geração longa. Retorna {step: 'done'|'error'|'pending', ...} — 'done' inclui
+    download_url. O backend SEMPRE grava o resultado ao terminar, então mesmo se
+    as conexões caírem a UI acha o vídeo pronto.
+    """
+    res = _job_results.get(job_id)
+    if res:
+        return res
+    return {"step": "pending"}
 
 
 # ── POST /video/script ────────────────────────────────────────────────────────

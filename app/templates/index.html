@@ -2293,6 +2293,26 @@
       'Geração cancelada. Edite o roteiro e clique em Renderizar Vídeo para tentar novamente.');
   }
 
+  // Consulta o resultado de um job por polling (fallback quando o SSE/fetch cai).
+  // O backend grava o resultado ao terminar, então isto encontra o vídeo mesmo
+  // se as conexões caírem durante uma geração longa. Retorna o dict do resultado
+  // ('done'/'error') ou null se estourar o tempo.
+  async function pollJobResult(jobId, maxSeconds) {
+    const deadline = Date.now() + maxSeconds * 1000;
+    while (Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 4000));   // a cada 4s
+      try {
+        const r = await fetch('/video/result/' + jobId);
+        if (!r.ok) continue;
+        const d = await r.json();
+        if (d.step === 'done' || d.step === 'error') return d;
+        // 'pending' → mantém o painel de progresso "vivo" e continua
+        sseSetStep('tts', 'Gerando narração (voz clonada, pode levar minutos)...', 25);
+      } catch (_) { /* rede instável — tenta de novo */ }
+    }
+    return null;
+  }
+
   // ── Fase 2 → renderizar com SSE ───────────────────────────────────────────
   async function renderVideo() {
     if (busy) return;
@@ -2397,15 +2417,23 @@
         // O backend emitiu um erro REAL pelo SSE — mostra essa mensagem (não a genérica).
         throw new Error(sseResult.msg);
       } else {
-        // SSE perdeu conexão (ok===null): lê o body do fetch como fallback.
-        const fetchResp = await fetchPromise;
-        if (!fetchResp) throw new Error('Conexão perdida durante a geração. Tente novamente.');
-        const postData = await fetchResp.json().catch(() => ({}));
-        if (!fetchResp.ok) {
-          const msg = (typeof postData.detail === 'object') ? (postData.detail?.message || postData.detail?.error || 'Erro na renderização') : (postData.detail || 'Erro na renderização');
-          throw new Error(msg);
+        // SSE perdeu conexão (ok===null): o backend pode estar TERMINANDO mesmo assim.
+        // Faz polling no resultado por até ~12min (geração com voz clonada é lenta).
+        const polled = await pollJobResult(jobId, 12 * 60);
+        if (polled && polled.step === 'done' && polled.download_url) {
+          downloadUrl = polled.download_url;
+        } else if (polled && polled.step === 'error') {
+          throw new Error(polled.msg || 'Erro na renderização');
+        } else {
+          // Último recurso: lê o body do fetch.
+          const fetchResp = await fetchPromise.catch(() => null);
+          const postData = fetchResp ? await fetchResp.json().catch(() => ({})) : {};
+          if (postData.download_url) {
+            downloadUrl = postData.download_url;
+          } else {
+            throw new Error('A geração demorou demais ou a conexão caiu. O vídeo pode estar na Galeria — verifique lá.');
+          }
         }
-        downloadUrl = postData.download_url;
       }
 
       document.getElementById('downloadBtn').href = downloadUrl;
