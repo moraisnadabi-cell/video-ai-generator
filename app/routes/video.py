@@ -340,7 +340,7 @@ async def batch_stream(batch_id: str):
         try:
             while True:
                 try:
-                    event = await loop.run_in_executor(None, lambda: q.get(timeout=300))
+                    event = await loop.run_in_executor(None, lambda: q.get(timeout=15))
                     yield f"data: {json.dumps(event)}\n\n"
                     if event.get("type") == "queue_done":
                         break
@@ -371,8 +371,12 @@ async def progress_stream(job_id: str):
         try:
             while True:
                 try:
+                    # timeout curto (15s) → ping frequente mantém a conexão viva
+                    # durante etapas longas (ex.: narração XTTS de 2-5min). Proxies
+                    # (Railway) derrubam conexões ociosas em ~30-60s — pings de 15s
+                    # evitam isso. Sem eles o SSE cai e a UI mostra "erro" indevido.
                     event = await loop.run_in_executor(
-                        None, lambda: q.get(timeout=120)
+                        None, lambda: q.get(timeout=15)
                     )
                     yield f"data: {json.dumps(event)}\n\n"
                     if event.get("step") in ("done", "error"):
