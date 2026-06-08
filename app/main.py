@@ -107,21 +107,29 @@ async def _cleanup_loop():
 
 async def _hf_warmup_loop():
     """
-    Acorda o HF Space no startup (e o mantém quente se HF_KEEPALIVE_MINUTES > 0),
-    para o cold start do XTTS não cair no primeiro vídeo do primeiro usuário.
-    warmup_hf_space é síncrono (requests) — roda no executor p/ não travar o loop.
+    Aquece o HF Space para o cold start do XTTS (~7min em CPU) não cair no 1º vídeo.
+
+    O modelo XTTS é lazy-loaded (só na 1ª inferência). Estratégia:
+      • Startup: uma INFERÊNCIA real ("Olá.") — carrega o modelo enquanto nenhum
+        usuário está esperando. Fica em cache enquanto o container do Space viver.
+      • Keep-alive (a cada HF_KEEPALIVE_MINUTES, default 20): um GET leve mantém o
+        container acordado → o modelo continua em cache → vídeos saem rápidos.
+        GET (não inferência) evita competir pelo único worker do Space gratuito.
     """
-    from app.services.tts import warmup_hf_space
+    from app.services.tts import warmup_hf_space, warmup_hf_space_inference
 
     loop = asyncio.get_event_loop()
     try:
-        await loop.run_in_executor(None, warmup_hf_space)
+        # Inferência real no startup: paga o load do modelo aqui, sem usuário esperando.
+        await loop.run_in_executor(None, warmup_hf_space_inference)
     except Exception as e:
         logger.info(f"[startup] HF warm-up inicial falhou (continuando): {e}")
 
-    keepalive_min = int(os.getenv("HF_KEEPALIVE_MINUTES", "0") or 0)
+    # Keep-alive LIGADO por padrão (20min): GET leve mantém o container vivo, então
+    # o modelo já carregado continua em cache. HF_KEEPALIVE_MINUTES=0 desliga.
+    keepalive_min = int(os.getenv("HF_KEEPALIVE_MINUTES", "20") or 20)
     if keepalive_min <= 0:
-        return  # keep-alive desligado (padrão) — só o warm-up inicial
+        return  # keep-alive explicitamente desligado
     while True:
         await asyncio.sleep(keepalive_min * 60)
         try:

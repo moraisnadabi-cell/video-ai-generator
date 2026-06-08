@@ -135,6 +135,84 @@ def warmup_hf_space(timeout: int = 15) -> bool:
         return False
 
 
+def warmup_hf_space_inference(deadline_s: int = 600) -> bool:
+    """
+    Aquece o HF Space rodando uma inferência XTTS MÍNIMA ("Olá.").
+
+    O modelo XTTS é carregado preguiçosamente (só na primeira inferência), então
+    um GET em "/" NÃO carrega o modelo — a primeira inferência real ainda pagaria
+    o cold start (~7min em CPU). Esta função dispara um predict curtíssimo: ao
+    completar, o modelo fica carregado em cache e a geração do 1º usuário sai rápida.
+
+    Best-effort e silencioso: True se completou, False caso contrário. NUNCA
+    levanta exceção (não pode derrubar o startup nem o loop de keep-alive).
+    """
+    import json as _json
+    import time as _time
+    import requests as _req
+
+    space_url = os.getenv("HF_SPACE_URL", "").rstrip("/")
+    if not space_url:
+        return False
+
+    token = os.getenv("HF_TOKEN", "")
+    submit_headers = {"Content-Type": "application/json"}
+    poll_headers: dict[str, str] = {}
+    if token:
+        submit_headers["Authorization"] = f"Bearer {token}"
+        poll_headers["Authorization"] = f"Bearer {token}"
+
+    try:
+        # Submete um predict mínimo (dispara o carregamento do modelo na 1ª vez).
+        event_id = None
+        for attempt in range(3):
+            resp = _req.post(
+                f"{space_url}/gradio_api/call/predict",
+                json={"data": ["Olá.", "pt"]},
+                headers=submit_headers,
+                timeout=30,
+            )
+            if resp.status_code == 503 and attempt < 2:
+                logger.info("[tts] HF warm-up: Space dormindo, aguardando 30s (%d/3)...", attempt + 1)
+                _time.sleep(30)
+                continue
+            resp.raise_for_status()
+            event_id = resp.json().get("event_id")
+            break
+
+        if not event_id:
+            logger.info("[tts] HF warm-up: não obteve event_id")
+            return False
+
+        deadline = _time.time() + deadline_s
+        with _req.get(
+            f"{space_url}/gradio_api/call/predict/{event_id}",
+            headers=poll_headers,
+            stream=True,
+            timeout=deadline_s + 20,
+        ) as sse_resp:
+            sse_resp.raise_for_status()
+            current_event = None
+            for line in sse_resp.iter_lines(decode_unicode=True):
+                if _time.time() > deadline:
+                    logger.info("[tts] HF warm-up: timeout (>%ds) — ainda aquecendo", deadline_s)
+                    return False
+                if not line:
+                    continue
+                if line.startswith("event:"):
+                    current_event = line[6:].strip()
+                elif line.startswith("data:") and current_event == "complete":
+                    logger.info("[tts] HF Space warm-up: modelo XTTS carregado e em cache ✅")
+                    return True
+                elif line.startswith("data:") and current_event == "error":
+                    logger.info("[tts] HF warm-up: Space retornou erro (continuando)")
+                    return False
+        return False
+    except Exception as e:
+        logger.info("[tts] HF Space warm-up (inferência): ainda acordando (%s)", type(e).__name__)
+        return False
+
+
 def gerar_narracao_hf_space(texto_roteiro: str, output_path: Path, language: str = "pt") -> Path:
     """
     Gera narração via HuggingFace Space (XTTS v2, Gradio 5).
