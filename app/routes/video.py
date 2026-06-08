@@ -1248,11 +1248,6 @@ def export_platforms(filename: str) -> dict:
 
 # ── GET /video/download/{filename} ───────────────────────────────────────────
 
-@router.get(
-    "/download/{filename}",
-    summary="Baixar vídeo gerado",
-    description="Retorna o arquivo MP4 para download direto.",
-)
 async def _stream_remote_as_attachment(url: str, filename: str):
     """
     Transmite um arquivo remoto (R2) de volta com Content-Disposition: attachment,
@@ -1286,6 +1281,11 @@ async def _stream_remote_as_attachment(url: str, filename: str):
         return RedirectResponse(url=url, status_code=302)
 
 
+@router.get(
+    "/download/{filename}",
+    summary="Baixar vídeo gerado",
+    description="Retorna o arquivo MP4 para download direto.",
+)
 async def download_video(filename: str):
     """Serve o MP4 forçando download. Se houver no R2, transmite com attachment; senão serve local."""
     if not filename.endswith(".mp4") or "/" in filename or "\\" in filename or ".." in filename:
