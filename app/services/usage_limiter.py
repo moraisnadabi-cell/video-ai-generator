@@ -291,78 +291,72 @@ async def enforce_quota(
     Admins não têm limite de quota — bypassa todas as verificações.
     """
     user_id = current_user["id"]
-
-    # Admins não têm limite — retorna direto
-    if current_user.get("role") == "admin":
-        try:
-            yield {**current_user, "subscription": None, "plan": None}
-        finally:
-            pass
-        return
-
+    is_admin = current_user.get("role") == "admin"
     enriched = {**current_user, "subscription": {"plan_id": "free"}, "plan": PLANS["free"]}
     slot_acquired = False
 
     try:
-        sub = await get_user_subscription(user_id, db)
-        plan = PLANS.get(sub["plan_id"], PLANS["free"])
-        enriched = {**current_user, "subscription": sub, "plan": plan}
+        # Admins bypassa todos os limites
+        if not is_admin:
+            sub = await get_user_subscription(user_id, db)
+            plan = PLANS.get(sub["plan_id"], PLANS["free"])
+            enriched = {**current_user, "subscription": sub, "plan": plan}
 
-        # 1) Concorrência por usuário (in-memory, atômico) ── antes de debitar ──
-        climit = int(plan.get("concurrent_limit", 1) or 0)
-        if climit > 0:
-            if not _acquire_slot(user_id, climit):
-                raise HTTPException(
-                    status_code=429,
-                    detail={
-                        "error": "concurrency_limit",
-                        "message": (
-                            f"Você já tem {climit} vídeo(s) sendo gerado(s) no plano "
-                            f"{plan['name']}. Aguarde concluir ou faça upgrade."
-                        ),
-                        "concurrent_limit": climit,
-                        "upgrade_url": "/billing",
-                    },
-                )
-            slot_acquired = True
+            # 1) Concorrência por usuário (in-memory, atômico) ── antes de debitar ──
+            climit = int(plan.get("concurrent_limit", 1) or 0)
+            if climit > 0:
+                if not _acquire_slot(user_id, climit):
+                    raise HTTPException(
+                        status_code=429,
+                        detail={
+                            "error": "concurrency_limit",
+                            "message": (
+                                f"Você já tem {climit} vídeo(s) sendo gerado(s) no plano "
+                                f"{plan['name']}. Aguarde concluir ou faça upgrade."
+                            ),
+                            "concurrent_limit": climit,
+                            "upgrade_url": "/billing",
+                        },
+                    )
+                slot_acquired = True
 
-        # 2) Teto MENSAL ──────────────────────────────────────────────────────
-        mlimit: int = plan["video_limit"]
-        if mlimit != -1:
-            used = await get_current_period_usage(user_id, db)
-            if used + weight > mlimit:
-                raise HTTPException(
-                    status_code=403,
-                    detail={
-                        "error": "quota_exceeded",
-                        "message": (
-                            f"Você atingiu o limite de {mlimit} vídeos/mês do plano "
-                            f"{plan['name']}. Faça upgrade para continuar."
-                        ),
-                        "videos_used": used,
-                        "videos_limit": mlimit,
-                        "upgrade_url": "/billing",
-                    },
-                )
+            # 2) Teto MENSAL ──────────────────────────────────────────────────────
+            mlimit: int = plan["video_limit"]
+            if mlimit != -1:
+                used = await get_current_period_usage(user_id, db)
+                if used + weight > mlimit:
+                    raise HTTPException(
+                        status_code=403,
+                        detail={
+                            "error": "quota_exceeded",
+                            "message": (
+                                f"Você atingiu o limite de {mlimit} vídeos/mês do plano "
+                                f"{plan['name']}. Faça upgrade para continuar."
+                            ),
+                            "videos_used": used,
+                            "videos_limit": mlimit,
+                            "upgrade_url": "/billing",
+                        },
+                    )
 
-        # 3) Teto DIÁRIO (uso justo) ──────────────────────────────────────────
-        dlimit = int(plan.get("daily_limit", -1) or -1)
-        if dlimit != -1:
-            used_today = await get_today_usage(user_id, db)
-            if used_today + weight > dlimit:
-                raise HTTPException(
-                    status_code=403,
-                    detail={
-                        "error": "daily_limit",
-                        "message": (
-                            f"Você atingiu o limite de {dlimit} vídeos/dia do plano "
-                            f"{plan['name']}. Volte amanhã ou faça upgrade."
-                        ),
-                        "videos_used_today": used_today,
-                        "daily_limit": dlimit,
-                        "upgrade_url": "/billing",
-                    },
-                )
+            # 3) Teto DIÁRIO (uso justo) ──────────────────────────────────────────
+            dlimit = int(plan.get("daily_limit", -1) or -1)
+            if dlimit != -1:
+                used_today = await get_today_usage(user_id, db)
+                if used_today + weight > dlimit:
+                    raise HTTPException(
+                        status_code=403,
+                        detail={
+                            "error": "daily_limit",
+                            "message": (
+                                f"Você atingiu o limite de {dlimit} vídeos/dia do plano "
+                                f"{plan['name']}. Volte amanhã ou faça upgrade."
+                            ),
+                            "videos_used_today": used_today,
+                            "daily_limit": dlimit,
+                            "upgrade_url": "/billing",
+                        },
+                    )
 
         # 4) Debita crédito (mensal + diário) ─────────────────────────────────
         await increment_video_usage(user_id, db, weight=weight)
