@@ -1253,19 +1253,52 @@ def export_platforms(filename: str) -> dict:
     summary="Baixar vídeo gerado",
     description="Retorna o arquivo MP4 para download direto.",
 )
+async def _stream_remote_as_attachment(url: str, filename: str):
+    """
+    Transmite um arquivo remoto (R2) de volta com Content-Disposition: attachment,
+    FORÇANDO o download. Um 302 pro R2 (cross-origin) faz o navegador só ABRIR o
+    vídeo — o atributo download/header se perde no redirect. Streaming resolve.
+    Em caso de falha, cai no redirect (melhor abrir que nada).
+    """
+    import httpx
+    try:
+        client = httpx.AsyncClient(timeout=httpx.Timeout(60.0, read=300.0), follow_redirects=True)
+        resp = await client.send(client.build_request("GET", url), stream=True)
+        if resp.status_code != 200:
+            await resp.aclose()
+            await client.aclose()
+            return RedirectResponse(url=url, status_code=302)
+
+        async def _gen():
+            try:
+                async for chunk in resp.aiter_bytes(65536):
+                    yield chunk
+            finally:
+                await resp.aclose()
+                await client.aclose()
+
+        return StreamingResponse(
+            _gen(),
+            media_type="video/mp4",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except Exception:
+        return RedirectResponse(url=url, status_code=302)
+
+
 async def download_video(filename: str):
-    """Serve o MP4. Se houver no R2 (registrado no DB), redireciona; senão serve local."""
+    """Serve o MP4 forçando download. Se houver no R2, transmite com attachment; senão serve local."""
     if not filename.endswith(".mp4") or "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
 
-    # 1) Banco: se houver r2_url, redireciona (sobrevive a redeploys)
+    # 1) Banco: se houver r2_url, transmite com attachment (força download)
     try:
         from app.database import get_db_ctx
         from app.services.video_store import get_video
         async with get_db_ctx() as db:
             v = await get_video(filename, db)
         if v and v.r2_url:
-            return RedirectResponse(url=v.r2_url, status_code=302)
+            return await _stream_remote_as_attachment(v.r2_url, filename)
     except Exception:
         pass
 
@@ -1278,7 +1311,7 @@ async def download_video(filename: str):
             try:
                 meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 if r2_url := meta.get("r2_url"):
-                    return RedirectResponse(url=r2_url, status_code=302)
+                    return await _stream_remote_as_attachment(r2_url, filename)
             except Exception:
                 pass
 

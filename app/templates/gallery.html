@@ -248,7 +248,7 @@ fetch('/video/list')
           '<div class="cname">' + v.filename + '</div>' +
           '<div class="cmeta"><span>' + v.size_mb + ' MB</span><span>' + fmt(v.created_at) + '</span></div>' +
           '<div class="cactions">' +
-            '<a class="btn-dl" href="' + v.download_url + '" download="' + v.filename + '">Baixar</a>' +
+            '<a class="btn-dl" href="/video/download/' + v.filename + '" download="' + v.filename + '">Baixar</a>' +
             '<button class="btn-share" onclick="shareVid(\'' + v.filename + '\')" title="Compartilhar link">&#128279;</button>' +
             '<button class="btn-del" onclick="del(\'' + v.filename + '\',' + i + ')" title="Apagar">&#128465;</button>' +
           '</div>' +

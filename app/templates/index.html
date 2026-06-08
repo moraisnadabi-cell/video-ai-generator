@@ -2436,9 +2436,11 @@
         }
       }
 
-      document.getElementById('downloadBtn').href = downloadUrl;
       // Extrai filename da URL (/video/download/video_xxx.mp4 → video_xxx.mp4)
-      _currentFilename = downloadUrl.split('/').pop();
+      _currentFilename = downloadUrl.split('/').pop().split('?')[0];
+      // Usa SEMPRE o endpoint /video/download (força attachment) — link direto do
+      // R2 é cross-origin e o navegador ignora o download, só abre o vídeo.
+      document.getElementById('downloadBtn').href = '/video/download/' + _currentFilename;
       const watchUrl = '/watch/' + _currentFilename;
       const wl = document.getElementById('watchLink');
       wl.href = watchUrl;
