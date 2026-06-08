@@ -2535,7 +2535,10 @@
         body: JSON.stringify({ script }),
       });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.detail || 'Erro ao gerar preview');
+      if (!r.ok) {
+        const msg = (typeof d.detail === 'object') ? (d.detail?.message || d.detail?.error || 'Erro ao gerar preview') : (d.detail || 'Erro ao gerar preview');
+        throw new Error(msg);
+      }
 
       const vid = document.getElementById('previewVideo');
       vid.src = d.preview_url + '?t=' + Date.now();
