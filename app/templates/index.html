@@ -2395,7 +2395,10 @@
         const fetchResp = await fetchPromise;
         if (!fetchResp) throw new Error('Conexão perdida durante a geração. Tente novamente.');
         const postData = await fetchResp.json().catch(() => ({}));
-        if (!fetchResp.ok) throw new Error(postData.detail || 'Erro na renderização');
+        if (!fetchResp.ok) {
+          const msg = (typeof postData.detail === 'object') ? (postData.detail?.message || postData.detail?.error || 'Erro na renderização') : (postData.detail || 'Erro na renderização');
+          throw new Error(msg);
+        }
         downloadUrl = postData.download_url;
       }
 
