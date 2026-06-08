@@ -2393,8 +2393,11 @@
       if (sseResult.ok === true && sseResult.download_url) {
         // Caminho feliz: SSE entregou o resultado sem precisar ler o body do fetch.
         downloadUrl = sseResult.download_url;
+      } else if (sseResult.ok === false && sseResult.msg) {
+        // O backend emitiu um erro REAL pelo SSE — mostra essa mensagem (não a genérica).
+        throw new Error(sseResult.msg);
       } else {
-        // SSE falhou ou perdeu conexão: lê o body do fetch como fallback.
+        // SSE perdeu conexão (ok===null): lê o body do fetch como fallback.
         const fetchResp = await fetchPromise;
         if (!fetchResp) throw new Error('Conexão perdida durante a geração. Tente novamente.');
         const postData = await fetchResp.json().catch(() => ({}));
