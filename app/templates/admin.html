@@ -417,18 +417,18 @@
   <!-- Sidebar -->
   <nav class="sidebar">
     <div class="nav-section">Visão Geral</div>
-    <a class="nav-item active" onclick="showSection('dashboard')" href="#">
+    <a class="nav-item active" onclick="showSection('dashboard', this); return false;" href="#">
       <span class="nav-icon">📊</span> Dashboard
     </a>
     <div class="nav-section">Gestão</div>
-    <a class="nav-item" onclick="showSection('users')" href="#">
+    <a class="nav-item" onclick="showSection('users', this); return false;" href="#">
       <span class="nav-icon">👥</span> Usuários
     </a>
     <div class="nav-section">Segurança</div>
-    <a class="nav-item" onclick="showSection('audit')" href="#">
+    <a class="nav-item" onclick="showSection('audit', this); return false;" href="#">
       <span class="nav-icon">📋</span> Auditoria
     </a>
-    <a class="nav-item" onclick="showSection('access')" href="#">
+    <a class="nav-item" onclick="showSection('access', this); return false;" href="#">
       <span class="nav-icon">✉️</span> Acesso
     </a>
     <div style="height:20px"></div>
@@ -619,15 +619,21 @@
   }
 
   // ── Seções ───────────────────────────────────────────────────────────────
-  function showSection(name) {
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    document.getElementById('section-' + name).classList.add('active');
-    event.currentTarget.classList.add('active');
+  function showSection(name, el) {
+    // Realce visual é best-effort: qualquer falha aqui NÃO pode impedir a troca de
+    // seção nem o carregamento dos dados (antes dependia do 'event' global, frágil).
+    try {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      var sec = document.getElementById('section-' + name);
+      if (sec) sec.classList.add('active');
+      var navEl = el || (window.event && window.event.currentTarget);
+      if (navEl && navEl.classList) navEl.classList.add('active');
+    } catch (e) { /* ignora — o importante é carregar os dados abaixo */ }
 
     if (name === 'users') loadUsers(1);
-    if (name === 'audit') loadAudit(1);
-    if (name === 'access') loadAllowlist();
+    else if (name === 'audit') loadAudit(1);
+    else if (name === 'access') loadAllowlist();
   }
 
   // ── Allowlist de acesso (convites) ─────────────────────────────────────────
