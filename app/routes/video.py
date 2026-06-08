@@ -435,8 +435,20 @@ def caption_route(body: CaptionRequest) -> dict:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.exception(f"Erro ao gerar captions: {e}")
-        raise HTTPException(status_code=500, detail="Falha ao gerar captions.")
+        # Captions/hashtags são acessórios — o vídeo já está pronto. Em vez de
+        # falhar (500), devolve um fallback básico derivado do tema para a UI
+        # sempre ter algo utilizável.
+        logger.warning(f"Captions via IA falharam, usando fallback: {e}")
+        import re as _re
+        words = [w.lower() for w in _re.findall(r"[A-Za-zÀ-ÿ0-9]+", topic) if len(w) > 2][:5]
+        base_tags = words + ["viral", "fyp", "shorts"]
+        caption_txt = topic.strip()[:150]
+        return {
+            "tiktok":    {"caption": caption_txt, "hashtags": (["fyp", "viral", "foryou"] + words)[:10]},
+            "instagram": {"caption": caption_txt, "hashtags": (["reels", "explorepage"] + words)[:15]},
+            "youtube":   {"caption": caption_txt, "hashtags": (["Shorts", "YouTubeShorts"] + words)[:8]},
+            "fallback":  True,
+        }
 
 
 # ── POST /video/upload-music ──────────────────────────────────────────────────
