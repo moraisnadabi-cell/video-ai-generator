@@ -387,7 +387,37 @@
 
     /* ── Responsive ── */
     @media (max-width: 768px) {
-      .sidebar { display: none; }
+      /* Em vez de ESCONDER o menu (deixava o admin sem navegação no celular),
+         vira uma barra horizontal rolável no topo, sempre visível. */
+      .layout { flex-direction: column; }
+      .sidebar {
+        position: static;
+        width: 100%;
+        top: auto; bottom: auto; left: auto;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 4px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 8px 10px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        -webkit-overflow-scrolling: touch;
+      }
+      .sidebar .nav-section { display: none; }          /* rótulos de grupo somem */
+      .sidebar > div[style] { display: none; }           /* spacer some */
+      .nav-item {
+        border-left: none;
+        border-bottom: 3px solid transparent;
+        white-space: nowrap;
+        padding: 8px 12px;
+        flex: 0 0 auto;
+      }
+      .nav-item.active {
+        border-left-color: transparent;
+        border-bottom-color: var(--accent);
+      }
       .main { margin-left: 0; padding: 16px; }
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
       .search-input { width: 100%; }
