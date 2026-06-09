@@ -1298,6 +1298,10 @@
         <select id="youtubeChannelId" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:14px">
           <option value="">— Não publicar —</option>
         </select>
+        <div id="youtubeNoChannelHint" style="display:none;margin-top:8px;font-size:12px;color:var(--muted)">
+          Nenhum canal conectado.
+          <a href="/social/youtube/connect" style="color:var(--accent);font-weight:600;text-decoration:none">➕ Conectar canal do YouTube</a>
+        </div>
         <div id="youtubePrivacyWrap" style="display:none;margin-top:10px">
           <label>Privacidade</label>
           <select id="youtubePrivacy" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:14px">
@@ -3125,12 +3129,16 @@
       if (!r.ok) return;
       const channels = await r.json();
       const sel = document.getElementById('youtubeChannelId');
-      channels.filter(c => c.platform === 'youtube').forEach(c => {
+      const yt = channels.filter(c => c.platform === 'youtube');
+      yt.forEach(c => {
         const opt = document.createElement('option');
         opt.value = c.id;
         opt.textContent = `📺 ${c.name}`;
         sel.appendChild(opt);
       });
+      // Sem canal conectado → mostra o link de conectar
+      const noChan = document.getElementById('youtubeNoChannelHint');
+      if (noChan) noChan.style.display = yt.length ? 'none' : '';
     } catch (_) {}
   }
 
