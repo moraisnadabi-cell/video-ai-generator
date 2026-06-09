@@ -3130,15 +3130,27 @@
       const channels = await r.json();
       const sel = document.getElementById('youtubeChannelId');
       const yt = channels.filter(c => c.platform === 'youtube');
+      let anyReauth = false;
       yt.forEach(c => {
         const opt = document.createElement('option');
         opt.value = c.id;
-        opt.textContent = `📺 ${c.name}`;
+        if (c.needs_reauth) {
+          opt.textContent = `⚠️ ${c.name} (reconectar)`;
+          opt.disabled = true;
+          anyReauth = true;
+        } else {
+          opt.textContent = `📺 ${c.name}`;
+        }
         sel.appendChild(opt);
       });
-      // Sem canal conectado → mostra o link de conectar
+      // Sem canal conectado (ou todos precisam reconectar) → mostra o link de conectar
       const noChan = document.getElementById('youtubeNoChannelHint');
-      if (noChan) noChan.style.display = yt.length ? 'none' : '';
+      if (noChan) {
+        noChan.style.display = (yt.length === 0 || anyReauth) ? '' : 'none';
+        noChan.firstChild.textContent = anyReauth
+          ? 'Um canal precisa ser reconectado (o acesso expirou). '
+          : 'Nenhum canal conectado. ';
+      }
     } catch (_) {}
   }
 

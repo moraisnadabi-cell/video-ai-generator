@@ -18,6 +18,7 @@ class ChannelResponse(BaseModel):
     handle: Optional[str] = None
     thumbnail_url: Optional[str] = None
     is_active: bool
+    needs_reauth: bool = False
     created_at: datetime
     updated_at: Optional[datetime] = None
 

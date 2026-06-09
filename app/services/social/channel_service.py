@@ -155,6 +155,7 @@ async def handle_oauth_callback(
         channel.handle           = info.get("handle", channel.handle)
         channel.thumbnail_url    = info.get("thumbnail_url", channel.thumbnail_url)
         channel.is_active        = True
+        channel.needs_reauth     = False   # reconectou → token válido de novo
         if resolved_user_id:
             channel.user_id = resolved_user_id
         logger.info(
@@ -207,20 +208,29 @@ async def ensure_valid_token(channel: SocialChannel, db: AsyncSession) -> str:
 
     logger.info("[OAuth] Token expired — refreshing | channel=%s platform=%s", channel.id, channel.platform)
 
-    if channel.platform == Platform.youtube:
-        tokens = await yt_auth.refresh_token(channel.refresh_token)
-        channel.access_token = tokens["access_token"]
-        if "refresh_token" in tokens:
-            channel.refresh_token = tokens["refresh_token"]
-        channel.token_expires_at = now + timedelta(seconds=int(tokens.get("expires_in", 3600)))
+    try:
+        if channel.platform == Platform.youtube:
+            tokens = await yt_auth.refresh_token(channel.refresh_token)
+            channel.access_token = tokens["access_token"]
+            if "refresh_token" in tokens:
+                channel.refresh_token = tokens["refresh_token"]
+            channel.token_expires_at = now + timedelta(seconds=int(tokens.get("expires_in", 3600)))
 
-    elif channel.platform == Platform.tiktok:
-        data = await tt_auth.refresh_token(channel.refresh_token)  # inner data dict
-        channel.access_token = data.get("access_token", channel.access_token)
-        if "refresh_token" in data:
-            channel.refresh_token = data["refresh_token"]
-        channel.token_expires_at = now + timedelta(seconds=int(data.get("expires_in", 86400)))
+        elif channel.platform == Platform.tiktok:
+            data = await tt_auth.refresh_token(channel.refresh_token)  # inner data dict
+            channel.access_token = data.get("access_token", channel.access_token)
+            if "refresh_token" in data:
+                channel.refresh_token = data["refresh_token"]
+            channel.token_expires_at = now + timedelta(seconds=int(data.get("expires_in", 86400)))
+    except Exception as exc:
+        # Refresh token morreu (revogado, expirado em modo Testing, senha alterada…).
+        # Marca o canal para reconexão para a UI avisar — em vez de falhar em silêncio.
+        channel.needs_reauth = True
+        await db.commit()
+        logger.warning("[OAuth] Refresh FALHOU — canal marcado p/ reconectar | channel=%s | %s", channel.id, exc)
+        raise
 
+    channel.needs_reauth = False
     await db.commit()
     logger.info("[OAuth] Token refreshed successfully | channel=%s", channel.id)
     return channel.access_token  # type: ignore[return-value]

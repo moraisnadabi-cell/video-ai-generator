@@ -86,10 +86,17 @@ async def init_db() -> None:
             await conn.execute(text(
                 "ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS user_id VARCHAR(255)"
             ))
+            await conn.execute(text(
+                "ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS needs_reauth BOOLEAN DEFAULT FALSE"
+            ))
         elif DATABASE_URL.startswith("sqlite"):
             result = await conn.execute(text("PRAGMA table_info(social_channels)"))
             existing_cols = {row[1] for row in result.fetchall()}
             if "user_id" not in existing_cols:
                 await conn.execute(text(
                     "ALTER TABLE social_channels ADD COLUMN user_id VARCHAR(255)"
+                ))
+            if "needs_reauth" not in existing_cols:
+                await conn.execute(text(
+                    "ALTER TABLE social_channels ADD COLUMN needs_reauth BOOLEAN DEFAULT 0"
                 ))
