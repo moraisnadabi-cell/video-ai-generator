@@ -1027,9 +1027,17 @@ def generate_video(request: VideoRequest, current_user: dict = Depends(require_v
         logger.info(f"[{video_id}] Concluído: {filename}")
 
         # ── 9. Auto-upload YouTube ────────────────────────────────────────
+        # Recurso EXCLUSIVO de planos com auto_publish (Criadores). Admin sempre pode.
+        # Free pode até mandar um youtube_channel_id (UI antiga/cliente próprio), mas
+        # aqui é ignorado — a publicação automática não acontece.
         yt_video_id = None
         yt_url      = None
-        if request.youtube_channel_id:
+        _yt_plan = current_user.get("plan") if current_user else None
+        _yt_is_admin = (current_user.get("role") == "admin") if current_user else False
+        _yt_can_publish = _yt_is_admin or bool(_yt_plan and _yt_plan.get("auto_publish"))
+        if request.youtube_channel_id and not _yt_can_publish:
+            logger.info(f"[{video_id}] Auto-publish YouTube ignorado — plano sem auto_publish")
+        if request.youtube_channel_id and _yt_can_publish:
             try:
                 import asyncio as _asyncio
                 from app.database import AsyncSessionLocal
