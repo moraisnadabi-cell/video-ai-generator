@@ -18,10 +18,13 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 
-def run_series_batch(series, n: int | None = None) -> dict:
+def run_series_batch(series, n: int | None = None, allow_publish: bool = False) -> dict:
     """
     Produz um lote de vídeos para a série. `series` é uma instância ChannelSeries
     (detached é ok — usamos só os campos). Retorna resumo do lote.
+
+    `allow_publish`: se o DONO da série tem plano com auto_publish (resolvido pelo
+    caller). Se False, os vídeos são gerados mas NÃO publicados no YouTube.
 
     NÃO persiste a série; o caller (endpoint/scheduler) é responsável por salvar
     os campos atualizados que devolvemos em 'series_updates'.
@@ -43,7 +46,7 @@ def run_series_batch(series, n: int | None = None) -> dict:
     for i, item in enumerate(plan, 1):
         topic = item["topic"]
         try:
-            out = _produce_one(series, topic)
+            out = _produce_one(series, topic, allow_publish)
             results.append({"topic": topic, "ok": out["ok"], **out})
             if out["ok"]:
                 produced_topics.append(topic)
@@ -72,9 +75,15 @@ def run_series_batch(series, n: int | None = None) -> dict:
     }
 
 
-def _produce_one(series, topic: str) -> dict:
+def _produce_one(series, topic: str, allow_publish: bool = False) -> dict:
     """Gera um único vídeo (Short ou longform) e devolve metadados."""
-    user = {"id": series.user_id, "email": "", "role": "user", "_factory": True}
+    # Propaga a capacidade de auto-publish do dono pro gate do generate_video.
+    # Sem isso, o user fabricado não tem 'plan' e o gate bloquearia ATÉ os Criadores.
+    user = {
+        "id": series.user_id, "email": "", "role": "user", "_factory": True,
+        "plan": {"auto_publish": bool(allow_publish), "name": "factory"},
+    }
+    _pub_channel = series.youtube_channel_id or "" if (series.auto_publish and allow_publish) else ""
 
     _aff_link = getattr(series, "affiliate_link", "") or ""
     _aff_pitch = getattr(series, "affiliate_pitch", "") or ""
@@ -85,7 +94,7 @@ def _produce_one(series, topic: str) -> dict:
         req = LongFormRequest(
             topic=topic, minutes=series.minutes or 6,
             language=series.language, voice=series.voice, voice_mode=series.voice_mode,
-            youtube_channel_id=series.youtube_channel_id or "" if series.auto_publish else "",
+            youtube_channel_id=_pub_channel,
             youtube_privacy=series.youtube_privacy or "unlisted",
             affiliate_link=_aff_link, affiliate_pitch=_aff_pitch,
         )
@@ -107,7 +116,7 @@ def _produce_one(series, topic: str) -> dict:
             language=series.language, voice=series.voice, voice_mode=series.voice_mode,
             background="real", add_intro=True, add_outro=True, music=True,
             cta_text=_cta_text, cta_sub=_cta_sub,
-            youtube_channel_id=series.youtube_channel_id or "" if series.auto_publish else "",
+            youtube_channel_id=_pub_channel,
             youtube_privacy=series.youtube_privacy or "unlisted",
             affiliate_link=_aff_link, affiliate_pitch=_aff_pitch,
         )

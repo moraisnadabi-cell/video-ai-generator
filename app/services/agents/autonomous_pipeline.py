@@ -76,7 +76,11 @@ async def run_pipeline(
         caption_style = config.get("caption_style", "capcut")
         background    = config.get("background", "gradient")
         privacy       = config.get("privacy_status", "unlisted")
-        auto_pub      = config.get("auto_publish", False)
+        # Auto-publish no YouTube é exclusivo de planos com a feature (Criadores).
+        # Sem a capacidade do dono, o vídeo é criado mas fica aguardando aprovação.
+        from app.services.usage_limiter import user_can_auto_publish
+        _can_pub      = await user_can_auto_publish(user_id, db)
+        auto_pub      = bool(config.get("auto_publish", False)) and _can_pub
 
         _step(steps_log, "setup", "ok",
               f"Config: estilo={style} dur={duration}s voz={voice} fundo={background} legenda={caption_style}")

@@ -97,8 +97,15 @@ async def _run_one_series(snap) -> None:
         # marca como running
         await _update_series(sid, {"status": "running"})
 
+        # Auto-publish no YouTube é exclusivo de planos com a feature (Criadores).
+        # Resolve a capacidade do DONO aqui (async) e passa pro engine.
+        from app.database import get_db_ctx
+        from app.services.usage_limiter import user_can_auto_publish
+        async with get_db_ctx() as _db:
+            _allow_pub = await user_can_auto_publish(snap.user_id, _db)
+
         # geração é síncrona/pesada → threadpool para não travar o loop
-        result = await asyncio.to_thread(run_series_batch, snap, snap.videos_per_run)
+        result = await asyncio.to_thread(run_series_batch, snap, snap.videos_per_run, _allow_pub)
 
         updates = result.get("series_updates", {})
         # reagenda conforme cadência

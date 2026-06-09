@@ -87,6 +87,21 @@ async def get_user_subscription(user_id: str, db: AsyncSession) -> dict:
     }
 
 
+async def user_can_auto_publish(user_id: str, db: AsyncSession) -> bool:
+    """True se o plano do usuário permite auto-publish no YouTube (ex.: Criadores).
+
+    Usado pelos sistemas autônomos (Channel Factory, Pipeline) que rodam fora de um
+    request — eles não têm current_user['plan'], então resolvem a capacidade aqui.
+    Fail-safe: em erro retorna False (não publica).
+    """
+    try:
+        sub = await get_user_subscription(user_id, db)
+        plan = PLANS.get(sub["plan_id"], PLANS["free"])
+        return bool(plan.get("auto_publish"))
+    except Exception:
+        return False
+
+
 async def get_current_period_usage(user_id: str, db: AsyncSession) -> int:
     """Return videos_generated count for the current calendar month."""
     from app.models.billing import UsageTracking
