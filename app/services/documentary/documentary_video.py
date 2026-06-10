@@ -15,10 +15,16 @@ Pipeline:
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+# Threads do x264 nos encodes. NUNCA deixar em auto: em container (Railway) o
+# ffmpeg enxerga os núcleos do HOST (32+), dispara threads demais e morre por
+# RAM em frame=0 (slots todos falham). Local pode subir via FFMPEG_THREADS.
+_ENC_THREADS = os.getenv("FFMPEG_THREADS", "2")
 
 W, H = 1920, 1080
 FPS = 30
@@ -254,10 +260,11 @@ def _normalize_slot(
     r = subprocess.run(inputs + [
         "-filter_complex", ";".join(parts), "-map", "[v]", "-t", f"{slot_dur:.3f}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-        "-pix_fmt", "yuv420p", "-r", str(FPS), "-an", str(out),
+        "-pix_fmt", "yuv420p", "-r", str(FPS), "-threads", _ENC_THREADS,
+        "-an", str(out),
     ], capture_output=True, text=True, timeout=300)
     if r.returncode != 0 or not out.exists():
-        logger.warning(f"[Doc] Slot {idx} falhou: {r.stderr[-300:]}")
+        logger.warning(f"[Doc] Slot {idx} falhou (rc={r.returncode}): {r.stderr[-400:]}")
         return None
     return out
 
@@ -363,10 +370,11 @@ def _xfade_join(clips: list[Path], durs: list[float], out: Path, ffmpeg: str) ->
     r = subprocess.run(cmd + [
         "-filter_complex", ";".join(parts), "-map", "[v]",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-        "-pix_fmt", "yuv420p", "-r", str(FPS), "-an", str(out),
+        "-pix_fmt", "yuv420p", "-r", str(FPS), "-threads", _ENC_THREADS,
+        "-an", str(out),
     ], capture_output=True, text=True, timeout=600)
     if r.returncode != 0 or not out.exists() or out.stat().st_size < 10_000:
-        logger.warning(f"[Doc] xfade falhou: {r.stderr[-200:]} — corte seco")
+        logger.warning(f"[Doc] xfade falhou (rc={r.returncode}): {r.stderr[-300:]} — corte seco")
         return False
     return True
 
