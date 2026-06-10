@@ -26,6 +26,16 @@ logger = logging.getLogger(__name__)
 # RAM em frame=0 (slots todos falham). Local pode subir via FFMPEG_THREADS.
 _ENC_THREADS = os.getenv("FFMPEG_THREADS", "2")
 
+# Pré-escala do Ken Burns: 1.5× cobre o zoom máx (1.30) sem perda — janela no
+# zoom máximo = 2880/1.3 ≈ 2215px > 1920. (2× era desperdício e estourava RAM
+# em container com foto de celular grande.)
+_PRESCALE = 1.5
+
+# Dieta de memória nos encodes (sem perda visual relevante em crf 18):
+# lookahead curto + 1 ref + filtros sem threads paralelas de buffer.
+_ENC_OPTS = ["-x264-params", "rc-lookahead=12:ref=1",
+             "-filter_complex_threads", "1"]
+
 W, H = 1920, 1080
 FPS = 30
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
@@ -207,9 +217,10 @@ def _normalize_slot(
     if _is_image(src):
         # Ken Burns/pan por zoompan com easing. Pré-escala 2× lanczos p/ o zoom
         # não serrilhar; range full→limited explícito (foto JPEG).
+        pw, ph = int(W * _PRESCALE), int(H * _PRESCALE)
         chain = (
             f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:{_SCALE_FLAGS},"
-            f"crop={W}:{H},scale={W * 2}:{H * 2}:flags=lanczos,"
+            f"crop={W}:{H},scale={pw}:{ph}:flags=lanczos,"
             f"{_motion_filter(slot_dur, shot, idx, face=face)},setsar=1,"
             f"{_SHARPEN},{grade_f}{subs_f}setpts=PTS-STARTPTS[base]"
         )
@@ -261,7 +272,7 @@ def _normalize_slot(
         "-filter_complex", ";".join(parts), "-map", "[v]", "-t", f"{slot_dur:.3f}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
         "-pix_fmt", "yuv420p", "-r", str(FPS), "-threads", _ENC_THREADS,
-        "-an", str(out),
+        *_ENC_OPTS, "-an", str(out),
     ], capture_output=True, text=True, timeout=300)
     if r.returncode != 0 or not out.exists():
         logger.warning(f"[Doc] Slot {idx} falhou (rc={r.returncode}): {r.stderr[-400:]}")
@@ -371,7 +382,7 @@ def _xfade_join(clips: list[Path], durs: list[float], out: Path, ffmpeg: str) ->
         "-filter_complex", ";".join(parts), "-map", "[v]",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
         "-pix_fmt", "yuv420p", "-r", str(FPS), "-threads", _ENC_THREADS,
-        "-an", str(out),
+        *_ENC_OPTS, "-an", str(out),
     ], capture_output=True, text=True, timeout=600)
     if r.returncode != 0 or not out.exists() or out.stat().st_size < 10_000:
         logger.warning(f"[Doc] xfade falhou (rc={r.returncode}): {r.stderr[-300:]} — corte seco")
