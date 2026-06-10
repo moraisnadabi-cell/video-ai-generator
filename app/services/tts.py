@@ -213,13 +213,25 @@ def warmup_hf_space_inference(deadline_s: int = 600) -> bool:
         return False
 
 
-def gerar_narracao_hf_space(texto_roteiro: str, output_path: Path, language: str = "pt") -> Path:
+# Sentinela do protocolo de segmentos com tom (precisa bater com hf_space/app.py)
+_HF_SEG_SENTINEL = "@@DOCSEGMENTS@@"
+
+
+def gerar_narracao_hf_space(
+    texto_roteiro: str,
+    output_path: Path,
+    language: str = "pt",
+    segments: list | None = None,
+) -> Path:
     """
     Gera narração via HuggingFace Space (XTTS v2, Gradio 5).
 
     Requer no .env:
         HF_SPACE_URL=https://morais-01-voice-clone.hf.space
         HF_TOKEN=hf_...  (necessário para Space privado)
+
+    Se `segments` for passado (lista de {"text","tone"}), envia no protocolo de
+    tom; senão envia texto puro (comportamento idêntico ao anterior).
     """
     import json
     import time
@@ -234,11 +246,20 @@ def gerar_narracao_hf_space(texto_roteiro: str, output_path: Path, language: str
     output_path = Path(output_path).with_suffix(".wav")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Monta o payload: segmentos com tom (sentinela + JSON) ou texto puro
+    if segments:
+        payload_text = _HF_SEG_SENTINEL + json.dumps(segments, ensure_ascii=False)
+    else:
+        payload_text = texto_roteiro.strip()
+
     submit_headers = {"Content-Type": "application/json"}
     if hf_token:
         submit_headers["Authorization"] = f"Bearer {hf_token}"
 
-    logger.info(f"HF Space: enviando {len(texto_roteiro.split())} palavras para {space_url}...")
+    logger.info(
+        f"HF Space: enviando {len(texto_roteiro.split())} palavras "
+        f"({'com tom' if segments else 'texto puro'}) para {space_url}..."
+    )
 
     # Gradio 5: POST /gradio_api/call/predict → {"event_id": "..."}
     event_id = None
@@ -246,7 +267,7 @@ def gerar_narracao_hf_space(texto_roteiro: str, output_path: Path, language: str
         try:
             resp = _req.post(
                 f"{space_url}/gradio_api/call/predict",
-                json={"data": [texto_roteiro.strip(), language]},
+                json={"data": [payload_text, language]},
                 headers=submit_headers,
                 timeout=30,
             )

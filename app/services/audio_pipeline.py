@@ -94,10 +94,14 @@ def generate_local_audio(
     output_mp3: Path,
     language: str = "pt",
     ffmpeg: str = "ffmpeg",
+    segments: list | None = None,
 ) -> bool:
     """
     Gera narração via XTTS v2 (HF Space) e converte para MP3.
     Retorna True se o MP3 final foi criado com sucesso.
+
+    `segments` (opcional): lista de {"text","tone"} para controle de tom por
+    trecho. Sem isso, narra `script` como texto puro.
     """
     from app.services.tts import gerar_narracao_hf_space
 
@@ -105,8 +109,9 @@ def generate_local_audio(
     wav_path = output_mp3.with_suffix(".wav")
 
     try:
-        logger.info(f"[AudioPipeline] Chamando HF Space XTTS | {len(script)} chars | lang={language}")
-        gerar_narracao_hf_space(script, wav_path, language=language)
+        logger.info(f"[AudioPipeline] Chamando HF Space XTTS | {len(script)} chars | lang={language}"
+                    f"{' | com tom' if segments else ''}")
+        gerar_narracao_hf_space(script, wav_path, language=language, segments=segments)
     except Exception as e:
         logger.error(f"[AudioPipeline] HF Space falhou: {type(e).__name__}: {e}")
         return False
@@ -239,6 +244,7 @@ def generate_audio_for_video(
     narrator: str = "",
     target_duration: int = 0,
     ffmpeg: str = "ffmpeg",
+    segments: list | None = None,
 ) -> Optional[Path]:
     """
     Ponto de entrada principal. Escolhe LOCAL ou API e retorna o Path do MP3
@@ -247,6 +253,8 @@ def generate_audio_for_video(
     Cascade de fallback:
       LOCAL  → se falha → tenta API
       API    → se falha → retorna None (o caller aplica fallback_narration)
+
+    `segments` (opcional, só usado no modo LOCAL/XTTS): controle de tom por trecho.
     """
     output_mp3 = Path(output_mp3)
     effective_mode = resolve_voice_mode(voice_mode)
@@ -255,7 +263,7 @@ def generate_audio_for_video(
     logger.info(f"[AudioPipeline] mode={effective_mode} | lang={language} | narrator={narrator or 'default'}")
 
     if effective_mode == "local":
-        ok = generate_local_audio(script, output_mp3, language=lang_short, ffmpeg=ffmpeg)
+        ok = generate_local_audio(script, output_mp3, language=lang_short, ffmpeg=ffmpeg, segments=segments)
         if ok and output_mp3.exists() and output_mp3.stat().st_size > 1000:
             normalize_audio(output_mp3, ffmpeg=ffmpeg)
             return output_mp3
