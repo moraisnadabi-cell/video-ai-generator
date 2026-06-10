@@ -255,7 +255,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        # microphone=(self): a nota de voz do documentário grava no próprio site;
+        # microphone=() bloquearia ANTES do prompt do navegador (sem cadeado, sem lista).
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(self), camera=()"
         # HSTS sempre que a requisição for HTTPS (Railway encaminha x-forwarded-proto)
         # ou em ENV=production — não depende mais só da variável de ambiente.
         _https = (
@@ -280,15 +282,20 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 # ── Request size limiter ──────────────────────────────────────────────────────
 _MAX_REQUEST_BODY_MB = int(os.getenv("MAX_REQUEST_BODY_MB", "25"))
+# Rotas de upload de mídia (fotos/vídeos) precisam de bem mais que 25 MB.
+_MAX_UPLOAD_BODY_MB = int(os.getenv("MAX_UPLOAD_BODY_MB", "600"))
+_UPLOAD_PATHS = ("/documentary/generate", "/documentary/analyze")
 
 class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > _MAX_REQUEST_BODY_MB * 1024 * 1024:
-            return JSONResponse(
-                status_code=413,
-                content={"detail": f"Payload excede o limite de {_MAX_REQUEST_BODY_MB} MB."},
-            )
+        if content_length:
+            limit_mb = _MAX_UPLOAD_BODY_MB if request.url.path in _UPLOAD_PATHS else _MAX_REQUEST_BODY_MB
+            if int(content_length) > limit_mb * 1024 * 1024:
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": f"Payload excede o limite de {limit_mb} MB."},
+                )
         return await call_next(request)
 
 
@@ -383,10 +390,12 @@ from app.routes import billing as billing_routes              # noqa: E402
 from app.routes import onboarding as onboarding_routes        # noqa: E402
 from app.routes import channel_intel as channel_intel_routes  # noqa: E402
 from app.routes import pipeline as pipeline_routes            # noqa: E402
+from app.routes import documentary as documentary_routes      # noqa: E402
 app.include_router(billing_routes.router)
 app.include_router(onboarding_routes.router)
 app.include_router(channel_intel_routes.router)
 app.include_router(pipeline_routes.router)
+app.include_router(documentary_routes.router)
 
 
 # ── Landing pública (raiz) ─────────────────────────────────────────────────────
@@ -624,6 +633,7 @@ async def billing_success_page(request: Request):
 
 app.add_api_route("/onboarding", _auth_page("onboarding.html", "/onboarding"), include_in_schema=False)
 app.add_api_route("/pipeline", _auth_page("pipeline.html", "/pipeline"), include_in_schema=False)
+app.add_api_route("/documentario", _auth_page("documentary.html", "/documentario"), include_in_schema=False)
 app.add_api_route("/channel-intelligence", _auth_page("channel_intel.html", "/channel-intelligence"), include_in_schema=False)
 app.add_api_route("/acquisition", _auth_page("acquisition.html", "/acquisition"), include_in_schema=False)
 app.add_api_route("/hub", _auth_page("hub.html", "/hub"), include_in_schema=False)

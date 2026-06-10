@@ -74,3 +74,6 @@ hf_space/
 
 # Config de ferramentas de dev (não faz parte do produto)
 .mcp.json
+
+# Documentarios gerados (videos + sessoes de analise + metricas locais)
+app/static/outputs/documentaries/
