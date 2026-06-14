@@ -1,3 +1,16 @@
+# ── Estágio 1: build da landing 3D (Next.js export estático) ─────────────────
+# Node só existe neste estágio; a imagem final (Python) não carrega Node.
+# Ordem das camadas: package*.json → npm ci (cacheável) → código → build.
+# Deploys que só mexem em app/ reaproveitam o cache e não rebuildam a landing.
+FROM node:22-slim AS landing-builder
+WORKDIR /landing
+COPY landing/package.json landing/package-lock.json ./
+RUN npm ci
+COPY landing/ ./
+RUN npm run build
+
+
+# ── Estágio 2: aplicação FastAPI ─────────────────────────────────────────────
 FROM python:3.12-slim
 
 LABEL description="Video AI Generator — FastAPI + FFmpeg + IA"
@@ -33,6 +46,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # ── Código da aplicação ────────────────────────────────────────────────────
 COPY app/ ./app/
+
+# Landing 3D buildada → /app/landing/out (mesmo caminho relativo que o
+# main.py espera: BASE_DIR.parent / "landing" / "out").
+COPY --from=landing-builder /landing/out ./landing/out
 
 # Garante que os diretórios de runtime existam (volumes os sobrepõem em produção)
 RUN mkdir -p \

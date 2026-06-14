@@ -49,6 +49,13 @@ fallback_narration.mp3
 # ── HuggingFace Space (serviço separado, não faz parte do container) ─────────
 hf_space/
 
+# ── Landing 3D — deps e builds são gerados no estágio Node do Docker ─────────
+landing/node_modules/
+landing/.next/
+landing/out/
+# o .env.production (URL pública dos CTAs, não é segredo) precisa entrar no build:
+!landing/.env.production
+
 # ── Banco SQLite de desenvolvimento ──────────────────────────────────────────
 *.db
 *.db-shm

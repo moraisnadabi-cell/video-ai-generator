@@ -63,6 +63,12 @@ STATIC_DIR = BASE_DIR / "static"
 TEMPLATES_DIR = BASE_DIR / "templates"
 OUTPUT_DIR = STATIC_DIR / "outputs"
 
+# Landing 3D (Next.js export estático). Mesmo caminho relativo local e no
+# container Docker (lá o `out/` é copiado para /app/landing/out pelo build).
+# Se ausente (ex.: rodar sem buildar a landing), cai na landing.html antiga.
+LANDING_DIST = BASE_DIR.parent / "landing" / "out"
+LANDING_INDEX = LANDING_DIST / "index.html"
+
 LOGOS_DIR  = STATIC_DIR / "logos"
 MUSIC_DIR  = STATIC_DIR / "music"
 
@@ -355,6 +361,11 @@ app.add_middleware(RateLimitMiddleware)
 # ── Arquivos estáticos ────────────────────────────────────────────────────────
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+# Chunks JS/CSS da landing 3D (hash imutável → cache longo). Só monta se o
+# export existir, pra não quebrar quando a landing não foi buildada.
+if (LANDING_DIST / "_next").is_dir():
+    app.mount("/_next", StaticFiles(directory=str(LANDING_DIST / "_next")), name="landing_next")
+
 # ── Templates Jinja2 ──────────────────────────────────────────────────────────
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
@@ -406,10 +417,24 @@ async def index(request: Request):
     user = await get_optional_user(request, None, None)
     if user is not None:
         return RedirectResponse(url="/app", status_code=302)
-    response = templates.TemplateResponse(request, "landing.html")
+
+    # Landing 3D (Next export). Fallback pra landing.html se não foi buildada.
+    if LANDING_INDEX.is_file():
+        response = FileResponse(str(LANDING_INDEX), media_type="text/html")
+    else:
+        response = templates.TemplateResponse(request, "landing.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     response.headers["tiktok-developers-site-verification"] = "m5TM1Jm7MXsEqmyPtED9WPl4vXby5Hfn"
     return response
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    """Favicon da landing 3D (referenciado pelo index.html exportado)."""
+    ico = LANDING_DIST / "favicon.ico"
+    if ico.is_file():
+        return FileResponse(str(ico), media_type="image/x-icon")
+    return JSONResponse(status_code=404, content={"detail": "not found"})
 
 
 # ── Studio do gerador (app) ─────────────────────────────────────────────────────
