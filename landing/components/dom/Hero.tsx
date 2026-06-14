@@ -27,6 +27,16 @@ export default function Hero() {
     >
       <div className="grid-overlay pointer-events-none absolute inset-0" />
 
+      {/* scrim de leitura: escurece só o miolo (onde fica o texto), some nas
+          bordas pra não tampar os anéis/estrelas/núcleo ao redor */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 52% 46% at 50% 50%, rgba(2,4,10,0.74), rgba(2,4,10,0.34) 48%, transparent 72%)",
+        }}
+      />
+
       <motion.div initial="hidden" animate="visible" className="relative max-w-4xl">
         <motion.div
           variants={enter}

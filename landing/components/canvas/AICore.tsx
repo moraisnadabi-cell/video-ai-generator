@@ -1,10 +1,26 @@
 "use client";
 
-import { useRef, type ComponentRef } from "react";
+import { useMemo, useRef, type ComponentRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Float, Sparkles, MeshDistortMaterial } from "@react-three/drei";
 import * as THREE from "three";
 import { world, sectionFocus } from "@/lib/world";
+
+// glow radial suave (atmosfera do "planeta") — desenhado em canvas 2D
+function makeGlowTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, "rgba(103,232,249,0.9)");
+  g.addColorStop(0.25, "rgba(34,211,238,0.45)");
+  g.addColorStop(0.55, "rgba(59,130,246,0.16)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(c);
+}
 
 /**
  * O cérebro digital / "planeta": esfera energética distorcida + casca de
@@ -28,6 +44,8 @@ export default function AICore({ quality = 1 }: { quality?: number }) {
   const coreMat = useRef<ComponentRef<typeof MeshDistortMaterial>>(null!);
   const waveMat1 = useRef<THREE.MeshBasicMaterial>(null!);
   const waveMat2 = useRef<THREE.MeshBasicMaterial>(null!);
+  const halo = useRef<THREE.Sprite>(null!);
+  const glowTex = useMemo(() => makeGlowTexture(), []);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
@@ -71,11 +89,28 @@ export default function AICore({ quality = 1 }: { quality?: number }) {
     waveMat2.current.opacity = (1 - w2) * 0.25 * (0.5 + pulse * 0.5);
 
     light.current.intensity = 12 + Math.sin(t * 2.2) * 4 + pulse * 22;
+
+    // atmosfera do planeta — respira junto com o núcleo
+    const haloScale = 4.6 + Math.sin(t * 2.2) * 0.18 + pulse * 0.6;
+    halo.current.scale.setScalar(haloScale);
+    (halo.current.material as THREE.SpriteMaterial).opacity = 0.5 + Math.sin(t * 2.2) * 0.06 + pulse * 0.2;
   });
 
   return (
     <Float speed={1.2} rotationIntensity={0.1} floatIntensity={0.4}>
       <group ref={root}>
+        {/* atmosfera/halo luminoso atrás do núcleo */}
+        <sprite ref={halo} position={[0, 0, -0.4]}>
+          <spriteMaterial
+            map={glowTex}
+            transparent
+            opacity={0.5}
+            depthWrite={false}
+            depthTest={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </sprite>
+
         {/* esfera energética distorcida (o "planeta") */}
         <mesh>
           <icosahedronGeometry args={[1.1, 24]} />
