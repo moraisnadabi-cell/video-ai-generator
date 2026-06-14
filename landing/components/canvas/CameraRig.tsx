@@ -11,7 +11,7 @@ import { world, SECTION_COUNT } from "@/lib/world";
 // mergulho) e o paralaxe do mouse dá a profundidade.
 
 const POSITIONS: [number, number, number][] = [
-  [0, 0, 7.2],      // 0 hero — núcleo centralizado
+  [0, 0, 6.5],      // 0 hero — câmera mais perto (planeta maior)
   [2.6, 0.8, 5.0],  // 1 entrada — aproxima pela lateral, dados entrando
   [-2.8, 1.4, 4.4], // 2 processamento — rede neural
   [1.6, -1.3, 4.2], // 3 roteiro — ângulo baixo, perto da superfície
@@ -24,7 +24,8 @@ const POSITIONS: [number, number, number][] = [
 ];
 
 const LOOKS: [number, number, number][] = [
-  [0, 0, 0], [0, 0, 0], [0, 0.2, 0], [0, 0.1, 0], [0, 0, 0],
+  [0, 0.25, 0], // 0 hero (o deslocamento lateral é aplicado responsivo no frame)
+  [0, 0, 0], [0, 0.2, 0], [0, 0.1, 0], [0, 0, 0],
   [0, 0.2, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0],
 ];
 
@@ -57,6 +58,15 @@ export default function CameraRig() {
     a.current.fromArray(LOOKS[i]);
     b.current.fromArray(LOOKS[i + 1]);
     lookAt.current.lerpVectors(a.current, b.current, t);
+
+    // Deslocamento lateral do herói: olhar pra esquerda do núcleo faz o
+    // planeta aparecer à DIREITA (texto à esquerda). Responsivo — no mobile o
+    // texto é centralizado, então o offset é menor. Some até a seção 1.
+    const heroWeight = Math.max(0, 1 - s);
+    if (heroWeight > 0) {
+      const offsetX = state.size.width < 1024 ? 0.7 : 2.2;
+      lookAt.current.x -= heroWeight * offsetX;
+    }
 
     // amortecimento exponencial — suaviza e age como motion blur de câmera
     const lambda = 1 - Math.exp(-3.5 * delta);

@@ -23,24 +23,31 @@ export default function Hero() {
     <section
       id="inicio"
       data-station
-      className="relative z-10 flex min-h-screen flex-col items-center justify-center px-6 text-center"
+      className="relative z-10 flex min-h-screen flex-col items-center justify-center px-6 text-center lg:items-start lg:px-20 lg:text-left"
     >
       <div className="grid-overlay pointer-events-none absolute inset-0" />
 
-      {/* scrim de leitura: escurece só o miolo (onde fica o texto), some nas
-          bordas pra não tampar os anéis/estrelas/núcleo ao redor */}
+      {/* scrim de leitura. Mobile: escurece o miolo (texto centralizado).
+          Desktop: escurece a esquerda (texto) e libera a direita pro planeta. */}
       <div
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 lg:hidden"
         style={{
           background:
             "radial-gradient(ellipse 52% 46% at 50% 50%, rgba(2,4,10,0.74), rgba(2,4,10,0.34) 48%, transparent 72%)",
         }}
       />
+      <div
+        className="pointer-events-none absolute inset-0 hidden lg:block"
+        style={{
+          background:
+            "linear-gradient(105deg, rgba(2,4,10,0.86) 0%, rgba(2,4,10,0.62) 34%, rgba(2,4,10,0.2) 56%, transparent 72%)",
+        }}
+      />
 
-      <motion.div initial="hidden" animate="visible" className="relative max-w-4xl">
+      <motion.div initial="hidden" animate="visible" className="relative max-w-4xl lg:max-w-[42rem]">
         <motion.div
           variants={enter}
-          className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-xs font-medium tracking-wide text-neon"
+          className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-xs font-medium tracking-wide text-neon lg:mx-0"
         >
           <span className="h-1.5 w-1.5 animate-pulse-glow rounded-full bg-neon" />
           INTELIGÊNCIA ARTIFICIAL GENERATIVA DE VÍDEO
@@ -56,12 +63,12 @@ export default function Hero() {
           <span className="text-white"> com Inteligência Artificial.</span>
         </motion.h1>
 
-        <motion.p variants={enter} custom={2} className="mx-auto mt-6 max-w-2xl text-lg text-mist md:text-xl">
+        <motion.p variants={enter} custom={2} className="mx-auto mt-6 max-w-2xl text-lg text-mist md:text-xl lg:mx-0">
           Da informação ao vídeo final em minutos. Roteiro, narração com voz clonada,
           legendas e trilha sonora — tudo gerado automaticamente, sem edição manual.
         </motion.p>
 
-        <motion.div variants={enter} custom={3} className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
+        <motion.div variants={enter} custom={3} className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row lg:justify-start">
           <Magnetic>
             <a
               href={`${APP_URL}/register`}
