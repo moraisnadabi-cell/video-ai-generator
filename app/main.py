@@ -437,6 +437,16 @@ async def favicon():
     return JSONResponse(status_code=404, content={"detail": "not found"})
 
 
+@app.get("/opengraph-image", include_in_schema=False)
+async def opengraph_image():
+    """Imagem de compartilhamento (og:image) gerada no build da landing.
+    Crawlers de WhatsApp/X/LinkedIn buscam esta URL absoluta."""
+    png = LANDING_DIST / "opengraph-image"
+    if png.is_file():
+        return FileResponse(str(png), media_type="image/png")
+    return JSONResponse(status_code=404, content={"detail": "not found"})
+
+
 # ── Studio do gerador (app) ─────────────────────────────────────────────────────
 @app.get("/app", include_in_schema=False)
 async def studio(request: Request):
