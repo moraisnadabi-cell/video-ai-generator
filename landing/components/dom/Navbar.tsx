@@ -30,7 +30,7 @@ export default function Navbar() {
 
         <div className="flex items-center gap-3">
           <a
-            href={`${APP_URL}/login`}
+            href={`${APP_URL}/auth/login`}
             className="hidden rounded-xl px-4 py-2 text-sm text-mist transition-colors hover:text-white md:block"
           >
             Entrar

@@ -1,17 +1,19 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useRef, type ComponentRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Float, Sparkles } from "@react-three/drei";
+import { Float, Sparkles, MeshDistortMaterial } from "@react-three/drei";
 import * as THREE from "three";
 import { world, sectionFocus } from "@/lib/world";
-import { createCoreMaterial } from "./coreMaterial";
 
 /**
- * O cérebro digital: esfera com shader vivo (noise + fresnel + bandas de
- * energia), casca de circuitos, núcleo interno giratório, anéis orbitais e
- * ondas de energia expandindo. Reage ao mouse (inclinação), ao scroll
- * (velocidade vira pulso) e à intro (a esfera "nasce" das partículas).
+ * O cérebro digital / "planeta": esfera energética distorcida + casca de
+ * circuitos, núcleo interno giratório, anéis orbitais, ondas de energia e
+ * partículas. Reage ao mouse (inclinação) e ao scroll (velocidade vira pulso).
+ *
+ * IMPORTANTE: a visibilidade do núcleo NÃO depende de nenhum estado externo
+ * (world.intro etc.). O "nascimento" usa o relógio do próprio render — assim
+ * o núcleo é sempre visível, mesmo que a timeline da intro não rode.
  */
 export default function AICore({ quality = 1 }: { quality?: number }) {
   const root = useRef<THREE.Group>(null!);
@@ -23,8 +25,7 @@ export default function AICore({ quality = 1 }: { quality?: number }) {
   const wave1 = useRef<THREE.Mesh>(null!);
   const wave2 = useRef<THREE.Mesh>(null!);
   const light = useRef<THREE.PointLight>(null!);
-
-  const coreMaterial = useMemo(() => createCoreMaterial(), []);
+  const coreMat = useRef<ComponentRef<typeof MeshDistortMaterial>>(null!);
   const waveMat1 = useRef<THREE.MeshBasicMaterial>(null!);
   const waveMat2 = useRef<THREE.MeshBasicMaterial>(null!);
 
@@ -32,25 +33,23 @@ export default function AICore({ quality = 1 }: { quality?: number }) {
     const t = state.clock.elapsedTime;
     const ingest = sectionFocus(1, 1.3); // absorvendo dados na estação 1
     const speed = Math.abs(world.velocity);
-    const pulse = ingest * 0.9 + speed * 0.5 + (1 - world.intro) * 0.6;
+    const pulse = ingest * 0.9 + speed * 0.5;
 
-    coreMaterial.uniforms.uTime.value = world.reduced ? 0 : t;
-    coreMaterial.uniforms.uPulse.value = THREE.MathUtils.damp(
-      coreMaterial.uniforms.uPulse.value,
-      pulse,
-      4,
-      delta,
-    );
-
-    // nascimento na intro + leve respiração contínua
-    const birth = world.reduced ? 1 : world.intro;
+    // nascimento à prova de falha: cresce de 0→1 em ~1.1s pelo relógio do
+    // render. smoothstep pra suavizar. Nunca fica preso em invisível.
+    const p = Math.min(1, t / 1.1);
+    const birth = p * p * (3 - 2 * p);
     const breathe = 1 + Math.sin(t * 2.2) * 0.03;
-    root.current.scale.setScalar(Math.max(0.001, birth) * breathe);
+    root.current.scale.setScalar(Math.max(0.04, birth) * breathe);
 
     // inclinação em direção ao mouse — o núcleo "olha" pra você
     if (!world.reduced) {
       root.current.rotation.y = THREE.MathUtils.damp(root.current.rotation.y, world.mouse.x * 0.4, 3, delta);
       root.current.rotation.x = THREE.MathUtils.damp(root.current.rotation.x, world.mouse.y * 0.25, 3, delta);
+    }
+
+    if (coreMat.current) {
+      coreMat.current.emissiveIntensity = 1.4 + Math.sin(t * 2.2) * 0.4 + pulse * 1.2;
     }
 
     shell.current.rotation.y = t * 0.12;
@@ -63,7 +62,7 @@ export default function AICore({ quality = 1 }: { quality?: number }) {
     ring3.current.rotation.z = t * 0.1;
 
     // ondas de energia expandindo do núcleo
-    const cycle = (offset: number) => ((t * 0.45 + offset) % 1);
+    const cycle = (offset: number) => (t * 0.45 + offset) % 1;
     const w1 = cycle(0);
     const w2 = cycle(0.5);
     wave1.current.scale.setScalar(1.2 + w1 * 2.6);
@@ -77,12 +76,22 @@ export default function AICore({ quality = 1 }: { quality?: number }) {
   return (
     <Float speed={1.2} rotationIntensity={0.1} floatIntensity={0.4}>
       <group ref={root}>
-        {/* esfera viva — shader próprio */}
-        <mesh material={coreMaterial}>
-          <icosahedronGeometry args={[1.1, 48]} />
+        {/* esfera energética distorcida (o "planeta") */}
+        <mesh>
+          <icosahedronGeometry args={[1.1, 24]} />
+          <MeshDistortMaterial
+            ref={coreMat}
+            color="#0c4a6e"
+            emissive="#22d3ee"
+            emissiveIntensity={1.4}
+            roughness={0.18}
+            metalness={0.35}
+            distort={0.38}
+            speed={world.reduced ? 0 : 2}
+          />
         </mesh>
 
-        {/* núcleo interno giratório (visível pelas frestas do fresnel) */}
+        {/* núcleo interno giratório */}
         <mesh ref={inner}>
           <icosahedronGeometry args={[0.55, 1]} />
           <meshBasicMaterial
