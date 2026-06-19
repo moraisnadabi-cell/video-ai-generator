@@ -185,6 +185,9 @@
   var statusEl = document.getElementById('status');
   var resultEl = document.getElementById('result');
 
+  // ── Assistente Nova (boas-vindas vêm do autostart global; aqui só as reações) ──
+  function ai() { return window.AIAssistant; }
+
   function isMedia(f) { return /^(image|video)\//.test(f.type) || /\.(jpg|jpeg|png|webp|bmp|gif|mp4|mov|m4v|avi|mkv|webm)$/i.test(f.name); }
 
   function render() {
@@ -299,6 +302,7 @@
     resultEl.className = 'doc-result';
     reviewEl.className = 'doc-result';
     showStatus('work', '<span class="spin"></span> Olhando suas fotos e vídeos… (lendo faixas, datas e a sua resposta)');
+    if (ai()) { ai().open(); ai().think(true); ai().say('👀 Deixa eu olhar o seu material… lendo faixas, datas e o que você me contou. Um instante!', { accent: true }); }
 
     fetch('/documentary/analyze', { method: 'POST', body: fd, credentials: 'include' })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
@@ -306,9 +310,11 @@
         btn.disabled = false;
         if (!res.ok || !res.j || !res.j.ok) {
           showStatus('err', '❌ ' + ((res.j && res.j.detail) || 'Falha ao analisar.'));
+          if (ai()) { ai().think(false); ai().say('😕 Não consegui analisar o material. Vê o erro ali em cima — pode ser arquivo demais ou formato estranho.'); }
           return;
         }
         hideStatus();
+        if (ai()) { ai().think(false); ai().say('🧠 Pronto! Montei ali em cima <strong>o que eu entendi</strong> do seu dia. Confere e corrige o que precisar antes de eu gerar. ✍️'); }
         showReview(res.j);
       })
       .catch(function (e) {
@@ -364,15 +370,18 @@
       + 'roteiro → narração → edição. Pode levar alguns minutos'
       + (slow ? ' (a voz clonada é mais lenta, e a 1ª vez carrega o modelo).' : '.')
       + ' Não feche a aba.');
+    if (ai()) { ai().open(); ai().think(true); ai().say('🎬 Mãos à obra! Escrevendo o roteiro, narrando e editando o seu documentário… isso leva alguns minutos. ⏳', { accent: true }); }
 
     fetch('/documentary/generate-from', { method: 'POST', body: fd, credentials: 'include' })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.j || !res.j.ok) {
           showStatus('err', '❌ ' + ((res.j && res.j.detail) || 'Falha ao gerar. Veja os logs do servidor.'));
+          if (ai()) { ai().think(false); ai().say('😕 Tropecei na geração. Dá uma olhada no erro — me chama que a gente resolve.'); }
           return;
         }
         hideStatus();
+        if (ai()) { ai().think(false); ai().say('✅ Seu documentário tá pronto! 🎉 Dá o play aí embaixo e me diz se ficou bom (👍/👎).'); }
         lastJob = currentJob;
         currentJob = null;
         document.getElementById('fbThanks').textContent = '';
@@ -388,6 +397,7 @@
       })
       .catch(function (e) {
         showStatus('err', '❌ Erro de rede: ' + e.message + '. Se a geração foi longa, o servidor pode ter cortado a conexão.');
+        if (ai()) { ai().think(false); ai().say('📡 Perdi a conexão. Se a geração foi longa, o servidor pode ter cortado — tenta de novo?'); }
       });
   }
 

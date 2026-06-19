@@ -131,6 +131,10 @@
   var statusEl = document.getElementById('status');
   var resultEl = document.getElementById('result');
 
+  // ── Assistente Nova (boas-vindas vêm do autostart global; aqui só as reações) ──
+  function ai() { return window.AIAssistant; }
+  var aiGreetedFiles = false;
+
   function isVideo(f) { return /^video\//.test(f.type) || /\.(mp4|mov|m4v|avi|mkv|webm)$/i.test(f.name); }
 
   function render() {
@@ -154,6 +158,10 @@
       if (isVideo(f)) picked.push({ file: f, id: Date.now() + '_' + Math.random().toString(36).slice(2) });
     });
     render();
+    if (ai() && picked.length && !aiGreetedFiles) {
+      aiGreetedFiles = true;
+      ai().say('🎬 Boa! ' + picked.length + ' clipe(s) na fila. Pode reordenar ou adicionar mais — quando quiser, é só <strong>Gerar reel</strong>. 👇');
+    }
   }
 
   drop.addEventListener('click', function () { input.click(); });
@@ -185,6 +193,7 @@
     btn.disabled = true;
     resultEl.className = 'doc-result';
     showStatus('work', '<span class="spin"></span> Editando seu reel… cortando pausas → formatando 9:16 → legendando. Pode levar 1-3 minutos. Não feche a aba.');
+    if (ai()) { ai().open(); ai().think(true); ai().say('🎬 Beleza! Cortando as pausas, formatando 9:16 e legendando a sua fala… segura aí. ⏳', { accent: true }); }
 
     fetch('/reel/generate', { method: 'POST', body: fd, credentials: 'include' })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
@@ -192,9 +201,15 @@
         btn.disabled = false;
         if (!res.ok || !res.j || !res.j.ok) {
           showStatus('err', '❌ ' + ((res.j && res.j.detail) || 'Falha ao editar. Veja os logs do servidor.'));
+          if (ai()) { ai().think(false); ai().say('😕 Travou na edição aqui. Dá uma olhada na mensagem de erro lá em cima — me chama que a gente resolve.'); }
           return;
         }
         hideStatus();
+        if (ai()) {
+          ai().think(false);
+          ai().say('✅ Tá pronto! Cortei <strong>−' + res.j.time_removed + 's</strong> de tempo morto e deixei <strong>' + res.j.duration + 's</strong> no ponto'
+            + (res.j.captioned ? ', já com legenda. 💬🔥' : '. 🔥') + ' Curtiu?');
+        }
         var v = document.getElementById('resVideo');
         v.src = res.j.video_url + '?t=' + Date.now();
         document.getElementById('resDownload').href = res.j.video_url;
@@ -210,6 +225,7 @@
       .catch(function (e) {
         btn.disabled = false;
         showStatus('err', '❌ Erro de rede: ' + e.message + '. Se a edição foi longa, o servidor pode ter cortado a conexão.');
+        if (ai()) { ai().think(false); ai().say('📡 Perdi a conexão no meio. Se a edição foi longa, o servidor pode ter cortado — tenta de novo?'); }
       });
   });
 })();

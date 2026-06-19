@@ -1,0 +1,11 @@
+<!-- Nova — Assistente de IA (reutilizável, incluído globalmente via _sidebar.html).
+     Detecta a aba pela URL e inicia o roteiro certo. Para reações contextuais
+     numa página, chame AIAssistant.say(...) / .think(...) no JS dela. -->
+<link rel="stylesheet" href="/static/css/assistant.css">
+<script src="/static/js/assistant.js" defer></script>
+<script>
+  // autostart por URL (assistant.js é defer → já carregou no DOMContentLoaded)
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.AIAssistant) window.AIAssistant.autostart();
+  });
+</script>
