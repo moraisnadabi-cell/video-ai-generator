@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meu Material → Reel de Retenção</title>
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <style>
+    .doc-wrap { max-width: 880px; margin: 0 auto; padding: 28px 20px 80px; }
+    .doc-h1 { font-size: 1.7rem; font-weight: 800; margin: 0 0 4px; }
+    .doc-sub { color: var(--muted, #9aa3b2); margin: 0 0 24px; }
+    .doc-card { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08);
+                border-radius: 16px; padding: 20px; margin-bottom: 18px; }
+    .doc-label { display:block; font-weight:700; margin: 0 0 6px; font-size:.95rem; }
+    .doc-hint { color: var(--muted,#9aa3b2); font-size:.82rem; margin:4px 0 0; }
+    .doc-input, .doc-select {
+      width:100%; box-sizing:border-box; background:#0b0e1a; color:#e9ecf5;
+      border:1px solid rgba(255,255,255,.14); border-radius:10px; padding:11px 13px; font-size:.95rem; }
+    .doc-row { display:flex; gap:14px; flex-wrap:wrap; }
+    .doc-row > div { flex:1; min-width:160px; }
+    .doc-drop { border:2px dashed rgba(139,92,246,.45); border-radius:14px; padding:28px 16px;
+                text-align:center; cursor:pointer; transition:.15s; background:rgba(139,92,246,.05); }
+    .doc-drop.drag { border-color:#8b5cf6; background:rgba(139,92,246,.15); }
+    .doc-drop .big { font-size:1.6rem; }
+    .doc-files { list-style:none; margin:14px 0 0; padding:0; }
+    .doc-files li { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px;
+                    background:rgba(255,255,255,.04); margin-bottom:6px; font-size:.88rem; }
+    .doc-files .idx { background:#6366f1; color:#fff; border-radius:6px; padding:1px 7px; font-weight:700; font-size:.78rem; }
+    .doc-files .rm { margin-left:auto; cursor:pointer; color:#ff8b8b; font-weight:700; }
+    .doc-files .kind { color:var(--muted,#9aa3b2); }
+    .doc-toggle { display:flex; align-items:center; gap:10px; margin:10px 0; cursor:pointer; }
+    .doc-toggle input { width:18px; height:18px; accent-color:#8b5cf6; }
+    .doc-btn { background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none;
+               border-radius:12px; padding:14px 22px; font-size:1.02rem; font-weight:800; cursor:pointer; width:100%; }
+    .doc-btn:disabled { opacity:.55; cursor:not-allowed; }
+    .doc-status { margin-top:16px; padding:14px 16px; border-radius:12px; display:none; }
+    .doc-status.show { display:block; }
+    .doc-status.work { background:rgba(99,102,241,.12); border:1px solid rgba(99,102,241,.35); }
+    .doc-status.err  { background:rgba(255,80,80,.10); border:1px solid rgba(255,80,80,.35); color:#ffb3b3; }
+    .spin { display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,.3);
+            border-top-color:#fff; border-radius:50%; animation:spin 1s linear infinite; vertical-align:-3px; margin-right:8px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .doc-result { margin-top:18px; display:none; }
+    .doc-result.show { display:block; }
+    /* vídeo vertical: limita a altura pra caber na tela */
+    .doc-result video { display:block; margin:0 auto; max-height:70vh; border-radius:14px; background:#000; }
+    .reel-stats { display:flex; gap:18px; flex-wrap:wrap; justify-content:center; margin-top:12px; font-size:.85rem; color:var(--muted,#9aa3b2); }
+    .reel-stats b { color:#e9ecf5; }
+  </style>
+</head>
+<body class="vshell">
+{% include "_sidebar.html" %}
+
+<div class="doc-wrap">
+  <h1 class="doc-h1">✂️ Meu Material → Reel de Retenção</h1>
+  <p class="doc-sub">Suba seus clipes. O sistema corta as pausas, formata na vertical (9:16), aplica grade cinematográfica e queima legenda sincronizada com a sua fala — o corte que segura a audiência.</p>
+
+  <form id="reelForm">
+    <div class="doc-card">
+      <label class="doc-label">1. Seus clipes</label>
+      <div class="doc-drop" id="drop">
+        <div class="big">📁</div>
+        <div><b>Arraste aqui</b> ou clique para escolher</div>
+        <div class="doc-hint">Vídeos (mp4, mov, webm…). A ordem é a ordem que aparecem abaixo.</div>
+      </div>
+      <input type="file" id="fileInput" multiple accept="video/*" style="display:none">
+      <ul class="doc-files" id="fileList"></ul>
+    </div>
+
+    <div class="doc-card">
+      <div class="doc-row">
+        <div>
+          <label class="doc-label" for="grade">Look (color grade)</label>
+          <select class="doc-select" id="grade">
+            <option value="warm" selected>🔥 Quente (vlog)</option>
+            <option value="cinematic">🎬 Cinema (teal & orange)</option>
+            <option value="clean">✨ Limpo (cores fiéis)</option>
+            <option value="none">Sem grade</option>
+          </select>
+        </div>
+        <div>
+          <label class="doc-label" for="fit">Enquadramento</label>
+          <select class="doc-select" id="fit">
+            <option value="blur" selected>Fundo desfocado (nada cortado)</option>
+            <option value="cover">Preencher (corta as bordas)</option>
+          </select>
+        </div>
+        <div>
+          <label class="doc-label" for="music">Trilha musical</label>
+          <select class="doc-select" id="music">
+            <option value="" selected>Sem música</option>
+            <option value="celebracao">🎉 Celebração</option>
+            <option value="gratidao">🙏 Gratidão</option>
+            <option value="institucional">🏢 Institucional</option>
+            <option value="documentario">🎬 Documentário</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="doc-toggle">
+        <input type="checkbox" id="cutSilence" checked>
+        <span><b>Cortar os silêncios</b> — remove pausas e tempo morto (mais retenção)</span>
+      </label>
+      <label class="doc-toggle">
+        <input type="checkbox" id="captions" checked>
+        <span><b>Legenda automática</b> — karaokê sincronizado com a sua fala</span>
+      </label>
+    </div>
+
+    <button class="doc-btn" id="genBtn" type="submit">Gerar reel</button>
+  </form>
+
+  <div class="doc-status" id="status"></div>
+
+  <div class="doc-result" id="result">
+    <div class="doc-card">
+      <div class="doc-label" id="resTitle">✅ Reel pronto</div>
+      <video id="resVideo" controls></video>
+      <div class="reel-stats" id="resStats"></div>
+      <a class="doc-btn" id="resDownload" style="display:block; text-align:center; text-decoration:none; margin-top:12px;" download>⬇ Baixar MP4</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var picked = [];                 // {file, id}
+  var input = document.getElementById('fileInput');
+  var drop  = document.getElementById('drop');
+  var listEl = document.getElementById('fileList');
+  var statusEl = document.getElementById('status');
+  var resultEl = document.getElementById('result');
+
+  function isVideo(f) { return /^video\//.test(f.type) || /\.(mp4|mov|m4v|avi|mkv|webm)$/i.test(f.name); }
+
+  function render() {
+    listEl.innerHTML = '';
+    picked.forEach(function (p, i) {
+      var li = document.createElement('li');
+      li.innerHTML = '<span class="idx">' + (i + 1) + '</span><span>' + p.file.name + '</span>'
+                   + '<span class="kind">🎬 vídeo</span><span class="rm" data-id="' + p.id + '">remover ✕</span>';
+      listEl.appendChild(li);
+    });
+    listEl.querySelectorAll('.rm').forEach(function (b) {
+      b.addEventListener('click', function () {
+        picked = picked.filter(function (p) { return String(p.id) !== b.getAttribute('data-id'); });
+        render();
+      });
+    });
+  }
+
+  function add(files) {
+    Array.prototype.forEach.call(files, function (f) {
+      if (isVideo(f)) picked.push({ file: f, id: Date.now() + '_' + Math.random().toString(36).slice(2) });
+    });
+    render();
+  }
+
+  drop.addEventListener('click', function () { input.click(); });
+  input.addEventListener('change', function () { add(input.files); input.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (e) {
+    drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.add('drag'); });
+  });
+  ['dragleave', 'drop'].forEach(function (e) {
+    drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.remove('drag'); });
+  });
+  drop.addEventListener('drop', function (ev) { if (ev.dataTransfer) add(ev.dataTransfer.files); });
+
+  function showStatus(cls, html) { statusEl.className = 'doc-status show ' + cls; statusEl.innerHTML = html; }
+  function hideStatus() { statusEl.className = 'doc-status'; }
+
+  document.getElementById('reelForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!picked.length) { showStatus('err', 'Adicione ao menos um clipe.'); return; }
+
+    var fd = new FormData();
+    picked.forEach(function (p) { fd.append('files', p.file, p.file.name); });
+    fd.append('grade', document.getElementById('grade').value);
+    fd.append('fit', document.getElementById('fit').value);
+    fd.append('music', document.getElementById('music').value);
+    fd.append('cut_silence', document.getElementById('cutSilence').checked ? 'true' : 'false');
+    fd.append('captions', document.getElementById('captions').checked ? 'true' : 'false');
+
+    var btn = document.getElementById('genBtn');
+    btn.disabled = true;
+    resultEl.className = 'doc-result';
+    showStatus('work', '<span class="spin"></span> Editando seu reel… cortando pausas → formatando 9:16 → legendando. Pode levar 1-3 minutos. Não feche a aba.');
+
+    fetch('/reel/generate', { method: 'POST', body: fd, credentials: 'include' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        btn.disabled = false;
+        if (!res.ok || !res.j || !res.j.ok) {
+          showStatus('err', '❌ ' + ((res.j && res.j.detail) || 'Falha ao editar. Veja os logs do servidor.'));
+          return;
+        }
+        hideStatus();
+        var v = document.getElementById('resVideo');
+        v.src = res.j.video_url + '?t=' + Date.now();
+        document.getElementById('resDownload').href = res.j.video_url;
+        var stats = '<span>⏱ <b>' + res.j.duration + 's</b></span>'
+                  + '<span>🎬 <b>' + res.j.segments_kept + '</b> cenas</span>'
+                  + '<span>✂️ <b>−' + res.j.time_removed + 's</b> de tempo morto</span>'
+                  + '<span>💬 legenda: <b>' + (res.j.captioned ? 'sim' : 'não') + '</b></span>'
+                  + '<span>🎵 música: <b>' + (res.j.music ? 'sim' : 'não') + '</b></span>';
+        document.getElementById('resStats').innerHTML = stats;
+        resultEl.className = 'doc-result show';
+        resultEl.scrollIntoView({ behavior: 'smooth' });
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        showStatus('err', '❌ Erro de rede: ' + e.message + '. Se a edição foi longa, o servidor pode ter cortado a conexão.');
+      });
+  });
+})();
+</script>
+</body>
+</html>
